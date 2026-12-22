@@ -45,6 +45,7 @@ namespace RTS.Sim
         public VictorySystem Victory;
         public Commands Commands;
         public readonly List<IAIController> AIs = new List<IAIController>();
+        public readonly Dictionary<int, TeamBlackboard> TeamBoards = new Dictionary<int, TeamBlackboard>();    // AI teammates' shared plans
         public MissionRunner Mission;
 
         public World(MapData map, GameSettings settings)

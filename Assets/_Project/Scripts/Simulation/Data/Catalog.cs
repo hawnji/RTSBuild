@@ -210,9 +210,9 @@ namespace RTS.Sim
             var F = FactionId.Alliance;
             var I = UnitCategory.Infantry; var V = UnitCategory.Vehicle; var Ai = UnitCategory.Aircraft; var Nv = UnitCategory.Naval;
             // Infantry
-            U("ca_rifleman", "Rifleman", F, I, Locomotor.Foot, 140, 6, 110, ArmorType.Infantry, 1.45f, 6f, R.Barracks, 1, "inf_rifle", "Versatile line infantry with a precise carbine. Effective against infantry.", "rifle_ca").Hotkey = "R";
-            U("ca_bulwark", "Bulwark Trooper", F, I, Locomotor.Foot, 285, 9, 200, ArmorType.HeavyInfantry, 1.15f, 6f, R.Barracks, 1, "inf_heavy", "Armored heavy infantry with a suppressive repeater. Can engage aircraft.", "hmg_ca").Hotkey = "B";
-            U("ca_lancer", "Lancer", F, I, Locomotor.Foot, 285, 9, 105, ArmorType.Infantry, 1.3f, 6.5f, R.Barracks, 1, "inf_at", "Anti-armor specialist firing guided rockets at vehicles and aircraft.", "atrocket_ca").Hotkey = "L";
+            U("ca_rifleman", "Rifleman", F, I, Locomotor.Foot, 130, 6, 110, ArmorType.Infantry, 1.45f, 6f, R.Barracks, 1, "inf_rifle", "Versatile line infantry with a precise carbine. Effective against infantry.", "rifle_ca").Hotkey = "R";
+            U("ca_bulwark", "Bulwark Trooper", F, I, Locomotor.Foot, 285, 9, 225, ArmorType.HeavyInfantry, 1.15f, 6f, R.Barracks, 1, "inf_heavy", "Armored heavy infantry with a suppressive repeater. Can engage aircraft.", "hmg_ca").Hotkey = "B";
+            U("ca_lancer", "Lancer", F, I, Locomotor.Foot, 270, 9, 110, ArmorType.Infantry, 1.3f, 6.5f, R.Barracks, 1, "inf_at", "Anti-armor specialist firing guided rockets at vehicles and aircraft.", "atrocket_ca").Hotkey = "L";
             U("ca_skyguard", "Skyguard", F, I, Locomotor.Foot, 350, 10, 100, ArmorType.Infantry, 1.3f, 8f, R.Barracks, 2, "inf_aa", "Shoulder-launched surface-to-air missiles.", "aamissile_inf_ca").Req(R.Radar).Hotkey = "K";
             U("ca_engineer", "Field Engineer", F, I, Locomotor.Foot, 500, 12, 80, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures, repairs friendly structures and bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("ca_corpsman", "Corpsman", F, I, Locomotor.Foot, 400, 10, 100, ArmorType.Infantry, 1.4f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 12;
@@ -223,12 +223,12 @@ namespace RTS.Sim
             U("ca_pathfinder", "Pathfinder", F, I, Locomotor.Foot, 450, 10, 100, ArmorType.Infantry, 1.8f, 11f, R.AdvancedBarracks, 2, "inf_specialist", "Forward observer with long sight. Detects cloaked units and hides when stationary.", "pathfinder_pistol")
                 .Ab(UnitAbility.Detector, UnitAbility.Stealth, UnitAbility.Recon);
             // Vehicles
-            U("ca_wasp", "Wasp Scout Buggy", F, V, Locomotor.Wheeled, 425, 8, 220, ArmorType.Light, 4.2f, 9f, R.Factory, 1, "scout", "Fast reconnaissance buggy with twin machine guns.", "scout_mg_ca").Hotkey = "W";
-            U("ca_sabre", "Sabre MBT", F, V, Locomotor.Tracked, 875, 14, 520, ArmorType.Medium, 2.6f, 7f, R.Factory, 1, "tank_mbt", "Fast, accurate main battle tank.", "mbt_ca").Hotkey = "T";
-            U("ca_warden", "Warden Heavy Tank", F, V, Locomotor.Tracked, 1600, 22, 950, ArmorType.Heavy, 2.0f, 7f, R.AdvancedFactory, 3, "tank_heavy", "Heavily armored tank with twin rail-assisted cannons.", "heavy_ca").Hotkey = "H";
+            U("ca_wasp", "Wasp Scout Buggy", F, V, Locomotor.Wheeled, 410, 8, 235, ArmorType.Light, 4.2f, 9f, R.Factory, 1, "scout", "Fast reconnaissance buggy with twin machine guns.", "scout_mg_ca").Hotkey = "W";
+            U("ca_sabre", "Sabre MBT", F, V, Locomotor.Tracked, 850, 14, 560, ArmorType.Medium, 2.6f, 7f, R.Factory, 1, "tank_mbt", "Fast, accurate main battle tank.", "mbt_ca").Hotkey = "T";
+            U("ca_warden", "Warden Heavy Tank", F, V, Locomotor.Tracked, 1550, 22, 1050, ArmorType.Heavy, 2.0f, 7f, R.AdvancedFactory, 3, "tank_heavy", "Heavily armored tank with twin rail-assisted cannons.", "heavy_ca").Hotkey = "H";
             U("ca_lancet", "Lancet Tank Destroyer", F, V, Locomotor.Tracked, 1300, 18, 420, ArmorType.Medium, 2.5f, 8f, R.AdvancedFactory, 3, "td", "Turretless railgun destroyer. Devastating against heavy armor.", "td_ca").Hotkey = "D";
-            U("ca_thunderhead", "Thunderhead MLRS", F, V, Locomotor.Wheeled, 1100, 16, 260, ArmorType.Light, 2.6f, 7f, R.Factory, 2, "mlrs", "Rocket artillery that saturates an area with guided rockets.", "mlrs_ca").Req(R.Radar).Hotkey = "Y";
-            U("ca_arbiter", "Arbiter Howitzer", F, V, Locomotor.Tracked, 1000, 16, 300, ArmorType.Light, 2.0f, 7f, R.Factory, 2, "howitzer", "Self-propelled long-range howitzer.", "arty_ca").Req(R.Radar).Hotkey = "U";
+            U("ca_thunderhead", "Thunderhead MLRS", F, V, Locomotor.Wheeled, 1075, 16, 300, ArmorType.Light, 2.6f, 7f, R.Factory, 2, "mlrs", "Rocket artillery that saturates an area with guided rockets.", "mlrs_ca").Req(R.Radar).Hotkey = "Y";
+            U("ca_arbiter", "Arbiter Howitzer", F, V, Locomotor.Tracked, 1000, 16, 340, ArmorType.Light, 2.0f, 7f, R.Factory, 2, "howitzer", "Self-propelled long-range howitzer.", "arty_ca").Req(R.Radar).Hotkey = "U";
             U("ca_sentinel", "Sentinel AA Track", F, V, Locomotor.Tracked, 800, 12, 340, ArmorType.Light, 2.6f, 9f, R.Factory, 2, "aa_track", "Mobile surface-to-air missile platform.", "aa_ca").Req(R.Radar).Hotkey = "A";
             U("ca_stallion", "Stallion APC", F, V, Locomotor.Wheeled, 660, 10, 420, ArmorType.Medium, 3.4f, 7f, R.Factory, 1, "apc", "Armored personnel carrier with an autocannon. Carries 5 infantry.", "apc_mg_ca").Ab(UnitAbility.Transport).TransportCapacity = 5;
             U("ca_thermite", "Thermite Carrier", F, V, Locomotor.Tracked, 950, 15, 520, ArmorType.Medium, 2.3f, 6f, R.AdvancedFactory, 2, "flame_tank", "Projects a superheated thermite lance that melts infantry and structures.", "flametank_ca");
@@ -236,12 +236,12 @@ namespace RTS.Sim
             Units["ca_mule"].HealRate = 4;
             U("ca_citadel", "Citadel Siege Platform", F, V, Locomotor.Tracked, 2200, 30, 900, ArmorType.Heavy, 1.3f, 8f, R.AdvancedFactory, 4, "siege", "Mass-driver siege platform that shatters fortifications from range.", "siege_ca").Req(R.ResearchLab);
             U("ca_mhq", "Mobile HQ Vehicle", F, V, Locomotor.Tracked, 3000, 40, 1000, ArmorType.Heavy, 1.4f, 6f, R.Factory, 2, "mcv", "Deploys into a Command Center.").Ab(UnitAbility.DeployToHQ).Req(R.RepairDepot).DeploysInto = "ca_hq";
-            U("ca_prospector", "Prospector Harvester", F, V, Locomotor.Tracked, 1400, 18, 750, ArmorType.Heavy, 1.8f, 5f, R.Factory, 1, "harvester", "Automated ore harvester.").Ab(UnitAbility.Harvester).Req(R.Refinery);
+            U("ca_prospector", "Prospector Harvester", F, V, Locomotor.Tracked, 1275, 18, 750, ArmorType.Heavy, 1.8f, 5f, R.Factory, 1, "harvester", "Automated ore harvester.").Ab(UnitAbility.Harvester).Req(R.Refinery);
             Units["ca_prospector"].HarvestCapacity = 700; Units["ca_prospector"].HarvestRate = 70;
             U("ca_mender", "Mender Repair Vehicle", F, V, Locomotor.Wheeled, 800, 12, 300, ArmorType.Light, 3.0f, 6f, R.Factory, 2, "repair_truck", "Field-repairs nearby friendly vehicles.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 18;
             // Aircraft
             U("ca_falcon", "Falcon Interceptor", F, Ai, Locomotor.Air, 1200, 16, 260, ArmorType.Aircraft, 9f, 10f, R.Hangar, 2, "fighter", "Air-superiority jet with air-to-air missiles and strike rockets.", "fighter_ca", "fighter_ca_ground").Ammo = 6;
-            U("ca_hornet", "Hornet Gunship", F, Ai, Locomotor.Helicopter, 1200, 16, 380, ArmorType.Aircraft, 5f, 9f, R.Hangar, 2, "heli_attack", "Attack helicopter armed with rocket pods.", "heli_ca").Ammo = 12;
+            U("ca_hornet", "Hornet Gunship", F, Ai, Locomotor.Helicopter, 1150, 16, 410, ArmorType.Aircraft, 5f, 9f, R.Hangar, 2, "heli_attack", "Attack helicopter armed with rocket pods.", "heli_ca").Ammo = 12;
             U("ca_condor", "Condor Precision Bomber", F, Ai, Locomotor.Air, 2000, 25, 500, ArmorType.Aircraft, 6.5f, 8f, R.AdvancedHangar, 3, "bomber", "Delivers guided bombs on structures and armor.", "bomber_ca").Ammo = 4;
             U("ca_owl", "Owl Recon Jet", F, Ai, Locomotor.Air, 800, 10, 200, ArmorType.Aircraft, 11f, 16f, R.Hangar, 2, "recon_air", "Unarmed high-speed reconnaissance jet. Detects cloaked units.").Ab(UnitAbility.Recon, UnitAbility.Detector).Req(R.Radar);
             U("ca_albatross", "Albatross Tiltrotor", F, Ai, Locomotor.Helicopter, 900, 12, 420, ArmorType.Aircraft, 6f, 7f, R.Hangar, 2, "transport_air", "Transport tiltrotor carrying 6 infantry.").Ab(UnitAbility.Transport).TransportCapacity = 6;
@@ -273,18 +273,18 @@ namespace RTS.Sim
                 .Ab(UnitAbility.Demolition).Tech("id_blackguard_program").Req(R.ResearchLab).Prio(2f);
             U("id_arc", "Arc Trooper", F, I, Locomotor.Foot, 500, 12, 150, ArmorType.HeavyInfantry, 1.2f, 6f, R.AdvancedBarracks, 2, "inf_specialist", "Electrical arc rifle damages and briefly disables vehicles.", "arc_rifle").Ab(UnitAbility.EmpShot);
             U("id_jackal", "Jackal Armored Car", F, V, Locomotor.Wheeled, 415, 7, 260, ArmorType.Light, 3.8f, 8f, R.Factory, 1, "scout", "Rugged armored car with a heavy machine gun.", "scout_mg_id").Hotkey = "W";
-            U("id_ravager", "Ravager MBT", F, V, Locomotor.Tracked, 850, 13, 600, ArmorType.Medium, 2.2f, 6.5f, R.Factory, 1, "tank_mbt", "Rugged mass-produced main battle tank with a heavy cannon.", "mbt_id").Hotkey = "T";
-            U("id_behemoth", "Behemoth Heavy Tank", F, V, Locomotor.Tracked, 1750, 24, 1300, ArmorType.Heavy, 1.6f, 6.5f, R.AdvancedFactory, 3, "tank_heavy", "Colossal twin-cannon tank with an anti-air missile pod. Crushes infantry.", "heavy_id", "heavy_id_aa").Hotkey = "H";
+            U("id_ravager", "Ravager MBT", F, V, Locomotor.Tracked, 850, 13, 580, ArmorType.Medium, 2.2f, 6.5f, R.Factory, 1, "tank_mbt", "Rugged mass-produced main battle tank with a heavy cannon.", "mbt_id").Hotkey = "T";
+            U("id_behemoth", "Behemoth Heavy Tank", F, V, Locomotor.Tracked, 1800, 24, 1220, ArmorType.Heavy, 1.6f, 6.5f, R.AdvancedFactory, 3, "tank_heavy", "Colossal twin-cannon tank with an anti-air missile pod. Crushes infantry.", "heavy_id", "heavy_id_aa").Hotkey = "H";
             U("id_spike", "Spike Tank Destroyer", F, V, Locomotor.Tracked, 1100, 16, 500, ArmorType.Medium, 2.2f, 7f, R.AdvancedFactory, 3, "td", "Low-profile casemate destroyer with a high-velocity gun.", "td_id").Hotkey = "D";
-            U("id_hailstorm", "Hailstorm Rocket Truck", F, V, Locomotor.Wheeled, 900, 14, 260, ArmorType.Light, 2.5f, 6.5f, R.Factory, 2, "mlrs", "Saturation rocket artillery.", "mlrs_id").Req(R.Radar).Hotkey = "Y";
-            U("id_anvil", "Anvil Self-Propelled Gun", F, V, Locomotor.Tracked, 1100, 18, 380, ArmorType.Light, 1.7f, 6.5f, R.Factory, 2, "howitzer", "Heavy 203mm self-propelled gun with extreme range.", "arty_id").Req(R.Radar).Hotkey = "U";
+            U("id_hailstorm", "Hailstorm Rocket Truck", F, V, Locomotor.Wheeled, 975, 14, 240, ArmorType.Light, 2.5f, 6.5f, R.Factory, 2, "mlrs", "Saturation rocket artillery.", "mlrs_id").Req(R.Radar).Hotkey = "Y";
+            U("id_anvil", "Anvil Self-Propelled Gun", F, V, Locomotor.Tracked, 1200, 18, 340, ArmorType.Light, 1.7f, 6.5f, R.Factory, 2, "howitzer", "Heavy 203mm self-propelled gun with extreme range.", "arty_id").Req(R.Radar).Hotkey = "U";
             U("id_thresher", "Thresher Flak Track", F, V, Locomotor.Tracked, 700, 11, 380, ArmorType.Light, 2.4f, 8f, R.Factory, 2, "aa_track", "Quad-barrel flak cannon vehicle.", "aa_id").Req(R.Radar).Hotkey = "A";
             U("id_bulldog", "Bulldog APC", F, V, Locomotor.Tracked, 650, 10, 500, ArmorType.Medium, 2.8f, 6.5f, R.Factory, 1, "apc", "Tracked troop carrier. Carries 6 infantry.", "apc_mg_id").Ab(UnitAbility.Transport).TransportCapacity = 6;
             U("id_hellbrand", "Hellbrand Flame Tank", F, V, Locomotor.Tracked, 975, 15, 620, ArmorType.Medium, 2.1f, 6f, R.AdvancedFactory, 2, "flame_tank", "Twin flamethrower tank that sets the ground ablaze.", "flametank_id");
             U("id_mole", "Mole Sapper Carrier", F, V, Locomotor.Tracked, 550, 9, 450, ArmorType.Medium, 2.6f, 6f, R.Factory, 1, "eng_carrier", "Armored carrier for 4 sappers or surgeons.").Ab(UnitAbility.Transport).TransportCapacity = 4;
             U("id_earthbreaker", "Earthbreaker Siege Crawler", F, V, Locomotor.Tracked, 2000, 30, 1100, ArmorType.Heavy, 1.1f, 7f, R.AdvancedFactory, 4, "siege", "Enormous siege mortar that pulverizes bases.", "siege_id").Req(R.ResearchLab);
             U("id_foundry", "Foundry Crawler", F, V, Locomotor.Tracked, 2800, 38, 1200, ArmorType.Heavy, 1.2f, 6f, R.Factory, 2, "mcv", "Deploys into a Command Bunker.").Ab(UnitAbility.DeployToHQ).Req(R.RepairDepot).DeploysInto = "id_hq";
-            U("id_hauler", "Ore Hauler", F, V, Locomotor.Tracked, 1200, 16, 900, ArmorType.Heavy, 1.6f, 5f, R.Factory, 1, "harvester", "Heavily armored ore hauler.").Ab(UnitAbility.Harvester).Req(R.Refinery);
+            U("id_hauler", "Ore Hauler", F, V, Locomotor.Tracked, 1225, 16, 900, ArmorType.Heavy, 1.6f, 5f, R.Factory, 1, "harvester", "Heavily armored ore hauler.").Ab(UnitAbility.Harvester).Req(R.Refinery);
             Units["id_hauler"].HarvestCapacity = 800; Units["id_hauler"].HarvestRate = 60;
             U("id_wrench", "Wrench Repair Truck", F, V, Locomotor.Wheeled, 700, 11, 340, ArmorType.Light, 2.8f, 6f, R.Factory, 2, "repair_truck", "Field repair truck.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 15;
             U("id_vulture", "Vulture Interceptor", F, Ai, Locomotor.Air, 1000, 14, 300, ArmorType.Aircraft, 8f, 9f, R.Hangar, 2, "fighter", "Rugged cannon-armed jet that engages air and ground targets.", "fighter_id").Ammo = 20;

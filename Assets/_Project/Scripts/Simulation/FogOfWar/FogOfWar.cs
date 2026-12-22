@@ -21,7 +21,7 @@ namespace RTS.Sim
         readonly Dictionary<int, TeamFog> _teams = new Dictionary<int, TeamFog>();
         public readonly List<RevealZone> RevealZones = new List<RevealZone>();
         int _stamp = 1;
-        static readonly Dictionary<int, List<Int2>> _circles = new Dictionary<int, List<Int2>>();
+        [ThreadStatic] static Dictionary<int, List<Int2>> _circles;     // per thread: the headless tools run several worlds at once
         public int Version;     // increments every update (client uses this to refresh textures)
 
         public FogOfWar(World w) { _w = w; }
@@ -52,6 +52,7 @@ namespace RTS.Sim
 
         static List<Int2> Circle(int r)
         {
+            if (_circles == null) _circles = new Dictionary<int, List<Int2>>();
             if (_circles.TryGetValue(r, out var l)) return l;
             l = new List<Int2>();
             for (int y = -r; y <= r; y++)

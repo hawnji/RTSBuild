@@ -137,7 +137,6 @@ namespace RTS.Sim
     /// <summary>Shared coordination state for AI teammates (2v2): joint targets, threats and resource claims.</summary>
     public class TeamBlackboard
     {
-        static readonly Dictionary<World, Dictionary<int, TeamBlackboard>> _boards = new Dictionary<World, Dictionary<int, TeamBlackboard>>();
 
         public int TargetOwner = -1;
         public Vec2 TargetPos;
@@ -149,13 +148,7 @@ namespace RTS.Sim
 
         public static TeamBlackboard For(World w, int team)
         {
-            if (!_boards.TryGetValue(w, out var d))
-            {
-                // Avoid unbounded growth across matches.
-                if (_boards.Count > 8) _boards.Clear();
-                d = new Dictionary<int, TeamBlackboard>();
-                _boards[w] = d;
-            }
+            var d = w.TeamBoards;
             if (!d.TryGetValue(team, out var b)) { b = new TeamBlackboard(); d[team] = b; }
             return b;
         }
