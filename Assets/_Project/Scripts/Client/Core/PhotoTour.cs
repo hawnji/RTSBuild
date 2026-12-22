@@ -7,8 +7,9 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b]" plays computer-only battles, saves a set of
-    /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. Muted, and it never
+    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField]" plays computer-only battles, saves a set of
+    /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. With -tourField it shows
+    /// the driven unit, promotions, abilities, storms, Last Stand and the War Run instead. Muted, and it never
     /// touches saves or settings.
     /// </summary>
     public class PhotoTour : MonoBehaviour
@@ -17,6 +18,7 @@ namespace RTS.Client
         public static bool Running { get; private set; }
 
         string _dir;
+        bool _field;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -29,6 +31,7 @@ namespace RTS.Client
             var t = new GameObject("PhotoTour").AddComponent<PhotoTour>();
             DontDestroyOnLoad(t.gameObject);
             t._dir = args[i + 1];
+            t._field = Array.IndexOf(args, "-tourField") >= 0;
             int m = Array.IndexOf(args, "-tourMaps");
             if (m >= 0 && m + 1 < args.Length) t._maps = args[m + 1].Split(',');
         }
@@ -47,8 +50,123 @@ namespace RTS.Client
             GameRoot.I.SkirmishPreset(4, true);
             yield return new WaitForSecondsRealtime(1f);
             yield return Shot("menu_watch_ai");
-            foreach (var map in _maps) yield return Tour(map);
+            if (_field) yield return FieldTour();
+            else foreach (var map in _maps) yield return Tour(map);
             Application.Quit();
+        }
+
+        // ------------------------------------------------------------------ the spin-off's features
+        IEnumerator FieldTour()
+        {
+            GameRoot.I.OpenSkirmish(false);
+            foreach (MapTheme theme in Enum.GetValues(typeof(MapTheme)))
+            {
+                GameRoot.I.SkirmishMap(RandomMap.MapId(new RandomMapOptions { FourPlayers = (int)theme % 2 == 1, Size = 1, Theme = theme, Water = (int)theme % 3, Seed = 4000 + (int)theme }));
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Shot("field_a_generator" + (int)theme);
+            }
+            RunProgress.Current = null;
+            GameRoot.I.Go(UiScreen.WarRun);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot("field_b_run_new");
+            var run = WarRun.Start(FactionId.Alliance, 0, 11);
+            RunProgress.Current = run;
+
+            var c = run.NextBattle();
+            c.Settings.Twists = Twist.Storms;
+            c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartUnits = StartingUnits.Heavy;
+            c.Slots[1].Difficulty = AIDifficulty.Easy;
+            GameRoot.I.StartSkirmish(c);
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            var s = GameRoot.I.Session; var w = s.W;
+            var home = BaseOf(s, 0);
+            var mid = new Vec2(w.Map.Width * 0.5f, w.Map.Height * 0.5f);
+            var way = (mid - home).Normalized;
+            Unit Put(string id, int owner, Vec2 at, int rank = 0)
+            {
+                var cell = w.FindFreeCellNear(at, MoveClass.Vehicle, 6);
+                var u = w.SpawnUnit(id, owner, cell.HasValue ? cell.Value.Center : at);
+                u.Rank = rank;
+                return u;
+            }
+            var sabre = Put("ca_sabre", 0, home + way * 9f, 1);
+            var hero = Put("ca_hero", 0, home + way * 10.5f, 2);
+            Put("ca_warden", 0, home + way * 8f, 2).PathChoice = 1;
+            foreach (var u in new[] { sabre, hero }) { s.Cam.LookAt(u.Pos); yield return Selected(s, u, "field_c_" + u.DefId); }
+
+            // Behind the wheel, with something to shoot at.
+            foreach (var id in new[] { "ca_sabre", "ca_hero", "ca_rifleman", "ca_hornet" })
+            {
+                var u = Put(id, 0, home + way * 11f, id == "ca_sabre" ? 1 : 0);
+                u.Facing = u.TurretFacing = way.Angle;
+                var foe = Put("id_ravager", 1, u.Pos + way * 6f);
+                yield return new WaitForSecondsRealtime(0.5f);
+                s.Pilot.Take(u);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Shot("field_d_drive_" + id);
+                float until = Time.realtimeSinceStartup + 5f;
+                while (Time.realtimeSinceStartup < until && !u.Dead && !foe.Dead) { w.Orders.Steer(u.Id, 0, foe.Pos, 0, 0, true); yield return new WaitForSecondsRealtime(0.1f); }
+                yield return Shot("field_d_fire_" + id);
+                if (id == "ca_sabre")
+                {
+                    w.Field.State.NextStorm = w.Time;
+                    yield return new WaitForSecondsRealtime(5f);
+                    yield return Shot("field_e_storm_drive");
+                }
+                s.Pilot.Leave();
+                if (!foe.Dead) w.Kill(foe, u.Id);
+                yield return new WaitForSecondsRealtime(1f);
+                if (id == "ca_sabre") yield return View(s, u.Pos, 9f, "field_e_storm");
+                if (!u.Dead) w.Kill(u, 0);
+            }
+            w.Field.State.StormLeft = 0.01f;
+            for (int i = 0; i < 4; i++) w.Kill(Put(i % 2 == 0 ? "id_behemoth" : "ca_warden", i % 2, home + way * (10f + i * 1.5f)), 0);
+            yield return View(s, home + way * 12f, 7f, "field_f_wrecks");
+            w.Fog.SetRevealAll(0, true);
+            foreach (var b in w.Buildings)
+                if (b.Def.Deposit != DepositKind.None) { yield return View(s, b.Center, 7f, "field_g_deposit_" + b.Def.Deposit); }
+            foreach (var b in w.Buildings)
+            {
+                if (b.Def.GarrisonSlots <= 0) continue;
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < 4; i++) ids.Add(Put("ca_rifleman", 0, b.Center + Vec2.FromAngle(i * 1.5f) * 3f).Id);
+                w.Orders.Garrison(ids, 0, b.Id);
+                yield return new WaitForSecondsRealtime(5f);
+                s.Controller.Selection.Clear(); s.Controller.Selection.Add(b.Id);
+                yield return View(s, b.Center, 6f, "field_h_house");
+                break;
+            }
+            run.Finish(w, 0, true);
+            GameRoot.I.QuitToMenu(false);
+            GameRoot.I.Go(UiScreen.WarRun);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot("field_i_run_reward");
+            run.Take(1); run.Carried.Units.Add(new Veteran { DefId = "ca_sabre", Rank = 2 });
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot("field_i_run_camp");
+
+            // A soldier in a computer's army, against the waves.
+            var l = new SkirmishConfig { MapId = RandomMap.MapId(new RandomMapOptions { Size = 1, Theme = MapTheme.Temperate, Seed = 99 }) };
+            l.Settings.Mode = GameMode.LastStand; l.Settings.StartBase = StartingBase.SmallBase; l.Settings.StartUnits = StartingUnits.Heavy; l.Settings.StartingCredits = 25000;
+            l.Slots.Add(new SlotConfig { Human = true, Soldier = true, Faction = FactionId.Alliance, Color = 2, Name = "Soldier" });
+            l.Slots.Add(new SlotConfig { Faction = FactionId.Alliance, Color = 0, Difficulty = AIDifficulty.Hard, Name = "Alliance AI" });
+            GameRoot.I.StartSkirmish(l);
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            s = GameRoot.I.Session;
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Shot("field_j_soldier");
+            float end = Time.realtimeSinceStartup + 70f;
+            s.Speed = 6f;
+            while (s.W.Field.State.Wave < 2 && Time.realtimeSinceStartup < end) yield return null;
+            s.Speed = 1f;
+            yield return new WaitForSecondsRealtime(8f);
+            yield return Shot("field_j_soldier_wave");
+        }
+
+        IEnumerator Selected(GameSession s, Unit u, string name)
+        {
+            s.Controller.Selection.Clear(); s.Controller.Selection.Add(u.Id);
+            yield return View(s, u.Pos, 7f, name);
         }
 
         IEnumerator Shot(string name)

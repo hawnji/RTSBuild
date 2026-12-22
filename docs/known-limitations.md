@@ -8,6 +8,15 @@ player ran for about a minute: main menu with the background battle, skirmish se
 Still to be checked in the running game: a full match, building placement, saving and loading, sound, mission play and
 frame rate in large battles.
 
+## The spin-off
+
+* The rules are covered by headless suites and AI-only battles. How driving feels, and the difficulty of War Run and Last
+  Stand, have not been judged by a person yet.
+* The Alliance wins somewhat more than half of even computer battles (56 to 58 of 96).
+* Fixed-wing aircraft cannot be driven. There is no third faction.
+* The special units, heroes and deposits reuse existing models.
+* A War Run battle that is left before it ends does not count as a defeat.
+
 ## Design simplifications
 
 * **AI state is not saved.** Loading a skirmish or mission recreates the AI controllers. They re-learn the map within

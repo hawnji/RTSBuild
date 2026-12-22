@@ -49,6 +49,11 @@ time.
 | Victory | `Core/VictorySystem.cs` | Destroy structures, annihilation or commander (lose every construction yard and mobile HQ). |
 | AI | `AI/SkirmishAI.cs`, `AI/AIIntel.cs`, `AI/AIProfile.cs` | See below. |
 | Campaign | `Missions/*.cs` | `MissionRunner` offers a scripting vocabulary: players, zones, objectives, triggers (`When`, `At`, `Every`), countdowns, spawns, base presets, reinforcements, attacks, dialogue, camera moves, reveals and cinematic mode. |
+| Special content | `Data/SpecialCatalog.cs` | Paths, abilities, heroes, deposits, commanders and War Run rewards. |
+| Abilities, garrisons | `Entities/*System.cs` | `AbilitySystem` (targeting, cooldowns, automatic use), `GarrisonSystem`, and `SoldierSystem`, which keeps a soldier in a unit of a teammate's army. |
+| Battlefield | `Core/BattlefieldSystem.cs` | Wrecks and salvage, storms, living aurite. `HordeSystem` runs the waves of Last Stand. |
+| War Run | `Skirmish/WarRun.cs` | Pure data plus rules: `NextBattle`, `Finish`, `Take`. The client stores it in `warrun.json`. |
+| Generated maps | `Map/RandomMap.cs` | Turns a few options and a seed into a `MapSpec`. The map id holds the share code, so saves and online play need nothing else. |
 | Saves | `Core/SaveGame.cs` | Versioned binary snapshots built by reflection over public fields. See "Saving" below. |
 
 ### Events
@@ -57,6 +62,11 @@ Systems call `World.Emit(SimEvent)` for anything the presentation should react t
 construction, alerts, mission dialogue and objective changes. The simulation never clears `World.Events`; the
 consumer does. `GameSession` clears it after turning events into effects, audio and notifications, and the headless
 harness clears it after each tick.
+
+### Direct control
+
+`UnitPilot` (client) sends only the aim point, throttle, steering and trigger (`Commands.Steer`). The simulation turns the
+turret, moves the unit and fires, so a driven unit works in lockstep like any other order. The camera is `RTSCamera.Chase`.
 
 ### AI
 

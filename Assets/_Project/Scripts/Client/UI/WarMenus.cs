@@ -217,6 +217,17 @@ namespace RTS.Client
             if (UIKit.Btn(new Rect(r.xMax - 284, r.yMax - 70, 260, 48), "New Run", UIKit.ButtonBig)) { RunProgress.Current = null; RunProgress.Save(); }
         }
 
+        // ================================================================== Field Manual
+        const string FieldGuide =
+            "<b>Take control.</b> Select an armed unit and press C to drive it from behind: the mouse aims, the left button fires, the right button zooms, WASD moves. A tank takes the most damage from behind. Your army keeps following its orders. C or Esc brings you back.\n\n" +
+            "<b>Promotions.</b> A unit that becomes a veteran can take one of two paths, each with its own strength. Pick on the card above the command bar, or let one choice count for the whole type.\n\n" +
+            "<b>Abilities.</b> Some units and every hero have abilities: E, F, V and Y, or the buttons. Right-click a button to let the unit use it by itself.\n\n" +
+            "<b>Deposits.</b> Volt (blue), Ember (red) and Veil (violet) deposits unlock a special unit and a support power for whoever holds them. Capture them with an engineer.\n\n" +
+            "<b>Commanders.</b> A commander gives a bonus from the start. Fighting earns points, and each point buys one of two upgrades.\n\n" +
+            "<b>Salvage and houses.</b> Wrecks of heavy vehicles can be picked up by tanks: money for the Alliance, better armor and guns for the Dominion. Infantry can occupy civilian houses with a right click and fire from inside.\n\n" +
+            "<b>Last Stand</b> is everyone together against waves from all sides. <b>War Run</b> is seven battles in a row with rewards in between. <b>Soldier</b> is a role in skirmish and multiplayer for someone who would rather fight than build: they drive one unit in a teammate's army.\n\n" +
+            "<b>Twists</b> in the rules change a battle: storms, darkness, growing aurite, faster production, faster promotion, heavier fire.";
+
         // ================================================================== twists
         static readonly Twist[] AllTwists = { Twist.Storms, Twist.LivingAurite, Twist.Darkness, Twist.FastProduction, Twist.QuickPromotion, Twist.HeavyFire };
 

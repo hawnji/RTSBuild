@@ -75,6 +75,7 @@ namespace RTS.Client
         public void OpenSkirmish(bool watch) => _menus.OpenSkirmish(watch);
         public void HostNet(INetLink link) => _menus.HostNet(link);
         public void SkirmishPreset(int players, bool freeForAll) => _menus.Preset(players, freeForAll);
+        public void SkirmishMap(string id) => _menus.SelectMap(MapLibrary.Find(id));
 
         public void Go(UiScreen s)
         {

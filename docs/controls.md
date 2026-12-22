@@ -31,6 +31,22 @@ Bindings are saved with the other settings in `settings.json` in the player's pe
 | Placement: Tab | Rotate the footprint where the structure allows it |
 | Placement: right click / Esc | Cancel placement |
 
+### Taking control of a unit
+
+Select an armed ground unit, ship or helicopter and press **C** (or click **Take control**). The camera moves behind it.
+
+| Input | Action |
+|---|---|
+| Mouse | Look and aim. The turret follows as fast as it can; the small marker shows where the gun points |
+| Left button | Fire while held |
+| Right button | Zoom while held |
+| W / S, A / D | Drive and steer (infantry: walk and sidestep) |
+| E, F, V, Y | Abilities |
+| 1 / 2 | Choose a path when the unit is promoted |
+| C or Esc | Back to command |
+
+Aiming speed and inverted aiming are in Options → Gameplay.
+
 ## Keyboard (defaults)
 
 | Key | Action |
@@ -49,10 +65,12 @@ Bindings are saved with the other settings in `settings.json` in the player's pe
 | W | Select all units of the selected type on screen |
 | S | Stop |
 | G | Guard area |
-| D | Deploy (mobile HQ, transports unload, special abilities) |
+| D | Deploy (mobile HQ, transports unload, troops leave an occupied house, special abilities) |
 | A | Attack-move (then click the destination) |
 | P | Patrol (then click the destination) |
 | X | Scatter |
+| C | Take control of the selected unit |
+| E, F, V, Y | Abilities of the selected units (right click on the button: use it automatically) |
 | T | Cycle stance: Aggressive → Guard → Hold Position → Hold Fire |
 | R | Repair mode (click your structures) |
 | Z | Sell mode (click your structures) |

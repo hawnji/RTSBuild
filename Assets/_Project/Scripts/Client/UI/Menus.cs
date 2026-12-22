@@ -348,7 +348,7 @@ namespace RTS.Client
             if ((MapLibrary.Find(Skirmish.MapId)?.MaxPlayers ?? 2) < players) Skirmish.MapId = "crossroads";
         }
 
-        void SelectMap(MapSpec s)
+        public void SelectMap(MapSpec s)
         {
             bool wasSmall = (MapLibrary.Find(Skirmish.MapId)?.MaxPlayers ?? 2) < 4;
             Skirmish.MapId = s.Id;
@@ -552,8 +552,8 @@ namespace RTS.Client
             var r = Center(1400, 860);
             GUI.Box(r, GUIContent.none, UIKit.Panel);
             GUI.Label(new Rect(r.x + 24, r.y + 16, 600, 40), "FIELD MANUAL", UIKit.Header);
-            string[] tabs = { "Alliance units", "Alliance structures", "Dominion units", "Dominion structures", "Research", "Support powers", "How to play" };
-            for (int i = 0; i < tabs.Length; i++) if (UIKit.Btn(new Rect(r.x + 24 + i * 190, r.y + 66, 184, 36), tabs[i], _encTab == i ? UIKit.TabOn : UIKit.Tab)) { _encTab = i; _encSel = null; _scroll = Vector2.zero; }
+            string[] tabs = { "Alliance units", "Alliance structures", "Dominion units", "Dominion structures", "Research", "Support powers", "How to play", "New here" };
+            for (int i = 0; i < tabs.Length; i++) if (UIKit.Btn(new Rect(r.x + 24 + i * 169, r.y + 66, 165, 36), tabs[i], _encTab == i ? UIKit.TabOn : UIKit.Tab)) { _encTab = i; _encSel = null; _scroll = Vector2.zero; }
             var la = new Rect(r.x + 24, r.y + 114, 360, r.height - 200);
             var da = new Rect(r.x + 400, r.y + 114, r.width - 424, r.height - 200);
             GUI.Box(la, GUIContent.none, UIKit.PanelDark); GUI.Box(da, GUIContent.none, UIKit.PanelDark);
@@ -563,17 +563,18 @@ namespace RTS.Client
             else if (_encTab == 4) { ids.AddRange(Catalog.Faction(FactionId.Alliance).Techs); ids.AddRange(Catalog.Faction(FactionId.Dominion).Techs); }
             if (_encTab == 5)
             {
-                float yy = da.y + 14;
+                int n = 0; float cw = (da.width - 48) / 2f;
                 foreach (var p in Catalog.Powers.Values)
                 {
-                    GUI.Label(new Rect(da.x + 16, yy, da.width - 32, 80), $"<b>{p.Name}</b>{(p.IsSuperweapon ? "  <color=#ff8060>[superweapon]</color>" : "")}\n<size=13>{p.Description}  Charge {UIKit.Time(p.ChargeTime)}, radius {p.Radius}, warning {p.WarningTime}s.</size>", UIKit.Label);
-                    yy += 84;
+                    GUI.Label(new Rect(da.x + 16 + n % 2 * (cw + 16), da.y + 14 + n / 2 * 104, cw, 102), $"<b>{p.Name}</b>{(p.IsSuperweapon ? "  <color=#ff8060>[superweapon]</color>" : "")}\n<size=13>{p.Description}  Charge {UIKit.Time(p.ChargeTime)}, radius {p.Radius}, warning {p.WarningTime}s.</size>", UIKit.Label);
+                    n++;
                 }
                 GUI.Label(new Rect(la.x + 12, la.y + 12, la.width - 24, la.height - 24), "<size=13>Superweapons are announced to every player when built and when launched. Countermeasure structures (Aegis / Bastion) reduce the damage of strikes landing within their radius.</size>", UIKit.LabelSmall);
             }
-            else if (_encTab == 6)
+            else if (_encTab >= 6)
             {
                 GUI.Label(new Rect(da.x + 16, da.y + 14, da.width - 32, da.height - 28),
+                    _encTab == 7 ? FieldGuide :
                     "<b>Economy.</b> Deploy your mobile HQ to found a base. Refineries come with a harvester; harvesters gather ore (gold) and aurite crystals (blue, double value). Credits above your storage cap are lost: build silos.\n\n" +
                     "<b>Power.</b> Most structures consume power. If consumption exceeds production, production slows, radar goes offline and powered defenses stop firing.\n\n" +
                     "<b>Building.</b> Choose a structure on the sidebar; when it is READY click it again and place it near your existing buildings. Press Tab to rotate walls and gates. Right-click an item to put it on hold, again to cancel (full refund of money spent).\n\n" +

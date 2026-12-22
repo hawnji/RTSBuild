@@ -95,7 +95,7 @@ namespace RTS.EditorTools
         [MenuItem("RTS/Setup/Apply Player Settings")]
         public static void ApplyPlayerSettings()
         {
-            PlayerSettings.productName = "Aurite Front";
+            PlayerSettings.productName = "Aurite Front Spin-off";
             PlayerSettings.companyName = "AuriteFrontTeam";
             PlayerSettings.bundleVersion = "1.0.0";
             PlayerSettings.defaultIsNativeResolution = true;

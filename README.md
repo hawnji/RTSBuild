@@ -12,6 +12,17 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 > and the main menu has been checked in the built player. A full play-through has not been done yet. See
 > [docs/known-limitations.md](docs/known-limitations.md).
 
+> **This is the spin-off.** `main` holds the version with unit control, heroes, commanders and War Run. The game as it was
+> before is on the branch `classic`. The two keep separate settings and saves and cannot play online with each other.
+
+## What the spin-off adds
+
+* **Take control** of a unit in third person and aim it yourself; **Soldier** role for a friend who drives one unit in a teammate's army.
+* **Promotions with a choice**, abilities, one **hero** per faction and two **commanders** per faction with upgrades during the battle.
+* **Map generator** with share codes; **Volt, Ember and Veil deposits** that unlock units and support powers.
+* **War Run** (seven battles with rewards in between) and **Last Stand** (waves from all sides).
+* **Salvage** from wrecks, infantry in civilian **houses**, and **twists**: storms, darkness, living aurite and more.
+
 ## Contents
 
 | | |
@@ -63,7 +74,7 @@ Add `-development` for a development build. The method exits with code 0 on succ
 
 ## Playing
 
-* **Main menu:** Campaign, Skirmish, Multiplayer, Watch AI Battle, Load Game, Options, Field Manual (encyclopedia of every unit and structure), Credits.
+* **Main menu:** Campaign, War Run, Skirmish, Multiplayer, Watch AI Battle, Load Game, Options, Field Manual (encyclopedia of every unit and structure), Credits.
 * **Campaign:** choose a faction. Missions unlock in order; the first launch plays the prologue cinematic.
 * **Skirmish:** pick a map, up to 4 slots (human, AI of any difficulty, or closed), faction, team, colour and start
   position; starting credits, base and units, fog mode, superweapons, victory condition, ore regrowth and game speed.
@@ -106,7 +117,8 @@ Requires the .NET 8 SDK.
 cd Tools/HeadlessSim
 dotnet run -c Release -- all            # every suite
 dotnet run -c Release -- skirmish --minutes 40
-dotnet run -c Release -- missions       # also: teams, autopilot, save, determinism, data, maps, balance, slots, units
+dotnet run -c Release -- missions       # also: teams, autopilot, save, determinism, data, maps, balance, slots, units,
+                                         # matchups, net, features, mapgen, modes, aifeatures
 ```
 
 The exit code is the number of failed checks. Set `QA_REPORT=<file>` to append the report to a file.
