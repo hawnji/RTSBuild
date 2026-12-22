@@ -31,7 +31,8 @@ Every PC runs the whole simulation. Only orders travel, so a match needs a few K
 * **Same network:** `TcpNetLink`, a direct connection on TCP port 47615. Windows may ask the host to allow it.
 * **Internet:** `OnlineLink`, through Unity Relay and Unity Transport. The game sends only orders, so it uses the transport
   directly instead of a netcode package that syncs objects. It is compiled in when the package
-  `com.unity.services.multiplayer` is installed, and needs a project linked to Unity Cloud.
+  `com.unity.services.multiplayer` is installed, and needs a project linked to Unity Cloud:
+  **Edit > Project Settings > Services** in the Unity Editor. The link is stored in `ProjectSettings/ProjectSettings.asset`.
 
 ## Trying it with two copies on one PC
 

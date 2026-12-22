@@ -29,7 +29,8 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 
 * Unity **6000.6.9f1** (Windows editor recommended for Windows builds; the *Windows Build Support (Mono or IL2CPP)*
   module is needed to build the player).
-* No third-party packages. The Universal Render Pipeline package is installed automatically (see below).
+* No third-party packages, only Unity's own: the Universal Render Pipeline, and Multiplayer Services and Authentication for
+  internet play. Unity installs them when the project is first opened.
 
 ## Opening the project
 

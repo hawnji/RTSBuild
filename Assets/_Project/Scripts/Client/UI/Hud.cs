@@ -190,8 +190,10 @@ namespace RTS.Client
             GUI.Box(r, GUIContent.none, UIKit.Cameo);
             var icon = IconCache.Get(id, me.ColorIndex % 7);
             if (icon != null) GUI.DrawTexture(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), icon, ScaleMode.ScaleAndCrop);
-            GUI.DrawTexture(new Rect(r.x + 2, r.yMax - 22, r.width - 4, 20), UIKit.Gradient);
-            GUI.Label(new Rect(r.x + 4, r.yMax - 22, r.width - 8, 20), "<size=11><b>" + name + "</b></size>", UIKit.LabelSmall);
+            var label = new GUIContent("<size=11><b>" + name + "</b></size>");
+            float labelH = Mathf.Max(20f, UIKit.LabelSmall.CalcHeight(label, r.width - 8));     // long names take two lines
+            GUI.DrawTexture(new Rect(r.x + 2, r.yMax - 2 - labelH, r.width - 4, labelH), UIKit.Gradient);
+            GUI.Label(new Rect(r.x + 4, r.yMax - 2 - labelH, r.width - 8, labelH), label, UIKit.LabelSmall);
             GUI.Label(new Rect(r.x + 4, r.y + 2, r.width - 8, 16), "<size=11>" + UIKit.Money(cost) + "</size>", UIKit.LabelSmall);
 
             var q = me.Queues[(int)_tab];
