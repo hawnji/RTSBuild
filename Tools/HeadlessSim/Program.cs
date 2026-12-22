@@ -42,7 +42,7 @@ namespace RTS.Headless
                 if (mode == "save" || mode == "all") RunSaveLoad();
                 if (mode == "determinism" || mode == "all") RunDeterminism();
                 if (mode == "data" || mode == "all") RunDataChecks();
-                if (mode == "maps" || mode == "all") RunMapChecks();
+                if (mode == "maps" || mode == "all") { RunMapChecks(); RunRoadChecks(); }
                 if (mode == "balance") RunBalance();
                 if (mode == "slots") RunSlotBias();
                 if (mode == "units") UnitTable();
@@ -527,6 +527,53 @@ namespace RTS.Headless
                 }
                 Line($"  {spec.Id,-16} {m.Width}x{m.Height} players {spec.MaxPlayers} ore {total}{sb}");
             }
+        }
+
+        /// <summary>Roads must cross rivers on bridges, and both ends of every bridge must join a real road.</summary>
+        static void RunRoadChecks()
+        {
+            Line("\n## Road checks (bridges joined to roads, no road ending at a river)");
+            var specs = new List<MapSpec>(MapLibrary.Skirmish);
+            foreach (var d in CampaignDatabase.Alliance) specs.Add(d.Map);
+            foreach (var d in CampaignDatabase.Dominion) specs.Add(d.Map);
+            int bridges = 0;
+            foreach (var spec in specs)
+            {
+                var m = MapGenerator.Generate(spec);
+                bool Near(int x, int y, int r, Terrain t)
+                {
+                    for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++)
+                        if (m.InBounds(x + dx, y + dy) && m.Get(x + dx, y + dy) == t) return true;
+                    return false;
+                }
+                var seen = new bool[m.Cells.Length];
+                for (int i = 0; i < m.Cells.Length; i++)
+                {
+                    if (seen[i] || m.Cells[i] != Terrain.Road && m.Cells[i] != Terrain.Bridge) continue;
+                    var kind = m.Cells[i];
+                    var q = new Queue<int>(); q.Enqueue(i); seen[i] = true;
+                    int size = 0; bool atBridge = false; int atWater = -1;
+                    while (q.Count > 0)
+                    {
+                        int c = q.Dequeue(), cx = c % m.Width, cy = c / m.Width; size++;
+                        if (kind == Terrain.Road)
+                        {
+                            atBridge |= Near(cx, cy, 1, Terrain.Bridge);
+                            if (Near(cx, cy, 2, Terrain.Water) && !Near(cx, cy, 8, Terrain.Bridge)) atWater = c;
+                        }
+                        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = cx + dx, ny = cy + dy; if (!m.InBounds(nx, ny)) continue;
+                            int n = m.Index(nx, ny); if (seen[n] || m.Cells[n] != kind) continue;
+                            seen[n] = true; q.Enqueue(n);
+                        }
+                    }
+                    if (kind == Terrain.Bridge) { bridges++; continue; }
+                    if (atBridge && size < 45) Fail($"{spec.Id}: bridge approach at {i % m.Width},{i / m.Width} joins no road");
+                    if (atWater >= 0) Fail($"{spec.Id}: road meets water without a bridge at {atWater % m.Width},{atWater / m.Width}");
+                }
+            }
+            Line($"  {specs.Count} maps, {bridges} bridges");
         }
 
         // ------------------------------------------------------------------ static data

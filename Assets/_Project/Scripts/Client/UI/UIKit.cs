@@ -120,6 +120,24 @@ namespace RTS.Client
             GUI.DrawTexture(new Rect(r.xMax - t, r.y, t, r.height), White);
         }
 
+        /// <summary>Pixels per map cell at which a w x h map, turned to the camera heading, fits into r.</summary>
+        public static float MapScale(Rect r, float w, float h, float yaw)
+        {
+            float c = Mathf.Abs(Mathf.Cos(yaw * Mathf.Deg2Rad)), s = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad));
+            return Mathf.Min(r.width / (w * c + h * s), r.height / (w * s + h * c));
+        }
+
+        /// <summary>Draws a map texture (row 0 = south) the way a camera with this heading sees the ground: up is away from the viewer.</summary>
+        public static void MapTexture(Rect r, Texture t, float yaw)
+        {
+            float k = MapScale(r, t.width, t.height, yaw), w = t.width * k, h = t.height * k;
+            Vector3 p = r.center;
+            var old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.Translate(p) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -yaw)) * Matrix4x4.Translate(-p);
+            GUI.DrawTexture(new Rect(p.x - w * 0.5f, p.y - h * 0.5f, w, h), t);
+            GUI.matrix = old;
+        }
+
         public static void Line(Vector2 a, Vector2 b, Color c, float w, Rect clip)
         {
             var o = GUI.color; GUI.color = c;

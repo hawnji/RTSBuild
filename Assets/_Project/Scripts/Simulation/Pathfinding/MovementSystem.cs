@@ -173,7 +173,7 @@ namespace RTS.Sim
                     var nudge = -d / dist * strength * 0.08f;
                     if (CanStand(o.Pos + nudge, o.MoveClass, team)) o.Pos += nudge;
                 }
-                push += d / dist * strength * 2.2f;
+                push += d / dist * strength * (strength > 0.3f ? 5f : 2.2f);   // units that are well inside each other part quickly
             }
             return push;
         }

@@ -102,9 +102,9 @@ namespace RTS.Client
             float ground = Conv.Ground(_w.Map, p.x, p.z);
             bool low = p.y - ground < 0.8f;
             // flash
-            Emit(p + Vector3.up * 0.15f * size, Vector3.zero, 0.10f, size * 0.7f, new Color(1f, 0.9f, 0.7f, 0.75f), new Color(1f, 0.6f, 0.2f, 0f), true, size * 3f);
+            Emit(p + Vector3.up * 0.15f * size, Vector3.zero, 0.10f, size * 0.55f, new Color(1f, 0.85f, 0.6f, 0.6f), new Color(1f, 0.6f, 0.2f, 0f), true, size * 3f);
             // glow thrown on the surroundings
-            Emit(p + Vector3.up * 0.1f, Vector3.zero, 0.45f, size * 2.1f, new Color(1f, 0.5f, 0.18f, 0.13f), new Color(1f, 0.3f, 0.1f, 0f), true, size * 0.6f);
+            Emit(p + Vector3.up * 0.1f, Vector3.zero, 0.45f, size * 1.8f, new Color(1f, 0.5f, 0.18f, 0.07f), new Color(1f, 0.3f, 0.1f, 0f), true, size * 0.6f);
             // fireball
             for (int i = 0; i < N((int)(5 + size * 6)); i++)
             {

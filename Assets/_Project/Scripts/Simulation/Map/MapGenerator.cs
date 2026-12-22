@@ -73,6 +73,7 @@ namespace RTS.Sim
             Terrain baseT = BaseTerrain(spec.Theme);
             int W = m.Width, H = m.Height;
             var ramps = new HashSet<int>();
+            var bridgeEnds = new List<Vec2>();
 
             // 1. Base terrain + noise detail
             for (int y = 0; y < H; y++)
@@ -90,7 +91,7 @@ namespace RTS.Sim
                 }
 
             // 2. Features
-            foreach (var feat in spec.Features) ApplyFeature(m, feat, rng, ramps);
+            foreach (var feat in spec.Features) ApplyFeature(m, feat, rng, ramps, bridgeEnds);
 
             // 3. Symmetry
             if (spec.Symmetry == Symmetry.Rotational2) ApplyRotational(m, ramps, spec.Starts.Count == 0 || spec.Starts[0].Y * W + spec.Starts[0].X < W * H / 2);
@@ -110,7 +111,12 @@ namespace RTS.Sim
             // 7. Connectivity between all starts for vehicles
             for (int i = 1; i < spec.Starts.Count; i++) EnsureConnected(m, spec.Starts[0], spec.Starts[i]);
 
-            // 8. Ore vents
+            // 8. Every bridge leads somewhere: join its approaches to the road network or to the nearest base.
+            // Symmetric maps author their approach roads by hand so that both sides stay identical.
+            if (spec.Symmetry == Symmetry.None)
+                foreach (var end in bridgeEnds) ConnectBridgeEnd(m, end, spec.Starts);
+
+            // 9. Ore vents
             for (int i = 0; i < m.Ore.Length; i++)
                 if (m.Ore[i] >= MapData.MaxOrePerCell && (i % 7 == 0)) m.OreVents.Add(new Int2(i % W, i / W));
             return m;
@@ -128,7 +134,7 @@ namespace RTS.Sim
         static Terrain SecondaryTerrain(MapTheme t) =>
             t == MapTheme.Desert ? Terrain.Dirt : t == MapTheme.Winter ? Terrain.Rock : t == MapTheme.Wasteland ? Terrain.Rubble : Terrain.Dirt;
 
-        static void ApplyFeature(MapData m, MapFeature f, SimRandom rng, HashSet<int> ramps)
+        static void ApplyFeature(MapData m, MapFeature f, SimRandom rng, HashSet<int> ramps, List<Vec2> bridgeEnds)
         {
             switch (f.Kind)
             {
@@ -179,6 +185,8 @@ namespace RTS.Sim
                                     if (m.Get(x, y) == Terrain.Water) Set(m, x, y, Terrain.Bridge);
                                     else if (Math.Abs(t) < len && m.Get(x, y) != Terrain.Bridge) Set(m, x, y, Terrain.Road);   // samples overlap: keep bridge cells
                                 }
+                            bridgeEnds.Add(mid + perp * (len - 1f));
+                            bridgeEnds.Add(mid - perp * (len - 1f));
                         }
                     }
                     break;
@@ -426,6 +434,127 @@ namespace RTS.Sim
                         else if (t == Terrain.Cliff || t == Terrain.Mountain || t == Terrain.Forest) m.Set(x, y, Terrain.Dirt);
                     }
             }
+        }
+
+        const int NetworkRoadCells = 45;     // more connected road cells than a bare bridge approach has
+
+        static void ConnectBridgeEnd(MapData m, Vec2 end, List<Int2> starts)
+        {
+            var from = Int2.Floor(end);
+            if (!m.InBounds(from.X, from.Y) || !RoadLand(m, from.X, from.Y)) return;
+            var own = RoadComponent(m, from);
+            if (own.Count > NetworkRoadCells) return;
+
+            // Cheapest dry route to a longer road, or to a base when the bank has no road yet.
+            int n = m.Width * m.Height, s = m.Index(from.X, from.Y), goal = -1;
+            var cost = new float[n];
+            var prev = new int[n];
+            var network = new Dictionary<int, bool>();
+            for (int i = 0; i < n; i++) { cost[i] = float.MaxValue; prev[i] = -1; }
+            var open = new SimplePriorityQueue();
+            cost[s] = 0; open.Push(s, 0);
+            while (open.Count > 0)
+            {
+                int c = open.Pop(), cx = c % m.Width, cy = c / m.Width;
+                if (m.Cells[c] == Terrain.Road && !own.Contains(c))
+                {
+                    if (!network.TryGetValue(c, out bool big))
+                    {
+                        var comp = RoadComponent(m, new Int2(cx, cy));
+                        big = comp.Count > NetworkRoadCells;
+                        foreach (var r in comp) network[r] = big;
+                    }
+                    if (big) { goal = c; break; }
+                }
+                foreach (var st in starts)
+                    if (Vec2.Distance(new Vec2(st.X, st.Y), new Vec2(cx, cy)) < 4f) goal = c;
+                if (goal >= 0) break;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = cx + dx, ny = cy + dy;
+                        if (dx == 0 && dy == 0 || !m.InBounds(nx, ny) || !RoadLand(m, nx, ny)) continue;
+                        if (dx != 0 && dy != 0 && (!RoadLand(m, nx, cy) || !RoadLand(m, cx, ny))) continue;
+                        int ni = m.Index(nx, ny);
+                        float nc = cost[c] + RoadCost(m, nx, ny) * (dx != 0 && dy != 0 ? 1.414f : 1f);
+                        if (nc < cost[ni]) { cost[ni] = nc; prev[ni] = c; open.Push(ni, nc); }
+                    }
+            }
+            if (goal < 0) return;
+
+            var path = new List<int>();
+            for (int c = goal; c != -1; c = prev[c]) path.Add(c);
+            path.Reverse();
+            // Straighten the grid path into a few long road segments.
+            var pts = new List<Vec2> { Center(m, path[0]) };
+            for (int i = 0; i < path.Count - 1;)
+            {
+                int far = i + 1;
+                for (int j = path.Count - 1; j > far; j--)
+                    if (ClearRoadLine(m, Center(m, path[i]), Center(m, path[j]), (cost[path[j]] - cost[path[i]]) * 1.05f + 1f)) far = j;
+                pts.Add(Center(m, path[far]));
+                i = far;
+            }
+            foreach (var c in Polyline(pts, 1.5f))
+                if (m.InBounds(c.X, c.Y) && RoadLand(m, c.X, c.Y)) Set(m, c.X, c.Y, Terrain.Road);
+        }
+
+        static Vec2 Center(MapData m, int cell) => new Vec2(cell % m.Width + 0.5f, cell / m.Width + 0.5f);
+
+        static bool RoadLand(MapData m, int x, int y)
+        {
+            if (x <= 0 || y <= 0 || x >= m.Width - 1 || y >= m.Height - 1) return false;
+            var t = m.Get(x, y);
+            return t != Terrain.Water && t != Terrain.Shallow && t != Terrain.Bridge && t != Terrain.Mountain && t != Terrain.Cliff;
+        }
+
+        static float RoadCost(MapData m, int x, int y)
+        {
+            var t = m.Get(x, y);
+            float c = t == Terrain.Road ? 0.6f : t == Terrain.Forest ? 2f : t == Terrain.Rock ? 1.6f : 1f;
+            if (m.Ore[m.Index(x, y)] > 0) c += 4f;
+            // Keep off the waterline, so a road leaves the river instead of following it.
+            for (int dy = -4; dy <= 4; dy++)
+                for (int dx = -4; dx <= 4; dx++)
+                    if (m.InBounds(x + dx, y + dy) && m.Get(x + dx, y + dy) == Terrain.Water) return c + 3f;
+            return c;
+        }
+
+        static bool ClearRoadLine(MapData m, Vec2 a, Vec2 b, float maxCost)
+        {
+            float len = Vec2.Distance(a, b), total = 0;
+            int steps = Math.Max(1, (int)Math.Ceiling(len));
+            for (int i = 1; i <= steps; i++)
+            {
+                var p = Vec2.Lerp(a, b, i / (float)steps);
+                int x = (int)p.X, y = (int)p.Y;
+                if (!RoadLand(m, x, y) || !RoadLand(m, x + 1, y) || !RoadLand(m, x - 1, y) || !RoadLand(m, x, y + 1) || !RoadLand(m, x, y - 1)) return false;
+                total += RoadCost(m, x, y) * len / steps;
+                if (total > maxCost) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Road cells joined to the given one without crossing a bridge.</summary>
+        static HashSet<int> RoadComponent(MapData m, Int2 from)
+        {
+            var seen = new HashSet<int>();
+            var q = new Queue<Int2>();
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (m.InBounds(from.X + dx, from.Y + dy) && m.Get(from.X + dx, from.Y + dy) == Terrain.Road && seen.Add(m.Index(from.X + dx, from.Y + dy)))
+                        q.Enqueue(new Int2(from.X + dx, from.Y + dy));
+            while (q.Count > 0)
+            {
+                var c = q.Dequeue();
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = c.X + dx, ny = c.Y + dy;
+                        if (m.InBounds(nx, ny) && m.Get(nx, ny) == Terrain.Road && seen.Add(m.Index(nx, ny))) q.Enqueue(new Int2(nx, ny));
+                    }
+            }
+            return seen;
         }
 
         static bool Reachable(MapData m, Int2 a, Int2 b)

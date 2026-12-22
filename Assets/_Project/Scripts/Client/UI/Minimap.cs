@@ -24,7 +24,7 @@ namespace RTS.Client
         {
             _w = w; _s = s;
             int W = w.Map.Width, H = w.Map.Height;
-            _tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Minimap" };
+            _tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Minimap" };
             _base = new Color32[W * H]; _px = new Color32[W * H];
             RebuildBase();
             Refresh();
@@ -114,34 +114,41 @@ namespace RTS.Client
         public void Draw(Rect r, float uiScale)
         {
             int W = _w.Map.Width, H = _w.Map.Height;
-            float aspect = W / (float)H;
-            var inner = r;
-            if (aspect > r.width / r.height) { float h = r.width / aspect; inner = new Rect(r.x, r.y + (r.height - h) * 0.5f, r.width, h); }
-            else { float w = r.height * aspect; inner = new Rect(r.x + (r.width - w) * 0.5f, r.y, w, r.height); }
             GUI.color = Color.black; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
             if (!RadarOnline)
             {
-                GUI.color = new Color(0.1f, 0.12f, 0.1f); GUI.DrawTexture(inner, Texture2D.whiteTexture); GUI.color = Color.white;
+                GUI.color = new Color(0.1f, 0.12f, 0.1f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
                 // static noise stripes
                 for (int i = 0; i < 18; i++)
                 {
-                    float y = inner.y + ((Time.unscaledTime * 40f + i * 23f) % inner.height);
-                    GUI.color = new Color(0.3f, 0.4f, 0.3f, 0.25f); GUI.DrawTexture(new Rect(inner.x, y, inner.width, 1), Texture2D.whiteTexture);
+                    float y = r.y + ((Time.unscaledTime * 40f + i * 23f) % r.height);
+                    GUI.color = new Color(0.3f, 0.4f, 0.3f, 0.25f); GUI.DrawTexture(new Rect(r.x, y, r.width, 1), Texture2D.whiteTexture);
                 }
                 GUI.color = Color.white;
-                GUI.Label(inner, "RADAR OFFLINE\n<size=11>Build a radar and keep it powered</size>", UIKit.CenterLabel);
+                GUI.Label(r, "RADAR OFFLINE\n<size=11>Build a radar and keep it powered</size>", UIKit.CenterLabel);
                 return;
             }
-            // flip vertically: texture row 0 = map y 0 should appear at the top of the minimap
-            GUI.DrawTextureWithTexCoords(inner, _tex, new Rect(0, 1, 1, -1));
+            // The map turns with the camera, so up on the minimap is always up on the screen.
+            float yaw = _s.Cam.Yaw, k = UIKit.MapScale(r, W, H, yaw);
+            float cos = Mathf.Cos(yaw * Mathf.Deg2Rad), sin = Mathf.Sin(yaw * Mathf.Deg2Rad);
+            UIKit.MapTexture(r, _tex, yaw);
 
-            Vector2 ToMini(Vec2 p) => new Vector2(inner.x + p.X / W * inner.width, inner.y + p.Y / H * inner.height);
+            Vector2 ToMini(Vec2 p)
+            {
+                float dx = p.X - W * 0.5f, dy = p.Y - H * 0.5f;
+                return r.center + new Vector2(dx * cos - dy * sin, -(dx * sin + dy * cos)) * k;
+            }
+            Vec2 ToMap(Vector2 g)
+            {
+                var d = (g - r.center) / k;     // d.x = right, -d.y = forward
+                return new Vec2(W * 0.5f + d.x * cos - d.y * sin, H * 0.5f - d.x * sin - d.y * cos);
+            }
             // camera box
             var corners = _s.Cam.ViewCorners();
             for (int i = 0; i < 4; i++)
             {
                 var a = ToMini(new Vec2(corners[i].x, corners[i].z)); var b = ToMini(new Vec2(corners[(i + 1) % 4].x, corners[(i + 1) % 4].z));
-                UIKit.Line(a, b, new Color(1, 1, 1, 0.85f), 1.2f, inner);
+                UIKit.Line(a, b, new Color(1, 1, 1, 0.85f), 1.2f, r);
             }
             foreach (var p in _pings)
             {
@@ -151,13 +158,15 @@ namespace RTS.Client
 
             // interaction (rect is in scaled GUI space, mouse in raw pixels)
             var mouse = InputState.MouseGui / uiScale;
-            if (inner.Contains(mouse) || _dragging)
+            if (r.Contains(mouse) || _dragging)
             {
-                var mp = new Vec2(Mathf.Clamp01((mouse.x - inner.x) / inner.width) * W, Mathf.Clamp01((mouse.y - inner.y) / inner.height) * H);
-                if (InputState.MouseDown(0) && inner.Contains(mouse)) { _dragging = true; InputState.EatMouse(0); }
+                var at = ToMap(mouse);
+                bool onMap = r.Contains(mouse) && at.X >= 0 && at.Y >= 0 && at.X <= W && at.Y <= H;
+                var mp = new Vec2(Mathf.Clamp(at.X, 0, W), Mathf.Clamp(at.Y, 0, H));
+                if (InputState.MouseDown(0) && onMap) { _dragging = true; InputState.EatMouse(0); }
                 if (_dragging && InputState.MouseHeld(0)) _s.Cam.LookAt(mp);
                 if (!InputState.MouseHeld(0)) _dragging = false;
-                if (InputState.MouseDown(1) && inner.Contains(mouse)) { _s.Controller.OrderToMinimap(mp, InputState.Ctrl); InputState.EatMouse(1); }
+                if (InputState.MouseDown(1) && onMap) { _s.Controller.OrderToMinimap(mp, InputState.Ctrl); InputState.EatMouse(1); }
             }
         }
 

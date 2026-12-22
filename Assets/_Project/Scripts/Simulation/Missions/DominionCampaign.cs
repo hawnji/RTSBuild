@@ -17,8 +17,8 @@ namespace RTS.Sim
             // ============================================================ 1. Steel Dawn — opening offensive
             {
                 var map = Map("id01", "Kesh Border", 96, 88, MapTheme.Temperate, 3101, 0.08f);
-                map.Add(Road(V(48, 8), V(48, 44), V(40, 80))).Add(Feat(FeatureKind.OreField, 4.5f, V(30, 20))).Add(Feat(FeatureKind.OreField, 4, V(62, 70)));
-                map.Add(River(3, new[] { 1, 3 }, V(0, 40), V(30, 42), V(60, 38), V(80, 44), V(96, 42)));
+                map.Add(Feat(FeatureKind.OreField, 4.5f, V(30, 20))).Add(Feat(FeatureKind.OreField, 4, V(62, 70)));
+                map.Add(River(3, new[] { 1, 3 }, V(0, 40), V(30, 42), V(60, 38), V(80, 44), V(96, 42))).Add(Road(V(48, 8), V(48, 46), V(40, 80)));
                 map.Add(Feat(FeatureKind.Forest, 6, V(14, 64), V(80, 18)));
                 map.Starts.Add(new Int2(48, 10)); map.Starts.Add(new Int2(44, 76));
                 list.Add(new MissionDef
@@ -63,7 +63,7 @@ namespace RTS.Sim
             {
                 var map = Map("id02", "Ostrava Fields", 104, 96, MapTheme.Wasteland, 3202, 0.05f, 0.04f);
                 map.Add(Feat(FeatureKind.OreField, 5, V(24, 22))).Add(Feat(FeatureKind.OreField, 4.5f, V(52, 36))).Add(Feat(FeatureKind.CrystalField, 4, V(80, 30))).Add(Feat(FeatureKind.OreField, 4.5f, V(30, 64)));
-                map.Add(Feat(FeatureKind.Lake, 6, V(66, 62))).Add(Road(V(16, 14), V(52, 36), V(88, 84)));
+                map.Add(Feat(FeatureKind.Lake, 6, V(60, 66))).Add(Road(V(16, 14), V(52, 36), V(88, 84)));
                 map.Starts.Add(new Int2(16, 14)); map.Starts.Add(new Int2(88, 84));
                 map.Neutrals.Add(new NeutralPlacement("tech_derrick", 50, 56, "derrick"));
                 list.Add(new MissionDef
@@ -500,7 +500,7 @@ namespace RTS.Sim
                 map.Add(Ocean(144, 68, 1f, 0.05f));
                 map.Add(Feat(FeatureKind.OreField, 4.5f, V(24, 22))).Add(Feat(FeatureKind.OreField, 4.5f, V(70, 22))).Add(Feat(FeatureKind.OreField, 4.5f, V(40, 70))).Add(Feat(FeatureKind.CrystalField, 4, V(70, 70))).Add(Feat(FeatureKind.OreField, 4, V(30, 110)));
                 map.Add(River(4, new[] { 1, 2, 3 }, V(0, 60), V(30, 62), V(60, 58), V(90, 62), V(126, 60)));
-                map.Add(Road(V(24, 14), V(60, 58), V(70, 116), V(100, 124)));
+                map.Add(Road(V(24, 14), V(60, 48), V(60, 68), V(70, 116), V(100, 124)));
                 map.Starts.Add(new Int2(22, 14)); map.Starts.Add(new Int2(72, 14)); map.Starts.Add(new Int2(70, 116)); map.Starts.Add(new Int2(26, 112));
                 list.Add(new MissionDef
                 {

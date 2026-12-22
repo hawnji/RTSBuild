@@ -49,7 +49,9 @@ namespace RTS.Sim
                 m.Add(F(FeatureKind.CrystalField, 3.5f, V(48, 47)));
                 m.Add(F(FeatureKind.Forest, 5, V(40, 70), V(14, 40)));
                 m.Add(F(FeatureKind.Mountain, 3, V(36, 30)));
-                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 1.5f, Points = { V(12, 84), V(30, 66), V(40, 44) } });
+                // Each base road runs over its own bridge and forks to the other; the southern half is the rotated copy.
+                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 1.5f, Points = { V(12, 84), V(30, 66), V(48, 66), V(63.6f, 62), V(68.4f, 50), V(68, 46) } });
+                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 1.5f, Points = { V(24, 72), V(23, 56), V(27.6f, 46) } });
                 m.Starts.Add(new Int2(12, 84)); m.Starts.Add(new Int2(83, 11));
                 m.Neutrals.Add(new NeutralPlacement("tech_derrick", 30, 47));
                 m.Neutrals.Add(new NeutralPlacement("tech_derrick", 64, 47));
@@ -111,17 +113,18 @@ namespace RTS.Sim
                     Symmetry = Symmetry.Rotational2, ForestDensity = 0.08f, Roughness = 0.03f,
                     Description = "A wide sea channel separates the coasts. A causeway and a ford offer land routes; navies rule the strait."
                 };
-                var sea = new MapFeature { Kind = FeatureKind.River, Width = 18, Points = { V(-4, 54), V(30, 50), V(82, 46), V(116, 42) } };
-                sea.BridgeAt.Add(2);
+                var sea = new MapFeature { Kind = FeatureKind.River, Width = 18, Points = { V(-4, 52), V(30, 48), V(82, 48), V(116, 44) } };
                 m.Add(sea);
+                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 2, Points = { V(56, 28), V(56, 50) } });   // the causeway, centred so the rotated half lines up
                 m.Add(new MapFeature { Kind = FeatureKind.Ford, Width = 4, Points = { V(92, 38), V(94, 56) } });
+                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 1.5f, Points = { V(14, 16), V(28, 23), V(42, 25), V(56, 28) } });
                 m.Add(F(FeatureKind.OreField, 4.5f, V(28, 14)));
-                m.Add(F(FeatureKind.OreField, 4f, V(48, 28)));
+                m.Add(F(FeatureKind.OreField, 4f, V(47, 34)));
                 m.Add(F(FeatureKind.OreField, 3.5f, V(84, 20)));
                 m.Add(F(FeatureKind.Forest, 5, V(64, 16), V(10, 30)));
                 m.Starts.Add(new Int2(14, 16)); m.Starts.Add(new Int2(97, 79));
                 m.Neutrals.Add(new NeutralPlacement("tech_relay", 70, 30));
-                m.Neutrals.Add(new NeutralPlacement("civ_house", 40, 36)); m.Neutrals.Add(new NeutralPlacement("civ_watertower", 54, 36));
+                m.Neutrals.Add(new NeutralPlacement("civ_house", 40, 36)); m.Neutrals.Add(new NeutralPlacement("civ_watertower", 61, 33));
                 _skirmish.Add(m);
             }
             // ---------------------------------------------------------- 2v2: Crossroads
@@ -139,7 +142,7 @@ namespace RTS.Sim
                 m.Add(F(FeatureKind.OreField, 4.5f, V(12, 34)));
                 m.Add(F(FeatureKind.OreField, 4f, V(44, 52)));
                 m.Add(F(FeatureKind.CrystalField, 3.5f, V(60, 60)));
-                m.Add(F(FeatureKind.Lake, 5, V(36, 30)));
+                m.Add(F(FeatureKind.Lake, 5, V(42, 28)));
                 m.Add(F(FeatureKind.Forest, 6, V(54, 30), V(30, 54)));
                 m.Starts.Add(new Int2(16, 16)); m.Starts.Add(new Int2(16, 111)); m.Starts.Add(new Int2(111, 16)); m.Starts.Add(new Int2(111, 111));
                 m.TeamA.AddRange(new[] { 0, 1 });
@@ -181,10 +184,10 @@ namespace RTS.Sim
                 m.Add(F(FeatureKind.Lake, 16, V(68, 60)));
                 m.Add(F(FeatureKind.Lake, 9, V(68, 34)));
                 var ridge = new MapFeature { Kind = FeatureKind.Ridge, Width = 3, Points = { V(30, 44), V(44, 52) } }; m.Add(ridge);
-                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 2, Points = { V(22, 20), V(46, 40), V(68, 40) } });
+                m.Add(new MapFeature { Kind = FeatureKind.Road, Width = 2, Points = { V(22, 20), V(46, 34), V(68, 34) } });
                 m.Add(F(FeatureKind.OreField, 4.5f, V(10, 30)));
                 m.Add(F(FeatureKind.OreField, 4.5f, V(36, 12)));
-                m.Add(F(FeatureKind.OreField, 4f, V(48, 30)));
+                m.Add(F(FeatureKind.OreField, 4f, V(47, 26)));
                 m.Add(F(FeatureKind.CrystalField, 3.5f, V(22, 56)));
                 m.Add(F(FeatureKind.Forest, 5, V(16, 46), V(52, 12)));
                 m.Starts.Add(new Int2(18, 16)); m.Starts.Add(new Int2(18, 103)); m.Starts.Add(new Int2(117, 16)); m.Starts.Add(new Int2(117, 103));

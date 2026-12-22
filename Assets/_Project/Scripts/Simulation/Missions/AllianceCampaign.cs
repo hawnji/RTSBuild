@@ -123,8 +123,8 @@ namespace RTS.Sim
             {
                 var map = Map("ca03", "Orlen Forest", 112, 88, MapTheme.Temperate, 1303, 0.18f);
                 map.Add(Feat(FeatureKind.Clearing, 6, V(80, 60))).Add(Feat(FeatureKind.Clearing, 5, V(14, 14)));
-                map.Add(Road(V(10, 10), V(40, 30), V(70, 40), V(80, 60), V(100, 80)));
                 map.Add(River(3, new[] { 1 }, V(54, 0), V(56, 40), V(58, 88)));
+                map.Add(Road(V(10, 10), V(40, 30), V(70, 40), V(80, 60), V(100, 80)));
                 map.Add(Feat(FeatureKind.OreField, 3.5f, V(30, 16)));
                 map.Starts.Add(new Int2(14, 14)); map.Starts.Add(new Int2(96, 76));
                 list.Add(new MissionDef
@@ -577,7 +577,7 @@ namespace RTS.Sim
                 map.Add(Feat(FeatureKind.OreField, 4.5f, V(26, 22))).Add(Feat(FeatureKind.OreField, 4.5f, V(118, 22))).Add(Feat(FeatureKind.OreField, 4.5f, V(72, 50)));
                 map.Add(Feat(FeatureKind.CrystalField, 4, V(40, 76))).Add(Feat(FeatureKind.CrystalField, 4, V(104, 76))).Add(Feat(FeatureKind.OreField, 4, V(72, 96)));
                 map.Add(River(4, new[] { 1, 2, 3 }, V(0, 64), V(40, 62), V(72, 66), V(104, 62), V(144, 64)));
-                map.Add(Road(V(26, 16), V(72, 66), V(72, 118))).Add(Road(V(118, 16), V(72, 66)));
+                map.Add(Road(V(26, 16), V(72, 54), V(72, 118))).Add(Road(V(118, 16), V(72, 54)));
                 var plat = Feat(FeatureKind.Plateau, 18, V(72, 116)); plat.Value = 1; plat.Ramps.Add(V(72, 97)); plat.Ramps.Add(V(54, 110)); plat.Ramps.Add(V(90, 110)); map.Add(plat);
                 map.Starts.Add(new Int2(24, 16)); map.Starts.Add(new Int2(118, 16)); map.Starts.Add(new Int2(72, 118)); map.Starts.Add(new Int2(30, 110)); map.Starts.Add(new Int2(116, 110));
                 list.Add(new MissionDef

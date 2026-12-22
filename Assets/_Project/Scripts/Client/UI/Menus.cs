@@ -157,7 +157,7 @@ namespace RTS.Client
             // map + tags
             var mr = new Rect(r.x + 806, r.y + 96, 470, 470);
             GUI.Box(mr, GUIContent.none, UIKit.PanelDark);
-            if (_briefingMap != null) GUI.DrawTextureWithTexCoords(new Rect(mr.x + 8, mr.y + 8, mr.width - 16, mr.height - 16), _briefingMap, new Rect(0, 1, 1, -1));
+            if (_briefingMap != null) UIKit.MapTexture(new Rect(mr.x + 8, mr.y + 8, mr.width - 16, mr.height - 16), _briefingMap, RTSCamera.DefaultYaw);
             string tags = m.Tags.Count > 0 ? string.Join(", ", m.Tags) : "";
             GUI.Label(new Rect(mr.x, mr.yMax + 8, mr.width, 50), $"<size=13>Operation type: <b>{tags}</b>\nTheatre: {m.Map.Theme}  -  Map {m.Map.Width}x{m.Map.Height}</size>", UIKit.LabelSmall);
             // difficulty
@@ -198,7 +198,7 @@ namespace RTS.Client
             // preview
             var pv = new Rect(r.x + 370, r.y + 70, 380, 380);
             GUI.Box(pv, GUIContent.none, UIKit.PanelDark);
-            if (_skirmishPreview != null) GUI.DrawTextureWithTexCoords(new Rect(pv.x + 6, pv.y + 6, pv.width - 12, pv.height - 12), _skirmishPreview, new Rect(0, 1, 1, -1));
+            if (_skirmishPreview != null) UIKit.MapTexture(new Rect(pv.x + 6, pv.y + 6, pv.width - 12, pv.height - 12), _skirmishPreview, RTSCamera.DefaultYaw);
             GUI.Label(new Rect(pv.x, pv.yMax + 6, pv.width, 140), "<size=13>" + spec.Description + "</size>", UIKit.LabelSmall);
 
             // players

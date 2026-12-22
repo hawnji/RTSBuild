@@ -15,7 +15,8 @@ namespace RTS.Client
         public readonly Camera Cam;
         public Vector3 Focus;
         public float Zoom = 11f, TargetZoom = 11f;
-        public float Yaw = 45f, TargetYaw = 45f;
+        public const float DefaultYaw = 45f;
+        public float Yaw = DefaultYaw, TargetYaw = DefaultYaw;
         public const float Pitch = 50f;
         public float MinZoom = 5f, MaxZoom = 24f;
         float _shake;
@@ -85,7 +86,7 @@ namespace RTS.Client
                 if (keys.Held(GameAction.ZoomOut)) TargetZoom = Mathf.Clamp(TargetZoom + dt * 10f, MinZoom, MaxZoom);
                 if (keys.Pressed(GameAction.RotateLeft)) TargetYaw -= 90f;
                 if (keys.Pressed(GameAction.RotateRight)) TargetYaw += 90f;
-                if (keys.Pressed(GameAction.CameraReset)) { TargetYaw = 45f; TargetZoom = 11f; }
+                if (keys.Pressed(GameAction.CameraReset)) { TargetYaw = DefaultYaw; TargetZoom = 11f; }
             }
             Zoom = Mathf.Lerp(Zoom, TargetZoom, 1f - Mathf.Exp(-dt * 10f));
             Yaw = Mathf.Lerp(Yaw, TargetYaw, 1f - Mathf.Exp(-dt * 8f));
