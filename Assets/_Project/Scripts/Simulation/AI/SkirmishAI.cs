@@ -30,6 +30,9 @@ namespace RTS.Sim
         Vec2 _attackTarget;
         bool _attackActive;
         float _attackStarted;
+        bool _gathering;              // the attack force is forming up at _gatherPoint
+        Vec2 _gatherPoint;
+        float _gatherUntil, _lastThreat, _counterUntil;
         int _expansionMcvId;
         Vec2 _expansionSite;
         readonly List<Unit> _tmp = new List<Unit>();
@@ -42,7 +45,7 @@ namespace RTS.Sim
         {
             _w = w;
             PlayerId = playerId;
-            Profile = AIProfile.For(w.GetPlayer(playerId).Difficulty);
+            Profile = AIProfile.For(w.GetPlayer(playerId).Difficulty, w.GetPlayer(playerId).BuildDifficulty);
             Intel = new AIIntel(w, playerId);
             _rng = new SimRandom(w.Settings.Seed * 31 + playerId * 7919);
             float jitter = _rng.Range(0f, 1f);
@@ -247,7 +250,7 @@ namespace RTS.Sim
             if (Count(BuildingRole.Radar) == 0 && CanBuild(Def(BuildingRole.Radar))) return Def(BuildingRole.Radar);
             // Storage
             if (me.StorageCap > 0 && me.Credits > me.StorageCap * 0.85f && CanBuild(Def(BuildingRole.Silo))) return Def(BuildingRole.Silo);
-            if (Count(BuildingRole.RepairDepot) == 0 && CanBuild(Def(BuildingRole.RepairDepot)) && minutes > 5 && Profile.Difficulty >= AIDifficulty.Normal) return Def(BuildingRole.RepairDepot);
+            if (Count(BuildingRole.RepairDepot) == 0 && CanBuild(Def(BuildingRole.RepairDepot)) && minutes > 5 && Profile.Build >= AIDifficulty.Normal) return Def(BuildingRole.RepairDepot);
             // Counter enemy superweapons
             if (EnemyHasSuperweapon() && Count(BuildingRole.Countermeasure) == 0 && CanBuild(Def(BuildingRole.Countermeasure))) return Def(BuildingRole.Countermeasure);
             if (Profile.UsesAir && Count(BuildingRole.Hangar) == 0 && CanBuild(Def(BuildingRole.Hangar)) && minutes > 6) return Def(BuildingRole.Hangar);
@@ -264,7 +267,7 @@ namespace RTS.Sim
             if (Profile.UsesSuperweapons && Count(BuildingRole.Superweapon) == 0 && CanBuild(Def(BuildingRole.Superweapon)) && minutes > 15) return Def(BuildingRole.Superweapon);
             if (Profile.UsesSuperweapons && Count(BuildingRole.CommCenter) == 0 && CanBuild(Def(BuildingRole.CommCenter)) && minutes > 16) return Def(BuildingRole.CommCenter);
             if (Profile.UsesSuperweapons && Count(BuildingRole.SpecialPower) == 0 && CanBuild(Def(BuildingRole.SpecialPower)) && minutes > 18) return Def(BuildingRole.SpecialPower);
-            if (Count(BuildingRole.Countermeasure) == 0 && CanBuild(Def(BuildingRole.Countermeasure)) && minutes > 20 && Profile.Difficulty >= AIDifficulty.Hard) return Def(BuildingRole.Countermeasure);
+            if (Count(BuildingRole.Countermeasure) == 0 && CanBuild(Def(BuildingRole.Countermeasure)) && minutes > 20 && Profile.Build >= AIDifficulty.Hard) return Def(BuildingRole.Countermeasure);
             if (power < 150 && me.Credits > 2000) return CanBuild(Def(BuildingRole.AdvancedPower)) ? Def(BuildingRole.AdvancedPower) : Def(BuildingRole.Power);
             return null;
         }
@@ -431,7 +434,7 @@ namespace RTS.Sim
                 if (queued >= 2) continue;
                 if (me.Credits < reserve + 200) continue;
                 if (qt == ProductionQueueType.Aircraft && (!Profile.UsesAir || AircraftCount() >= MaxAircraft())) continue;
-                if (qt == ProductionQueueType.Naval && (!Profile.UsesNaval || NavalCount() >= 6 + (int)Profile.Difficulty * 2)) continue;
+                if (qt == ProductionQueueType.Naval && (!Profile.UsesNaval || NavalCount() >= 6 + (int)Profile.Build * 2)) continue;
                 if (qt == ProductionQueueType.Infantry && InfantryCount() > 22) continue;
                 var u = ChooseUnit(qt);
                 if (u != null) _w.Commands.Enqueue(PlayerId, u.Id);
@@ -445,7 +448,7 @@ namespace RTS.Sim
         {
             int pads = 0;
             foreach (var b in _w.BuildingsOf(PlayerId)) pads += b.Pads.Length;
-            return Math.Min(pads, 4 + (int)Profile.Difficulty * 2);
+            return Math.Min(pads, 4 + (int)Profile.Build * 2);
         }
 
         UnitDef ChooseUnit(ProductionQueueType qt)
@@ -643,9 +646,11 @@ namespace RTS.Sim
             if (threat != null)
             {
                 threatPos = threat.Pos;
+                if (threatValue > 1500) _lastThreat = _w.Time;
                 board.ReportThreat(PlayerId, threatPos, _w.Time);
                 var defenders = UnitsWithRole(Role.Defense);
-                defenders.AddRange(UnitsWithRole(Role.Rally));
+                var reserve = UnitsWithRole(Role.Rally);
+                defenders.AddRange(Profile.Difficulty == AIDifficulty.Easy ? reserve.Take(reserve.Count / 2) : reserve);     // Easy is slow to call in the whole army
                 float ourValue = defenders.Sum(u => (float)u.Def.Cost);
                 if (ourValue < threatValue * 1.2f && _attackActive && Vec2.Distance(_attackTarget, _baseCenter) > 0)
                 {
@@ -662,6 +667,12 @@ namespace RTS.Sim
                     if (u != null) _w.Commands.Enqueue(PlayerId, u.Id);
                 }
                 return;
+            }
+            if (Profile.Counterattacks && _lastThreat > 0)
+            {
+                // The attackers are beaten: hit back before they rebuild.
+                _lastThreat = 0; _counterUntil = _w.Time + 40;
+                _nextAttack = Math.Min(_nextAttack, _w.Time);
             }
             // Help a threatened teammate (AI or human) if our own base is calm.
             if (board.AnyThreat(PlayerId, _w.Time, out int ally, out var allyPos) && Profile.Difficulty >= AIDifficulty.Normal)
@@ -699,6 +710,22 @@ namespace RTS.Sim
                     foreach (var a in attackers) { _roles[a.Id] = Role.Rally; _w.Commands.AttackMove(new[] { a.Id }, PlayerId, _rally); }
                     return;
                 }
+                if (_gathering)
+                {
+                    int close = attackers.Count(a => Vec2.Distance(a.Pos, _gatherPoint) < 8f);
+                    if (close < attackers.Count * 0.7f && _w.Time < _gatherUntil) return;
+                    _gathering = false;
+                    _w.Commands.AttackMove(attackers.Select(a => a.Id), PlayerId, _attackTarget);
+                    return;
+                }
+                if (Profile.PullBackOdds > 0 && LosingAttack(attackers))
+                {
+                    _attackActive = false;
+                    foreach (var a in attackers) _roles[a.Id] = Role.Rally;
+                    _w.Commands.Move(attackers.Select(a => a.Id), PlayerId, _rally);
+                    _nextAttack = Math.Max(_nextAttack, _w.Time + 45f);
+                    return;
+                }
                 // Re-target when the objective is destroyed.
                 var kb = Intel.BestTarget(attackers[0].Pos, Profile.Harasses, board.TargetOwner);
                 var idle = attackers.Where(a => a.IsIdle || a.CurrentOrder.Type == OrderType.None).Select(a => a.Id).ToList();
@@ -731,9 +758,11 @@ namespace RTS.Sim
             // An army that has waited long past its schedule attacks with what it has.
             if (_w.Time > _nextAttack + Profile.AttackInterval * 0.5f) need *= 0.6f;
             if (_w.Time > _nextAttack + Profile.AttackInterval * 1.5f) need *= 0.6f;
+            bool counter = _w.Time < _counterUntil;
+            if (counter) need *= 0.6f;
             if (value < need && !(board.AttackLaunchTime > _w.Time - 20 && value > need * 0.5f)) return;
             // Smarter AIs hold back while the enemy army they have seen is clearly stronger (unless an ally is attacking or the army is maxed).
-            if (Profile.WeighsOdds && value < Intel.EnemyArmyValue * 0.8f && !(board.AttackLaunchTime > _w.Time - 20)
+            if (Profile.WeighsOdds && !counter && value < Intel.RememberedArmy + Intel.EnemyDefenses * 0.5f && !(board.AttackLaunchTime > _w.Time - 20)
                 && _w.UnitsOf(PlayerId).Count(u => u.IsArmed && !u.Def.Has(UnitAbility.Harvester)) < Profile.MaxArmy * 0.9f
                 && _w.Time < _nextAttack + Profile.AttackInterval * 2.5f) return;
             // Choose target (shared with team).
@@ -755,8 +784,15 @@ namespace RTS.Sim
             _attackWaves++;
             _nextAttack = _w.Time + Profile.AttackInterval * _rng.Range(0.85f, 1.2f);
             rally.AddRange(extraDefense);
+            if (Profile.AttackShare < 1f) rally = rally.Take(Math.Max(3, (int)Math.Ceiling(rally.Count * Profile.AttackShare))).ToList();
             foreach (var u in rally) _roles[u.Id] = Role.Attack;
-            if (Profile.Flanks && rally.Count >= 8)
+            _gathering = Profile.GathersForce && rally.Count >= 5 && FindGatherPoint(rally[0], dest2, out _gatherPoint);
+            if (_gathering)
+            {
+                _gatherUntil = _w.Time + 20f + Vec2.Distance(rally[0].Pos, _gatherPoint);
+                _w.Commands.AttackMove(rally.Select(u => u.Id), PlayerId, _gatherPoint);
+            }
+            else if (Profile.Flanks && rally.Count >= 8)
             {
                 // Split: main body straight, flank group via a perpendicular waypoint.
                 var dir = (dest2 - _baseCenter).Normalized;
@@ -774,6 +810,38 @@ namespace RTS.Sim
             foreach (var u in _w.UnitsOf(PlayerId))
                 if (!u.IsArmed && (u.Def.Has(UnitAbility.HealInfantry) || u.Def.Has(UnitAbility.RepairVehicles)) && rally.Count > 0)
                     _w.Commands.Follow(new[] { u.Id }, PlayerId, rally[0].Id);
+        }
+
+        /// <summary>A spot on the way to the target, short of the enemy guns, where a mixed army can close up.</summary>
+        bool FindGatherPoint(Unit lead, Vec2 target, out Vec2 point)
+        {
+            point = Vec2.Zero;
+            var path = _w.Pathfinder.FindPath(lead.Pos, target, lead.MoveClass, Me.Team);
+            if (path == null) return false;
+            for (int i = path.Count - 1; i >= 0; i--)
+            {
+                var p = path[i].Center;
+                if (Vec2.Distance(p, target) < 22f || Vec2.Distance(p, _baseCenter) < 14f) continue;
+                bool exposed = false;
+                foreach (var kb in Intel.Buildings.Values)
+                    if (Vec2.Distance(kb.Pos, p) < (kb.IsDefense ? 16f : 12f)) { exposed = true; break; }
+                if (exposed) continue;
+                point = p;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Compares the force at the front with the enemies and defenses it can see there.</summary>
+        bool LosingAttack(List<Unit> attackers)
+        {
+            var front = attackers.OrderBy(a => Vec2.Distance(a.Pos, _attackTarget)).First().Pos;
+            if (Vec2.Distance(front, _baseCenter) < 25f) return false;
+            float ours = 0, theirs = 0;
+            foreach (var a in attackers) if (Vec2.Distance(a.Pos, front) < 14f) ours += a.Def.Cost * a.HpRatio;
+            foreach (var e in Intel.VisibleEnemies) if (e.IsArmed && Vec2.Distance(e.Pos, front) < 14f) theirs += e.Def.Cost * e.HpRatio;
+            foreach (var kb in Intel.Buildings.Values) if (kb.IsDefense && Vec2.Distance(kb.Pos, front) < 10f) theirs += kb.Cost;
+            return theirs > 1500f && ours < theirs * Profile.PullBackOdds;
         }
 
         void FocusFire(List<Unit> attackers)

@@ -65,7 +65,8 @@ Add `-development` for a development build. The method exits with code 0 on succ
 * **Campaign:** choose a faction. Missions unlock in order; the first launch plays the prologue cinematic.
 * **Skirmish:** pick a map, up to 4 slots (human, AI of any difficulty, or closed), faction, team, colour and start
   position; starting credits, base and units, fog mode, superweapons, victory condition, ore regrowth and game speed.
-  A spectator mode lets you watch AI-only matches.
+  **Watch AI Battle** on the main menu runs AI-only matches (1v1, 2v2, free for all) at up to 8x speed. Each AI has two
+  levels: Intelligence (scouting and fighting) and Building (economy and base).
 
 Controls are listed in [docs/controls.md](docs/controls.md); all keys can be rebound in Options → Controls.
 

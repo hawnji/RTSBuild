@@ -164,7 +164,7 @@ namespace RTS.Client
                 bool onMap = r.Contains(mouse) && at.X >= 0 && at.Y >= 0 && at.X <= W && at.Y <= H;
                 var mp = new Vec2(Mathf.Clamp(at.X, 0, W), Mathf.Clamp(at.Y, 0, H));
                 if (InputState.MouseDown(0) && onMap) { _dragging = true; InputState.EatMouse(0); }
-                if (_dragging && InputState.MouseHeld(0)) _s.Cam.LookAt(mp);
+                if (_dragging && InputState.MouseHeld(0)) { _s.Cam.LookAt(mp); _s.FollowAction = false; }
                 if (!InputState.MouseHeld(0)) _dragging = false;
                 if (InputState.MouseDown(1) && onMap) { _s.Controller.OrderToMinimap(mp, InputState.Ctrl); InputState.EatMouse(1); }
             }

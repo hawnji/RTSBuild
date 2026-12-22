@@ -23,6 +23,7 @@ namespace RTS.Sim
         public readonly Dictionary<int, KnownBuilding> Buildings = new Dictionary<int, KnownBuilding>();
         public float EnemyInfantry, EnemyVehicles, EnemyHeavy, EnemyAir, EnemyNaval, EnemyDefenses, EnemyStealth;
         public float EnemyArmyValue;
+        public float RememberedArmy;          // strongest enemy army seen, fading over a few minutes
         public readonly List<Unit> VisibleEnemies = new List<Unit>();
         public readonly HashSet<int> ScoutedStarts = new HashSet<int>();
         public float LastUpdate;
@@ -62,6 +63,7 @@ namespace RTS.Sim
             EnemyNaval = SMath.Lerp(EnemyNaval, nav, k);
             EnemyStealth = SMath.Lerp(EnemyStealth, stealth, k);
             EnemyArmyValue = Math.Max(EnemyArmyValue * 0.97f, value);
+            RememberedArmy = Math.Max(RememberedArmy * 0.995f, value);
 
             foreach (var b in _w.Buildings)
             {

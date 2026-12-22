@@ -10,7 +10,9 @@ namespace RTS.Sim
         public bool Human;
         public FactionId Faction = FactionId.Alliance;
         public int Team;
-        public AIDifficulty Difficulty = AIDifficulty.Normal;
+        public AIDifficulty Difficulty = AIDifficulty.Normal;    // AI intelligence: scouting, tactics, target choice
+        [SinceSave(4)] public int BuildLevel = -1;                // AI building efficiency (an AIDifficulty), -1 = same as Difficulty
+        public AIDifficulty BuildDifficulty => BuildLevel < 0 ? Difficulty : (AIDifficulty)BuildLevel;
         public int Color;
         public int StartIndex = -1;
         public string Name;
@@ -86,6 +88,7 @@ namespace RTS.Sim
             foreach (var s in active)
             {
                 var p = w.AddPlayer(s.Name ?? (s.Human ? "Commander" : "AI"), s.Faction, s.Team, s.Human && !c.Spectator, s.Difficulty, s.Color);
+                p.BuildLevel = s.BuildLevel;
                 p.StartCell = map.StartPositions[assigned[s]];
             }
             PlaceNeutrals(w, spec);

@@ -37,6 +37,7 @@ namespace RTS.Headless
             {
                 if (mode == "skirmish" || mode == "all") RunSkirmish(filter);
                 if (mode == "teams" || mode == "all") RunTeams(filter);
+                if (mode == "matchups" || mode == "all") RunMatchups(filter);
                 if (mode == "missions" || mode == "all") RunMissions(filter, false);
                 if (mode == "autopilot" || mode == "all") RunMissions(filter, true);
                 if (mode == "save" || mode == "all") RunSaveLoad();
@@ -211,6 +212,55 @@ namespace RTS.Headless
                 Report_($"{map.Id} 2v2", w, r, true);
             }
             if (n == 0) Fail("no 4-player maps found");
+        }
+
+        /// <summary>Free for all, and the two AI levels on their own: smarter or faster-building sides should win more often.</summary>
+        static void RunMatchups(string filter)
+        {
+            int ticks = (int)(_minutes * 60 * World.TicksPerSecond);
+            SlotConfig Slot(int i, AIDifficulty skill, AIDifficulty build, bool alliance) => new SlotConfig
+            {
+                Faction = alliance ? FactionId.Alliance : FactionId.Dominion, Team = i, Color = i, Difficulty = skill, BuildLevel = (int)build, Name = $"P{i} {skill}/{build}"
+            };
+            var jobs = new List<(string label, SkirmishConfig c, int favourite)>();
+            foreach (var map in MapLibrary.Skirmish)
+            {
+                if (map.MaxPlayers < 4) continue;
+                var c = new SkirmishConfig { MapId = map.Id, Spectator = true };
+                c.Settings.Seed = 900 + jobs.Count;
+                for (int i = 0; i < 4; i++) c.Slots.Add(Slot(i, (AIDifficulty)i, (AIDifficulty)i, i % 2 == 0));
+                jobs.Add(("free for all " + map.Id, c, -1));
+            }
+            foreach (bool skill in new[] { true, false })
+                for (int k = 0; k < 8; k++)
+                {
+                    var c = new SkirmishConfig { MapId = k % 4 < 2 ? "twin_rivers" : "dust_basin", Spectator = true };
+                    c.Settings.Seed = 40 + k;
+                    int fav = k % 2;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var lvl = i == fav ? AIDifficulty.Hard : AIDifficulty.Easy;
+                        c.Slots.Add(Slot(i, skill ? lvl : AIDifficulty.Normal, skill ? AIDifficulty.Normal : lvl, (i == 0) == (k < 4)));
+                    }
+                    jobs.Add((skill ? "intelligence Hard vs Easy" : "building Hard vs Easy", c, fav));
+                }
+            jobs.RemoveAll(j => filter != null && !j.label.Contains(filter));
+            Line("\n## AI matchups (intelligence / building)");
+            var worlds = new World[jobs.Count]; var runs = new RunResult[jobs.Count];
+            System.Threading.Tasks.Parallel.For(0, jobs.Count, i => { worlds[i] = GameSetup.CreateSkirmish(jobs[i].c); runs[i] = Run(worlds[i], ticks, x => x.GameOver); });
+            var wins = new Dictionary<string, (int won, int lost)>();
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                Report_(jobs[i].label, worlds[i], runs[i], true);
+                if (jobs[i].favourite < 0 || !worlds[i].GameOver) continue;
+                wins.TryGetValue(jobs[i].label, out var n);
+                wins[jobs[i].label] = worlds[i].WinningTeam == jobs[i].favourite ? (n.won + 1, n.lost) : (n.won, n.lost + 1);
+            }
+            foreach (var kv in wins)
+            {
+                Line($"  {kv.Key}: the stronger side won {kv.Value.won}, lost {kv.Value.lost}");
+                if (kv.Value.won <= kv.Value.lost) Fail(kv.Key + ": the higher level does not win more often");
+            }
         }
 
         // ------------------------------------------------------------------ missions

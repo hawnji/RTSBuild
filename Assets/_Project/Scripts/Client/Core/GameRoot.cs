@@ -70,6 +70,9 @@ namespace RTS.Client
         void OnApplicationFocus(bool focus) { if (!focus) InputState.ReleaseAll(); InputState.MouseInWindow = focus; }
 
         // ------------------------------------------------------------------ navigation
+        public void OpenSkirmish(bool watch) => _menus.OpenSkirmish(watch);
+        public void SkirmishPreset(int players, bool freeForAll) => _menus.Preset(players, freeForAll);
+
         public void Go(UiScreen s)
         {
             _prevScreen = Screen;
@@ -292,8 +295,8 @@ namespace RTS.Client
                 if (keys.Pressed(GameAction.ToggleObjectives)) _session.ShowObjectives = !_session.ShowObjectives;
                 if (_session.Mission == null)
                 {
-                    if (keys.Pressed(GameAction.SpeedUp)) _session.Speed = Mathf.Min(2f, _session.Speed + 0.25f);
-                    if (keys.Pressed(GameAction.SpeedDown)) _session.Speed = Mathf.Max(0.5f, _session.Speed - 0.25f);
+                    if (keys.Pressed(GameAction.SpeedUp)) _session.StepSpeed(1);
+                    if (keys.Pressed(GameAction.SpeedDown)) _session.StepSpeed(-1);
                 }
             }
             else if (Screen == UiScreen.Paused && keys.Pressed(GameAction.Pause)) { InputState.EatKey(keys.Get(GameAction.Pause).Key); Resume(); }

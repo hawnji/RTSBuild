@@ -45,7 +45,9 @@ namespace RTS.Sim
         public bool IsHuman;
         public bool IsAI;
         public bool IsNeutral;
-        public AIDifficulty Difficulty = AIDifficulty.Normal;
+        public AIDifficulty Difficulty = AIDifficulty.Normal;    // how well the AI scouts, fights and picks targets
+        [SinceSave(4)] public int BuildLevel = -1;                // how fast it builds (an AIDifficulty), -1 = same as Difficulty
+        public AIDifficulty BuildDifficulty => BuildLevel < 0 ? Difficulty : (AIDifficulty)BuildLevel;
         public float Credits;
         public int StorageCap;
         public int PowerProduced;

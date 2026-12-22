@@ -85,9 +85,9 @@ namespace RTS.Client
             if (_s.Mission == null && !_s.Demo)
             {
                 GUI.Label(new Rect(vw - 340, 9, 70, 24), "<size=12>Speed</size>", UIKit.RightLabel);
-                if (UIKit.Btn(new Rect(vw - 264, 7, 24, 26), "-", UIKit.ButtonSmall)) _s.Speed = Mathf.Max(0.5f, _s.Speed - 0.25f);
+                if (UIKit.Btn(new Rect(vw - 264, 7, 24, 26), "-", UIKit.ButtonSmall)) _s.StepSpeed(-1);
                 GUI.Label(new Rect(vw - 240, 9, 40, 24), "<size=12>" + _s.Speed.ToString("0.##") + "x</size>", UIKit.CenterLabel);
-                if (UIKit.Btn(new Rect(vw - 200, 7, 24, 26), "+", UIKit.ButtonSmall)) _s.Speed = Mathf.Min(2f, _s.Speed + 0.25f);
+                if (UIKit.Btn(new Rect(vw - 200, 7, 24, 26), "+", UIKit.ButtonSmall)) _s.StepSpeed(1);
             }
             if (ClientSettings.Current.ShowFps) GUI.Label(new Rect(vw * 0.5f + 210, 9, 120, 24), "<size=12>" + Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)) + " fps</size>", UIKit.LabelSmall);
         }
@@ -382,21 +382,70 @@ namespace RTS.Client
             }
         }
 
+        struct SideStats { public int Units, Harvesters, Structures; public float Army; }
+        readonly Dictionary<int, SideStats> _sides = new Dictionary<int, SideStats>();
+        float _sidesAt = -1f;
+
+        /// <summary>Army and base totals for the spectator panel, refreshed twice a second.</summary>
+        void CountSides()
+        {
+            if (Time.unscaledTime - _sidesAt < 0.5f) return;
+            _sidesAt = Time.unscaledTime;
+            _sides.Clear();
+            foreach (var u in W.Units)
+            {
+                if (u.Dead) continue;
+                _sides.TryGetValue(u.Owner, out var s);
+                if (u.Def.Has(UnitAbility.Harvester)) s.Harvesters++;
+                else { s.Units++; if (u.IsArmed) s.Army += u.Def.Cost; }
+                _sides[u.Owner] = s;
+            }
+            foreach (var b in W.Buildings)
+            {
+                if (b.Dead || b.IsWallLike) continue;
+                _sides.TryGetValue(b.Owner, out var s); s.Structures++; _sides[b.Owner] = s;
+            }
+        }
+
         void DrawSpectatorPanel(float vw, float vh)
         {
             if (_s.Demo) return;
-            var r = new Rect(vw - 330, TopH + 10, 320, 320 + W.Players.Count * 26);
+            CountSides();
+            const float RowH = 64f;
+            int sides = W.Players.FindAll(p => !p.IsNeutral).Count;
+            var r = new Rect(vw - 330, TopH + 10, 320, 396 + sides * RowH);
             GUI.Box(r, GUIContent.none, UIKit.Panel); UIKit.Block(r);
             _s.Minimap.Draw(new Rect(r.x + 10, r.y + 10, 300, 300), UIKit.Scale);
-            float y = r.y + 316;
+            float y = r.y + 316, x = r.x + 10;
+            if (UIKit.Btn(new Rect(x, y, 72, 30), _s.Paused ? "Resume" : "Pause", _s.Paused ? UIKit.TabOn : UIKit.ButtonSmall)) _s.Paused = !_s.Paused;
+            float[] speeds = { 1f, 2f, 4f, 8f };
+            for (int i = 0; i < speeds.Length; i++)
+                if (UIKit.Btn(new Rect(x + 78 + i * 56, y, 52, 30), speeds[i] + "x", !_s.Paused && Mathf.Approximately(_s.Speed, speeds[i]) ? UIKit.TabOn : UIKit.ButtonSmall)) { _s.Speed = speeds[i]; _s.Paused = false; }
+            y += 36;
+            if (UIKit.Btn(new Rect(x, y, 300, 30), _s.FollowAction ? "Camera follows the fighting: On" : "Camera follows the fighting: Off", _s.FollowAction ? UIKit.TabOn : UIKit.ButtonSmall)) _s.FollowAction = !_s.FollowAction;
+            y += 38;
             foreach (var p in W.Players)
             {
                 if (p.IsNeutral) continue;
-                var c = Palette.ForPlayer(p);
-                UIKit.Fill(new Rect(r.x + 10, y + 5, 12, 12), c);
-                GUI.Label(new Rect(r.x + 28, y, 290, 24), $"<size=13>{p.Name} ({p.Faction}) {UIKit.Money(p.Credits)}  K:{p.Stats.UnitsKilled + p.Stats.BuildingsKilled}{(p.Defeated ? " <color=#ff6060>DEFEATED</color>" : "")}</size>", UIKit.LabelSmall);
-                y += 26;
+                _sides.TryGetValue(p.Id, out var n);
+                var row = new Rect(x, y, 300, RowH - 4);
+                UIKit.Fill(row, new Color(0, 0, 0, row.Contains(Event.current.mousePosition) ? 0.55f : 0.35f));
+                UIKit.Fill(new Rect(x, y, 6, RowH - 4), Palette.ForPlayer(p));
+                string state = p.Defeated ? " <color=#ff6060>DEFEATED</color>" : $"  <size=11><color=#a0a0a0>Team {p.Team + 1}</color></size>";
+                GUI.Label(new Rect(x + 12, y + 2, 286, 20), $"<size=13><b>{p.Name}</b></size>{state}", UIKit.LabelSmall);
+                GUI.Label(new Rect(x + 12, y + 20, 286, 20), $"<size=11><color=#c0c4c8>Intelligence {p.Difficulty}, building {p.BuildDifficulty}</color></size>", UIKit.LabelSmall);
+                GUI.Label(new Rect(x + 12, y + 37, 286, 20), $"<size=11>{UIKit.Money(p.Credits)}   Army {n.Units} ({UIKit.Money(n.Army)})   Base {n.Structures}   Kills {p.Stats.UnitsKilled + p.Stats.BuildingsKilled}</size>", UIKit.LabelSmall);
+                if (row.Contains(Event.current.mousePosition)) _tooltip = "<b>" + p.Name + "</b>\nClick to look at this base.";
+                if (GUI.Button(row, GUIContent.none, GUIStyle.none)) { _s.FollowAction = false; _s.Cam.LookAt(BaseCenter(p)); }
+                y += RowH;
             }
+        }
+
+        Vec2 BaseCenter(Player p)
+        {
+            foreach (var b in W.BuildingsOf(p.Id)) return b.Center;
+            foreach (var u in W.UnitsOf(p.Id)) return u.Pos;
+            return p.StartCell.Center;
         }
 
         // ------------------------------------------------------------------ mission info, messages

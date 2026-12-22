@@ -40,6 +40,13 @@ namespace RTS.Client
             AudioListener.volume = 0f;
             yield return new WaitForSecondsRealtime(3f);
             yield return Shot("menu");
+            GameRoot.I.OpenSkirmish(false);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot("menu_skirmish");
+            GameRoot.I.OpenSkirmish(true);
+            GameRoot.I.SkirmishPreset(4, true);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot("menu_watch_ai");
             foreach (var map in _maps) yield return Tour(map);
             Application.Quit();
         }

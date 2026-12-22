@@ -6,6 +6,14 @@ using System.Reflection;
 
 namespace RTS.Sim
 {
+    /// <summary>Marks a field added in a later save version, so that older saves still load with its default value.</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class SinceSaveAttribute : Attribute
+    {
+        public readonly int Version;
+        public SinceSaveAttribute(int version) { Version = version; }
+    }
+
     /// <summary>
     /// Reflection-driven binary serializer for simulation state. Serializes public instance fields that are not marked
     /// [NonSerialized]; supports primitives, enums, strings, nullable values, arrays, lists, dictionaries and nested
@@ -14,6 +22,18 @@ namespace RTS.Sim
     public static class SimSerializer
     {
         static readonly Dictionary<Type, FieldInfo[]> _fields = new Dictionary<Type, FieldInfo[]>();
+
+        static int _readVersion = int.MaxValue;      // version of the save being read
+
+        static int Since(FieldInfo f) => f.GetCustomAttribute<SinceSaveAttribute>()?.Version ?? 0;
+
+        /// <summary>Reads a value written by an older save version.</summary>
+        public static object ReadSave(BinaryReader r, Type t, int version)
+        {
+            _readVersion = version;
+            try { return Read(r, t); }
+            finally { _readVersion = int.MaxValue; }
+        }
 
         static FieldInfo[] Fields(Type t)
         {
@@ -109,7 +129,8 @@ namespace RTS.Sim
                 return d;
             }
             object o = existing ?? Activator.CreateInstance(t);
-            foreach (var f in Fields(t)) f.SetValue(o, Read(r, f.FieldType));
+            foreach (var f in Fields(t))
+                if (_readVersion == int.MaxValue || _readVersion >= Since(f)) f.SetValue(o, Read(r, f.FieldType));
             return o;
         }
 
@@ -135,7 +156,7 @@ namespace RTS.Sim
     [Serializable]
     public class WorldSnapshot
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4, OldestVersion = 3;
         public int Version = CurrentVersion;
         public string Label;
         public string SavedAt;
@@ -220,8 +241,8 @@ namespace RTS.Sim
                 var br = new BinaryReader(ms);
                 if (br.ReadUInt32() != Magic) throw new InvalidDataException("Not a save file.");
                 int v = br.ReadInt32();
-                if (v != WorldSnapshot.CurrentVersion) throw new InvalidDataException("Save file version " + v + " is not supported (expected " + WorldSnapshot.CurrentVersion + ").");
-                return (WorldSnapshot)SimSerializer.Read(br, typeof(WorldSnapshot));
+                if (v < WorldSnapshot.OldestVersion || v > WorldSnapshot.CurrentVersion) throw new InvalidDataException("Save file version " + v + " is not supported (expected " + WorldSnapshot.CurrentVersion + ").");
+                return (WorldSnapshot)SimSerializer.ReadSave(br, typeof(WorldSnapshot), v);
             }
         }
 
