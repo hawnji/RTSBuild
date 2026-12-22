@@ -107,7 +107,7 @@ Shader "RTS/VertexLit"
                     lit += _RTSSunLin.rgb * spec * (0.35 + c) + refl * (0.04 + fres * 0.5) * _Rim * gloss;
                 }
                 lit *= lerp(1, RtsFog(i.wpos), _FogAmount);
-                return float4(lit, 1);
+                return float4(RtsHaze(lit, i.wpos), 1);
             }
             ENDHLSL
         }

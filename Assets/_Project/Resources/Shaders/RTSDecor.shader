@@ -75,7 +75,7 @@ Shader "RTS/Decor"
                 lit += _RTSSunLin.rgb * pow(saturate(dot(n, H)), 40) * saturate(glow) * 0.8 * sun;   // crystals glint
                 lit += c * glow;
                 lit *= lerp(1, RtsFog(i.wpos), _FogAmount);
-                return float4(lit, 1);
+                return float4(RtsHaze(lit, i.wpos), 1);
             }
             ENDHLSL
         }

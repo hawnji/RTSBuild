@@ -90,6 +90,7 @@ namespace RTS.Client
 
             var spec = MapLibrary.Find(c.MapId) ?? MapLibrary.Skirmish[0];
             MapPicker(r, spec, host, s => PickNetMap(net, s));
+            GeneratorPanel(r, spec, host, s => PickNetMap(net, s));
             NetSeats(r, net, spec);
             if (RulesPanel(r, c.Settings, host, false)) net.HostChanged(true);
 
@@ -127,7 +128,7 @@ namespace RTS.Client
             net.HostChanged(true);
         }
 
-        static void SendSeat(NetGame net, SlotConfig s, bool ready) => net.RequestSeat(s.Faction, s.Team, s.Color, s.StartIndex, ready);
+        static void SendSeat(NetGame net, SlotConfig s, bool ready) => net.RequestSeat(s.Faction, s.Team, s.Color, s.StartIndex, ready, s.Commander, s.Soldier);
 
         void NetSeats(Rect r, NetGame net, MapSpec spec)
         {
@@ -150,7 +151,7 @@ namespace RTS.Client
                 if (!s.Enabled) continue;
                 bool edit = mine || (host && !person);
                 bool changed = false;
-                if (UIKit.Btn(new Rect(x, y, 170, 34), s.Faction == FactionId.Alliance ? "Alliance" : "Iron Dominion", UIKit.ButtonSmall, edit)) { s.Faction = s.Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance; changed = true; }
+                if (UIKit.Btn(new Rect(x, y, 170, 34), s.Faction == FactionId.Alliance ? "Alliance" : "Iron Dominion", UIKit.ButtonSmall, edit)) { s.Faction = s.Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance; s.Commander = -1; changed = true; }
                 x += 176;
                 if (UIKit.Btn(new Rect(x, y, 80, 34), "Team " + (s.Team + 1), UIKit.ButtonSmall, edit || host)) { s.Team = (s.Team + 1) % c.Slots.Count; changed = true; }
                 x += 86;
@@ -158,7 +159,12 @@ namespace RTS.Client
                 if (UIKit.Btn(new Rect(x + 30, y, 76, 34), Palette.TeamNames[s.Color % 7], UIKit.ButtonSmall, edit)) { s.Color = net.NextColor(i); changed = true; }
                 x += 112;
                 if (UIKit.Btn(new Rect(x, y, 96, 34), s.StartIndex < 0 ? "Start: Any" : "Start " + (s.StartIndex + 1), UIKit.ButtonSmall, edit)) { s.StartIndex = s.StartIndex + 1 >= spec.Starts.Count ? -1 : s.StartIndex + 1; changed = true; }
-                if (!person)
+                if (person)
+                {
+                    changed |= CommanderButton(new Rect(pl.x + 216, y + 38, 200, 30), s, mine && c.Settings.Commanders);
+                    changed |= RoleButton(new Rect(pl.x + 422, y + 38, 200, 30), s, mine);
+                }
+                else
                 {
                     if (UIKit.Btn(new Rect(pl.x + 216, y + 38, 200, 30), "Intelligence: " + LevelNames[(int)s.Difficulty], UIKit.ButtonSmall, host)) { int b = (int)s.BuildDifficulty; s.Difficulty = (AIDifficulty)(((int)s.Difficulty + 1) % 4); s.BuildLevel = b; changed = true; }
                     if (UIKit.Btn(new Rect(pl.x + 422, y + 38, 200, 30), "Building: " + LevelNames[(int)s.BuildDifficulty], UIKit.ButtonSmall, host)) { s.BuildLevel = ((int)s.BuildDifficulty + 1) % 4; changed = true; }

@@ -50,6 +50,7 @@ namespace RTS.Client
             DefinitionOverrides.ApplyFromResources();
             ClientSettings.Load();
             CampaignProgress.Load();
+            RunProgress.Load();
             AudioManager.Init();
             ClientSettings.Apply();
             _cam = Camera.main;
@@ -80,7 +81,7 @@ namespace RTS.Client
             _prevScreen = Screen;
             Screen = s;
             if (s == UiScreen.Campaign && !CampaignProgress.Current.IntroSeen) { StartIntro(); return; }
-            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Multiplayer) && (_session == null || !_session.Demo)) StartDemo();
+            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Multiplayer || s == UiScreen.WarRun) && (_session == null || !_session.Demo)) StartDemo();
             if (s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Credits || s == UiScreen.Encyclopedia) AudioManager.PlayMusic("menu");
         }
 
@@ -93,7 +94,7 @@ namespace RTS.Client
         void EndSession()
         {
             if (_session != null) { _session.Destroy(); _session = null; }
-            _hud = null;
+            _hud = null; _inRun = false;
             AudioManager.StopAllSfx();
         }
 
@@ -239,12 +240,23 @@ namespace RTS.Client
                 int local = 0;
                 foreach (var p in w.Players) if (p.IsHuman) { local = p.Id; break; }
                 _session = new GameSession(w, local, false, null, AIDifficulty.Normal, c, false, _cam);
+                _inRun = IsRunBattle(c);
                 _hud = new Hud(_session) { OnMenu = Pause };
                 _isIntro = false; _viewingBattlefield = false;
                 Screen = UiScreen.InGame;
                 var me = w.GetPlayer(local);
                 AudioManager.PlayMusic(me != null && me.Faction == FactionId.Dominion ? "dominion" : c.Spectator ? "battle" : "alliance");
             });
+        }
+
+        bool _inRun;
+        /// <summary>The battle on screen is the next one of the War Run. Decided when it starts, as winning it moves the run on.</summary>
+        public bool InRun => _inRun && _session != null;
+
+        static bool IsRunBattle(SkirmishConfig c)
+        {
+            var run = RunProgress.Current;
+            return c != null && c.Loadout != null && run != null && !run.Over && !run.Complete && run.Offers.Count == 0 && run.NextBattle().MapId == c.MapId;
         }
 
         public bool CanRestart => _lastMission != null || _lastSkirmish != null;
@@ -321,6 +333,7 @@ namespace RTS.Client
                     MissionDef def = snap.IsMission ? CampaignDatabase.Find(snap.MissionId) : null;
                     _session = new GameSession(w, snap.LocalPlayer, snap.IsMission, def, snap.MissionDifficulty, snap.Skirmish, false, _cam);
                     _session.Cam.LookAt(new Vec2(snap.CameraX, snap.CameraY));
+                    _inRun = IsRunBattle(snap.Skirmish);
                     _hud = new Hud(_session) { OnMenu = Pause };
                     _lastMission = def; _lastDifficulty = snap.MissionDifficulty; _lastSkirmish = snap.Skirmish;
                     _isIntro = false; _viewingBattlefield = false;
@@ -376,6 +389,7 @@ namespace RTS.Client
                     InputState.EatKey(keys.Get(GameAction.Pause).Key);
                     if (_isIntro) { FinishIntro(); return; }
                     if (_session.Controller.Mode != CursorMode.Normal) _session.Controller.Mode = CursorMode.Normal;
+                    else if (_session.Pilot.Engaged && !_session.AsSoldier) _session.Pilot.Leave();
                     else if (_viewingBattlefield) Screen = UiScreen.Results;
                     else Pause();
                 }
@@ -390,6 +404,7 @@ namespace RTS.Client
             }
             else if (Screen == UiScreen.Paused && keys.Pressed(GameAction.Pause)) { InputState.EatKey(keys.Get(GameAction.Pause).Key); Resume(); }
 
+            if (_session.Pilot.Engaged && !inGame) InputState.ReleaseAll();      // no key may stay pressed behind a menu
             bool allowInput = inGame && !_session.Demo && !(Online && Net.Phase == NetPhase.Closed);
             try { _session.Update(dt, allowInput); }
             catch (Exception ex) { Debug.LogError("Session update error: " + ex); }
@@ -398,6 +413,7 @@ namespace RTS.Client
             {
                 if (_isIntro) { FinishIntro(); return; }
                 if (_session.Mission != null && _session.Result > 0) CampaignProgress.Current.MarkComplete(_session.Mission, _session.Difficulty);
+                if (InRun) { RunProgress.Current.Finish(_session.W, _session.LocalPlayer, _session.Result > 0); RunProgress.Save(); }
                 if (!Online) _session.Paused = false;
                 Screen = UiScreen.Results;
             }
@@ -448,6 +464,7 @@ namespace RTS.Client
                     case UiScreen.Briefing: _menus.Briefing(); break;
                     case UiScreen.Skirmish: _menus.SkirmishSetup(); break;
                     case UiScreen.Multiplayer: _menus.Multiplayer(); break;
+                    case UiScreen.WarRun: _menus.WarRunScreen(); break;
                     case UiScreen.Load: _menus.LoadScreen(); break;
                     case UiScreen.Save: _menus.SaveScreen(); break;
                     case UiScreen.Options: _menus.Options(); break;

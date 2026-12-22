@@ -131,7 +131,7 @@ Shader "RTS/Terrain"
                 float lam = saturate(dot(n, L));
                 float3 lit = albedo * (RtsAmbient(n) + _RTSSunLin.rgb * lam * RtsSunlight(i.wpos));
                 lit *= RtsFog(i.wpos);
-                return float4(lit, 1);
+                return float4(RtsHaze(lit, i.wpos), 1);
             }
             ENDHLSL
         }

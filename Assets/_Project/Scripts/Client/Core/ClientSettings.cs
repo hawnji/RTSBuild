@@ -22,6 +22,8 @@ namespace RTS.Client
         public float ScrollSpeed = 1f;
         public bool EdgeScroll = true;
         public bool InvertZoom;
+        public float AimSpeed = 1f;        // mouse speed while driving a unit
+        public bool InvertAim;
         public bool AlwaysShowHealth;
         public bool Subtitles = true;
         public bool ClassicCamera = true;  // fixed isometric angle by default

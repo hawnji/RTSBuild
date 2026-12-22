@@ -230,6 +230,10 @@ namespace RTS.Sim
                 if (Seats[i].Peer > 0 && !Seats[i].Ready) return "Waiting for " + Config.Slots[i].Name + " to be ready.";
             }
             if (n < 2) return "Waiting for another player.";
+            bool stand = Config.Settings.Mode == GameMode.LastStand;
+            foreach (var s in Config.Slots)
+                if (s.Enabled && s.Soldier && !Config.Slots.Exists(o => o.Enabled && !o.Soldier && (stand || o.Team == s.Team))) return "A soldier needs a teammate with a base.";
+            if (stand) return null;     // everyone fights the attackers
             return teams.Count < 2 ? "Put the players on at least two different teams." : null;
         }
 
@@ -366,7 +370,7 @@ namespace RTS.Sim
 
         void ReadSeat(Peer p, BinaryReader r)
         {
-            var f = (FactionId)r.ReadInt32(); int team = r.ReadInt32(), color = r.ReadInt32(), start = r.ReadInt32(); bool ready = r.ReadBoolean();
+            var f = (FactionId)r.ReadInt32(); int team = r.ReadInt32(), color = r.ReadInt32(), start = r.ReadInt32(); bool ready = r.ReadBoolean(); int commander = r.ReadInt32(); bool soldier = r.ReadBoolean();
             int i = Seats.FindIndex(s => s.Peer == p.Id);
             if (Phase != NetPhase.Lobby || i < 0) return;
             var c = Config.Slots[i];
@@ -374,16 +378,18 @@ namespace RTS.Sim
             if (team >= 0 && team < Seats.Count) c.Team = team;
             if (color >= 0 && color < 7) c.Color = FreeColor(i, color);
             if (start >= -1 && start < Seats.Count) c.StartIndex = start;
+            if (commander >= -1 && commander < 8) c.Commander = commander;
+            c.Soldier = soldier;
             Seats[i].Ready = ready;
             HostChanged(false);
         }
 
         // ------------------------------------------------------------------ lobby, everyone else
         /// <summary>Asks the host to change this player's own seat.</summary>
-        public void RequestSeat(FactionId faction, int team, int color, int start, bool ready)
+        public void RequestSeat(FactionId faction, int team, int color, int start, bool ready, int commander = -1, bool soldier = false)
         {
             if (Phase != NetPhase.Lobby || IsHost) return;
-            ToHost(Pack(Msg.Seat, w => { w.Write((int)faction); w.Write(team); w.Write(color); w.Write(start); w.Write(ready); }));
+            ToHost(Pack(Msg.Seat, w => { w.Write((int)faction); w.Write(team); w.Write(color); w.Write(start); w.Write(ready); w.Write(commander); w.Write(soldier); }));
         }
 
         void ClientEvent(NetEvent e)

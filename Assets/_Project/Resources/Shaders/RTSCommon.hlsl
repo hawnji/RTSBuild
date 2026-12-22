@@ -14,6 +14,7 @@ float4 _RTSSky;         // ambient from above (linear)
 float4 _RTSGround;      // ambient from below (linear)
 float4 _RTSSunLin;      // sunlight (linear, may exceed 1)
 float4 _RTSCloud;       // x = strength, y = scale, zw = drift per second
+float4 _RTSHaze;        // rgb = colour of the air (linear), w = density (0 in the view from above)
 
 float3 RtsToLinear(float3 c)
 {
@@ -46,6 +47,14 @@ float3 RtsViewDir(float3 wpos)
 {
     if (unity_OrthoParams.w > 0.5) return normalize(UNITY_MATRIX_V[2].xyz);
     return normalize(_WorldSpaceCameraPos.xyz - wpos);
+}
+
+/// Air between the camera and a point, so that the ground fades into the sky when a unit is driven.
+float3 RtsHaze(float3 lit, float3 wpos)
+{
+    if (_RTSHaze.w <= 0) return lit;
+    float d = distance(_WorldSpaceCameraPos.xyz, wpos) * _RTSHaze.w;
+    return lerp(_RTSHaze.rgb, lit, exp(-d * d));
 }
 
 // ---------------------------------------------------------------------------------------------- shadow caster helper

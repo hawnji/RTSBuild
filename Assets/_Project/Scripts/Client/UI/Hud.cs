@@ -11,7 +11,7 @@ namespace RTS.Client
     /// repair/sell), support power buttons, selection/command panel, objectives, timers, messages, subtitles,
     /// tooltips and cursor feedback.
     /// </summary>
-    public class Hud
+    public partial class Hud
     {
         readonly GameSession _s;
         ProductionQueueType _tab = ProductionQueueType.Structures;
@@ -37,19 +37,27 @@ namespace RTS.Client
             if (cinematic) { DrawCinematicBars(vw, vh); DrawSubtitle(vw, vh); return; }
 
             DrawTopBar(vw, me);
-            if (!_s.Spectator && me != null)
+            bool pilot = _s.Pilot.Active, soldier = _s.AsSoldier;
+            if (pilot || soldier)
+            {
+                DrawCornerMap(vw);
+                if (pilot) DrawPilot(vw, vh); else DrawSoldierWait(vw, vh, me);
+            }
+            else if (!_s.Spectator && me != null)
             {
                 DrawSidebar(vw, vh, me);
+                DrawCommander(me);
                 DrawPowers(me, vh);
                 DrawSelectionPanel(vw, vh, me);
+                DrawAbilityRow(vh, me);
             }
             else DrawSpectatorPanel(vw, vh);
             DrawObjectives();
             DrawTimers(vw);
+            if (!_s.Demo) DrawFieldStatus(vw);
             DrawMessages();
             DrawSubtitle(vw, vh);
-            DrawBoxSelect();
-            DrawCursor();
+            if (!pilot) { DrawBoxSelect(); DrawCursor(); }
             if (_tooltip != null) DrawTooltip(_tooltip);
         }
 
@@ -275,7 +283,9 @@ namespace RTS.Client
                 if (r.Contains(Event.current.mousePosition)) _tooltip = "<b>" + def.Name + "</b>\n" + def.Description;
                 y += 50;
             }
+            _powersBottom = y;
         }
+        float _powersBottom;
 
         // ------------------------------------------------------------------ selection panel
         void DrawSelectionPanel(float vw, float vh, Player me)
@@ -333,6 +343,8 @@ namespace RTS.Client
                 if (u1.Def.Ammo > 0) info += "   Ammo " + u1.Ammo + "/" + u1.Def.Ammo;
                 if (u1.Def.Has(UnitAbility.Harvester)) info += "   Cargo " + Mathf.RoundToInt(u1.Cargo) + "/" + u1.Def.HarvestCapacity;
                 if (u1.Def.TransportCapacity > 0) info += "   Passengers " + u1.Passengers.Count + "/" + u1.Def.TransportCapacity;
+                if (u1.PathDef != null) info += "   <color=#80d8ff>" + u1.PathDef.Name + "</color>";
+                if (u1.Salvage > 0) info += "   Salvage " + u1.Salvage + "/" + BattlefieldSystem.MaxSalvage;
                 if (e0.Disabled) info += "   <color=#80a0ff>EMP</color>";
                 GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + u1.Def.Description + "</color></size>", UIKit.LabelSmall);
                 if (u1.Owner == me.Id) DrawUnitCommands(new Rect(r.xMax - 200, r.y + 8, 192, r.height - 16), units);
@@ -341,7 +353,13 @@ namespace RTS.Client
             {
                 info = (b.Def.Power != 0 ? "Power " + (b.Def.Power > 0 ? "+" : "") + b.Def.Power + "   " : "") + (b.Operational ? "" : b.BuildUp < 1 ? "Under construction   " : b.Selling ? "Selling   " : "Offline   ") + (!b.Powered && b.Def.Power < 0 ? "<color=#ff8060>Unpowered</color>" : "");
                 GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + b.Def.Description + "</color></size>", UIKit.LabelSmall);
-                if (b.Owner == me.Id)
+                if (b.Def.GarrisonSlots > 0)
+                {
+                    var gr = new Rect(r.xMax - 200, r.y + 10, 192, 30);
+                    if (b.Owner == me.Id) { if (UIKit.Btn(gr, "Leave the building (" + b.Garrison.Count + "/" + b.Def.GarrisonSlots + ")", UIKit.ButtonSmall)) W.Orders.Evacuate(b.Id, me.Id); }
+                    else GUI.Label(gr, "<size=11>Room for " + b.Def.GarrisonSlots + " infantry. Select them and right-click it.</size>", UIKit.LabelSmall);
+                }
+                else if (b.Owner == me.Id)
                 {
                     var cr = new Rect(r.xMax - 200, r.y + 10, 192, 30);
                     if (UIKit.Btn(cr, b.Repairing ? "<color=#ffd040>Repairing</color>" : "Repair", UIKit.ButtonSmall, b.Hp < b.MaxHp || b.Repairing)) W.Orders.ToggleRepair(b.Id, me.Id);
@@ -500,7 +518,7 @@ namespace RTS.Client
 
         void DrawMessages()
         {
-            float y = TopH + 260;
+            float y = TopH + 260, x = !_s.Pilot.Active && _powersBottom > y ? 176 : 14;     // beside a long column of powers
             float now = _s.SessionTime;
             foreach (var m in _s.Messages)
             {
@@ -508,7 +526,7 @@ namespace RTS.Client
                 float a = Mathf.Clamp01((m.Duration - age) / 1f);
                 var style = new GUIStyle(UIKit.LabelSmall) { fontSize = 15, wordWrap = true, normal = { textColor = m.Color.WithA(a) } };
                 string text = string.IsNullOrEmpty(m.Speaker) ? m.Text : "<b>" + m.Speaker + ":</b> " + m.Text;
-                var r = new Rect(14, y, 560, 40);
+                var r = new Rect(x, y, 560, 40);
                 float h = style.CalcHeight(new GUIContent(text), 560);
                 r.height = h;
                 float tw = Mathf.Min(560f, style.CalcSize(new GUIContent(text)).x);

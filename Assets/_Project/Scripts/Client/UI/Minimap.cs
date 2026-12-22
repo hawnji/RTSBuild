@@ -95,6 +95,13 @@ namespace RTS.Client
                 Color32 c = Palette.ForPlayer(_w.GetPlayer(b.Owner));
                 for (int y = 0; y < b.H; y++) for (int x = 0; x < b.W; x++) Set(b.Origin.X + x, b.Origin.Y + y, c);
             }
+            foreach (var b in _w.Buildings)
+            {
+                if (b.Dead || b.Def.Deposit == DepositKind.None || !_w.Fog.IsExplored(team, b.Origin) && fog) continue;
+                Color32 c = GameSession.DepositColor(b.Def.Deposit);
+                for (int i = -1; i <= b.W; i++) { Set(b.Origin.X + i, b.Origin.Y - 1, c); Set(b.Origin.X + i, b.Origin.Y + b.H, c); }
+                for (int i = 0; i < b.H; i++) { Set(b.Origin.X - 1, b.Origin.Y + i, c); Set(b.Origin.X + b.W, b.Origin.Y + i, c); }
+            }
             foreach (var u in _w.Units)
             {
                 if (u.Dead || u.IsInside || !_s.Views.IsVisible(u)) continue;

@@ -25,12 +25,15 @@ namespace RTS.Client
         public bool EdgeScroll = true;
         public bool Locked;     // cinematics
 
+        // View from behind a driven unit (UnitPilot): a normal perspective camera instead of the one from above.
+        public bool Chasing { get; private set; }
+        const float ChaseFar = 80f;
+        Vector3 _chasePos; Quaternion _chaseRot; float _chaseFov;
+
         public RTSCamera(Camera cam, MapData map)
         {
             Cam = cam; _map = map;
-            Cam.orthographic = true;
             Cam.clearFlags = CameraClearFlags.SolidColor;
-            Cam.backgroundColor = new Color(0.04f, 0.04f, 0.05f);
             Focus = new Vector3(map.Width * 0.5f, 0, map.Height * 0.5f);
             Apply();
         }
@@ -48,6 +51,8 @@ namespace RTS.Client
 
         public void Update(float dt, Keybinds keys, bool allowInput)
         {
+            _shake = Mathf.Max(0, _shake - dt * 1.8f);
+            if (Chasing) return;     // placed by UnitPilot once the units have moved
             var s = ClientSettings.Current;
             if (allowInput && !Locked)
             {
@@ -92,7 +97,26 @@ namespace RTS.Client
             Zoom = Mathf.Lerp(Zoom, TargetZoom, 1f - Mathf.Exp(-dt * 10f));
             Yaw = Mathf.Lerp(Yaw, TargetYaw, 1f - Mathf.Exp(-dt * 8f));
             Clamp();
-            _shake = Mathf.Max(0, _shake - dt * 1.8f);
+            Apply();
+        }
+
+        /// <summary>Puts the camera behind a unit. Focus stays on the unit, so sound and minimap follow it.</summary>
+        public void Chase(Vector3 focus, Vector3 position, Quaternion rotation, float fov)
+        {
+            Chasing = true;
+            Focus = focus; Yaw = rotation.eulerAngles.y;
+            _chasePos = position; _chaseRot = rotation; _chaseFov = fov;
+            Apply();
+        }
+
+        /// <summary>Back to the view from above, turned to the quarter closest to where the unit was looking.</summary>
+        public void EndChase()
+        {
+            if (!Chasing) return;
+            Chasing = false;
+            TargetYaw = DefaultYaw + Mathf.Round(Mathf.DeltaAngle(DefaultYaw, Yaw) / 90f) * 90f;
+            Yaw = TargetYaw;
+            Clamp();
             Apply();
         }
 
@@ -105,9 +129,20 @@ namespace RTS.Client
 
         public void Apply()
         {
+            var shake = _shake > 0 ? (Vector3)(Random.insideUnitCircle * _shake * 0.25f) : Vector3.zero;
+            Cam.orthographic = !Chasing;
+            Cam.backgroundColor = Chasing ? SceneLighting.Horizon : new Color(0.04f, 0.04f, 0.05f);
+            SceneLighting.SetHaze(Chasing ? 1f / 40f : 0f);
+            if (Chasing)
+            {
+                Cam.fieldOfView = _chaseFov;
+                Cam.nearClipPlane = 0.08f; Cam.farClipPlane = ChaseFar;
+                Cam.transform.rotation = _chaseRot;
+                Cam.transform.position = _chasePos + _chaseRot * shake * 0.25f;
+                return;
+            }
             var rot = Quaternion.Euler(Pitch, Yaw, 0);
             Cam.orthographicSize = Zoom;
-            var shake = _shake > 0 ? (Vector3)(Random.insideUnitCircle * _shake * 0.25f) : Vector3.zero;
             Cam.transform.rotation = rot;
             // Keep the view volume just deep enough for the visible ground plus tall objects: the shadow map covers this
             // volume, so a tight fit is what keeps shadows sharp.
@@ -162,6 +197,13 @@ namespace RTS.Client
         public Vector3[] ViewCorners()
         {
             var res = new Vector3[4];
+            if (Chasing)
+            {
+                res[0] = res[1] = Focus;
+                res[2] = Focus + Quaternion.Euler(0, Yaw + 30f, 0) * Vector3.forward * 11f;
+                res[3] = Focus + Quaternion.Euler(0, Yaw - 30f, 0) * Vector3.forward * 11f;
+                return res;
+            }
             var pts = new[] { new Vector3(0, 0), new Vector3(Screen.width, 0), new Vector3(Screen.width, Screen.height), new Vector3(0, Screen.height) };
             for (int i = 0; i < 4; i++) res[i] = ScreenToGroundPlane(pts[i], 0) ?? Focus;
             return res;

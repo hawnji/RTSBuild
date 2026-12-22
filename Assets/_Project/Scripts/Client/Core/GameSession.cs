@@ -18,7 +18,7 @@ namespace RTS.Client
     /// One running match (skirmish, campaign mission or menu demo battle): owns the World, drives the fixed-rate
     /// simulation with interpolation, and wires rendering, input, effects, audio and messages to it.
     /// </summary>
-    public class GameSession
+    public partial class GameSession
     {
         public readonly World W;
         public readonly bool IsMission;
@@ -86,6 +86,8 @@ namespace RTS.Client
             Controller.OnOrderSound = OrderSound;
             Overlay = new OverlayRenderer(w, Views, Controller, Root.transform);
             Minimap = new Minimap(w, this);
+            Pilot = new UnitPilot(w, this);
+            if (AsSoldier) Controller.Enabled = false;
             Speed = Mathf.Clamp(w.Settings.GameSpeed, 0.5f, MaxSpeed);
             FollowAction = Spectator && !demo && !PhotoTour.Running;
             var me = Me;
@@ -102,6 +104,8 @@ namespace RTS.Client
 
         public void Destroy()
         {
+            Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+            Cam.EndChase();
             Views.Clear();
             Fog.Destroy();
             Minimap.Destroy();
@@ -123,7 +127,11 @@ namespace RTS.Client
                 Cam.LookAt(Vec2.Lerp(_camPanFrom, _camPanTo, t), false);
                 if (_camPanTime >= _camPanDur) _camPanDur = 0;
             }
-            if (allowInput && !cinematic && !Paused) Controller.Update();
+            if (allowInput && !cinematic && !Paused && ClientSettings.Current.Keys.Pressed(GameAction.TakeControl)) ToggleControl();
+            if (cinematic && Pilot.Engaged) Pilot.Leave();
+            UpdateSoldier(dt);
+            Pilot.Update(dt, allowInput);
+            if (allowInput && !cinematic && !Paused && !Pilot.Engaged) Controller.Update();
             if (FollowAction && !Paused) Follow(dt);
             var focus = Cam.FocusSim;
             Cam.EdgeScroll = !FollowAction;     // a mouse resting at the window edge should not end the follow camera
@@ -157,14 +165,16 @@ namespace RTS.Client
 
             TerrainView.Update();
             Views.Sync(Alpha, dt, Time.time);
+            Pilot.PlaceCamera();
             Fog.Update(dt);
             Fx.Update(Paused ? 0 : dt, Cam.Cam, Alpha, Views);
             Overlay.Update(dt, Cam.Cam, Time.time);
             Minimap.Update(dt);
-            AudioManager.SetListener(Cam.Focus, Cam.Zoom);
+            AudioManager.SetListener(Cam.Focus, Pilot.Active ? 5f : Cam.Zoom);
             UpdateLoops();
             UpdateMessages(dt);
             AmbientEffects(dt);
+            FieldEffects(dt);
             CheckEnd(dt);
         }
 
@@ -325,11 +335,11 @@ namespace RTS.Client
                 ResultText = W.Mission?.ResultReason;
                 AudioManager.PlayMusic(Result > 0 ? "victory" : Result < 0 ? "defeat" : "menu");
                 if (Spectator) Notify(WinnerText(), new Color(1f, 0.85f, 0.5f), 6f);
-                else Notify(Result > 0 ? "Mission accomplished." : Result < 0 ? "Mission failed." : "The battle is over.", Result > 0 ? Color.green : Color.red, 6f);
+                else Notify(W.Horde.Active ? (Result > 0 ? "You held out. The attack is broken." : "Your last base has fallen.") : Result > 0 ? "Mission accomplished." : Result < 0 ? "Mission failed." : "The battle is over.", Result > 0 ? Color.green : Color.red, 6f);
                 if (Result != 0) Announce(Result > 0 ? "victory" : "defeat");
             }
             EndTimer -= dt;
-            if (EndTimer <= 0) Ended = true;
+            if (EndTimer <= 0) { Pilot.Leave(); Ended = true; }
         }
 
         /// <summary>Names the side that won a battle between computers.</summary>
@@ -506,6 +516,7 @@ namespace RTS.Client
                 }
                 case SimEventType.SupportPowerImpact:
                 {
+                    if (ShowSpecialImpact(e)) break;
                     var p = WP(e.Pos, 0.2f);
                     if (e.Text == "OrbitalLance")
                     {
@@ -624,6 +635,7 @@ namespace RTS.Client
                 case SimEventType.Unloaded:
                     if (e.Player == local) AudioManager.Play2D("click_soft", AudioBus.Ui, 0.5f);
                     break;
+                default: HandleField(e); break;
             }
         }
 

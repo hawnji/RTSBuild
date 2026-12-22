@@ -41,6 +41,19 @@ namespace RTS.Client
         public static bool MouseUp(int b) => _mouseUp[b];
         public static int ClickCount(int b) => _clicks[b];
         public static float Scroll => _scroll;
+        /// <summary>Mouse movement this frame while the pointer is locked: right and up, in pixels.</summary>
+        public static Vector2 Look
+        {
+            get
+            {
+#if ENABLE_LEGACY_INPUT_MANAGER
+                return new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 20f;     // undo the axis sensitivity
+#else
+                return _look;
+#endif
+            }
+        }
+        static Vector2 _pendingLook, _look;
         public static bool AnyKeyDown => _down.Count > 0 || _mouseDown[0] || _mouseDown[1];
 
         /// <summary>UI panels register their screen rects (GUI coordinates) every frame so world clicks ignore them.</summary>
@@ -60,6 +73,7 @@ namespace RTS.Client
             Shift = e.shift; Ctrl = e.control || e.command; Alt = e.alt;
             if (e.isMouse || e.type == EventType.Repaint || e.type == EventType.MouseMove || e.type == EventType.MouseDrag)
                 MouseGui = e.mousePosition;
+            if (e.type == EventType.MouseMove || e.type == EventType.MouseDrag) _pendingLook += new Vector2(e.delta.x, -e.delta.y);
             switch (e.type)
             {
                 case EventType.KeyDown:
@@ -101,6 +115,7 @@ namespace RTS.Client
                 _pendingMouseDown[i] = false; _pendingMouseUp[i] = false; _pendingClicks[i] = 0;
             }
             _scroll = _pendingScroll; _pendingScroll = 0;
+            _look = _pendingLook; _pendingLook = Vector2.zero;
             _uiRects.Clear(); _uiRects.AddRange(_uiRectsBuilding); _uiRectsBuilding.Clear();
         }
 
@@ -120,7 +135,8 @@ namespace RTS.Client
         CameraUp, CameraDown, CameraLeft, CameraRight, ZoomIn, ZoomOut, RotateLeft, RotateRight, CameraReset,
         Stop, Guard, Deploy, AttackMove, Patrol, Scatter, CycleStance, SelectSameType, SelectAll, SelectAllCombat,
         GoToBase, JumpToAlert, RepairMode, SellMode, RotateStructure, Pause, QuickSave, QuickLoad, ToggleObjectives,
-        SpeedUp, SpeedDown, ToggleHealthBars, Screenshot
+        SpeedUp, SpeedDown, ToggleHealthBars, Screenshot,
+        TakeControl, Ability1, Ability2, Ability3, Ability4
     }
 
     [Serializable]
@@ -155,6 +171,8 @@ namespace RTS.Client
             B(GameAction.Pause, KeyCode.Escape); B(GameAction.QuickSave, KeyCode.F6); B(GameAction.QuickLoad, KeyCode.F9);
             B(GameAction.ToggleObjectives, KeyCode.O); B(GameAction.SpeedUp, KeyCode.Equals); B(GameAction.SpeedDown, KeyCode.Minus);
             B(GameAction.ToggleHealthBars, KeyCode.B); B(GameAction.Screenshot, KeyCode.F12);
+            B(GameAction.TakeControl, KeyCode.C);
+            B(GameAction.Ability1, KeyCode.E); B(GameAction.Ability2, KeyCode.F); B(GameAction.Ability3, KeyCode.V); B(GameAction.Ability4, KeyCode.Y);
             return k;
         }
 

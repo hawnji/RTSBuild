@@ -17,6 +17,7 @@ namespace RTS.Client
         readonly PlayerController _pc;
         readonly MeshBuilder _ground = new MeshBuilder(), _top = new MeshBuilder();
         readonly Mesh _groundMesh, _topMesh;
+        Unit _driven;
         readonly List<(Vector3 pos, float t)> _markers = new List<(Vector3, float)>();
 
         public OverlayRenderer(World w, ViewManager views, PlayerController pc, Transform parent)
@@ -44,6 +45,8 @@ namespace RTS.Client
         public void Update(float dt, Camera cam, float time)
         {
             var sel = new HashSet<int>(_pc.Selection);
+            _driven = null;
+            foreach (var u in _w.UnitsOf(_pc.Player)) if (u.Driven) _driven = u;
             var right = cam.transform.right; var up = cam.transform.up;
 
             // ---- selection rings and bars
@@ -56,6 +59,7 @@ namespace RTS.Client
                 bool selected = sel.Contains(e.Id);
                 bool hovered = _pc.Hover == e;
                 bool damaged = _w.Time - e.LastDamagedTime < 3f;
+                if (_driven != null && e.Id == _driven.Id) continue;      // the HUD shows its health
                 bool showBar = selected || hovered || _pc.ShowAllHealth || ClientSettings.Current.AlwaysShowHealth || (damaged && e.Owner == _pc.Player);
                 Color ringCol = e.Owner == _pc.Player ? new Color(0.35f, 1f, 0.35f, 0.9f) : _w.IsEnemy(_pc.Player, e.Owner) ? new Color(1f, 0.3f, 0.25f, 0.9f) : new Color(1f, 0.9f, 0.3f, 0.9f);
                 var pos = v.Go.transform.position;
@@ -73,6 +77,13 @@ namespace RTS.Client
                         Bar(top, right, up, b.W * 0.45f, e.HpRatio, 0.09f);
                         if (b.Repairing) Billboard(_top, top + up * 0.25f + right * (b.W * 0.45f + 0.2f), right, up, 0.1f, new Color(1f, 0.9f, 0.2f, Mathf.PingPong(time * 2, 1)));
                     }
+                    if (b.Garrison.Count > 0 && (showBar || b.Owner == _pc.Player))
+                    {
+                        // one block for each soldier inside
+                        var at = pos + Vector3.up * (v.Parts.Height + 0.62f) - right * (b.Garrison.Count - 1) * 0.09f;
+                        for (int i = 0; i < b.Garrison.Count; i++) Billboard(_top, at + right * i * 0.18f, right, up, 0.065f, b.Owner == _pc.Player ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.3f));
+                    }
+                    if (b.Def.Deposit != DepositKind.None) RingAt(new Vector3(b.Center.X, G(b.Center.X, b.Center.Y), b.Center.Y), 1.55f, 1.65f, GameSession.DepositColor(b.Def.Deposit).WithA(0.45f + 0.2f * Mathf.Sin(time * 2f)));
                     if (selected && b.Owner == _pc.Player && b.HasRally)
                         GroundLine(b.Center, b.Rally, new Color(0.6f, 1f, 0.6f, 0.6f), 0.06f);
                     if (selected && b.Def.Weapons.Count > 0) RangeRing(b.Center, Catalog.Weapons[b.Def.Weapons[0]].Range, new Color(1f, 1f, 1f, 0.12f));
@@ -98,6 +109,11 @@ namespace RTS.Client
                         if (u.Def.Has(UnitAbility.Harvester)) SubBar(top - up * 0.09f, right, up, w, u.Cargo / Mathf.Max(1f, u.Def.HarvestCapacity), new Color(0.95f, 0.75f, 0.2f));
                         if (u.Passengers.Count > 0 && u.Def.TransportCapacity > 0) SubBar(top - up * 0.09f, right, up, w, u.Passengers.Count / (float)u.Def.TransportCapacity, new Color(0.5f, 0.8f, 1f));
                     }
+                    var over = pos + Vector3.up * (v.Parts.Height + 0.42f);
+                    if (u.Owner == _pc.Player && u.NeedsPath) Diamond(over + up * (0.05f + 0.04f * Mathf.Sin(time * 5f)), right, up, 0.11f, new Color(1f, 0.82f, 0.25f));
+                    else if (u.Def.Has(UnitAbility.Hero)) { Diamond(over, right, up, 0.12f, new Color(1f, 0.85f, 0.3f)); Diamond(over, right, up, 0.06f, ringCol); }
+                    if (showBar) for (int i = 0; i < u.Salvage; i++) Billboard(_top, over - up * 0.1f - right * (0.1f * (u.Salvage - 1) * 0.5f - 0.1f * i), right, up, 0.032f, new Color(0.95f, 0.55f, 0.25f));
+                    if (u.DugIn) RingAt(new Vector3(pos.x, G(pos.x, pos.z), pos.z), r + 0.08f, r + 0.16f, new Color(0.45f, 0.36f, 0.24f, 0.85f));
                     if (selected && u.Owner == _pc.Player)
                     {
                         if (u.Moving && (u.CurrentOrder.Type == OrderType.Move || u.CurrentOrder.Type == OrderType.AttackMove))
@@ -157,6 +173,23 @@ namespace RTS.Client
                     if (def.Weapons.Count > 0) RangeRing(new Vec2(center.x, center.z), Catalog.Weapons[def.Weapons[0]].Range, new Color(1f, 1f, 1f, 0.15f));
                     if (def.CountermeasureRadius > 0) RangeRing(new Vec2(center.x, center.z), def.CountermeasureRadius, new Color(0.4f, 0.8f, 1f, 0.2f));
                 }
+            }
+
+            // ---- wrecks worth salvaging, shown while a vehicle that can do it is selected
+            if (_pc.Selection.Count > 0 && _pc.SelectedUnits().Exists(u => u.Def.Category == UnitCategory.Vehicle && !u.Def.Has(UnitAbility.Harvester)))
+                foreach (var wr in _w.Field.State.Wrecks)
+                {
+                    if (!_views.RevealAll && !_w.Fog.IsVisible(_views.LocalTeam, wr.Pos)) continue;
+                    RingAt(new Vector3(wr.Pos.X, G(wr.Pos.X, wr.Pos.Y), wr.Pos.Y), 0.52f, 0.58f, new Color(1f, 0.65f, 0.3f, 0.5f + 0.25f * Mathf.Sin(time * 3f)));
+                }
+
+            // ---- ability targeting
+            if (_pc.Mode == CursorMode.Ability && _pc.HoverGround.HasValue && Catalog.Ability(_pc.AbilityId) is AbilityDef ab)
+            {
+                foreach (var u in _pc.SelectedUnits())
+                    if (AbilitySystem.Ready(u, AbilitySystem.IndexOf(u, ab.Id))) RangeRing(u.Pos, ab.Range, new Color(0.5f, 0.85f, 1f, 0.35f));
+                float r = Mathf.Max(0.4f, ab.Radius);
+                RingAt(_pc.HoverGround.Value + Vector3.up * 0.05f, r - 0.08f, r, new Color(0.5f, 0.85f, 1f, 0.8f));
             }
 
             // ---- power targeting
@@ -254,6 +287,12 @@ namespace RTS.Client
         {
             Color32 cc = col;
             _top.QuadRaw(c + right * x0 + up * y0, c + right * x0 + up * y1, c + right * x1 + up * y1, c + right * x1 + up * y0, cc, cc, cc, cc);
+        }
+
+        void Diamond(Vector3 c, Vector3 right, Vector3 up, float s, Color col)
+        {
+            Color32 cc = col;
+            _top.QuadRaw(c - right * s, c + up * s, c + right * s, c - up * s, cc, cc, cc, cc);
         }
 
         static void Billboard(MeshBuilder mb, Vector3 c, Vector3 right, Vector3 up, float s, Color col)

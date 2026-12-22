@@ -48,6 +48,25 @@ namespace RTS.Client
         public bool IsComplete(string id) => Completed.Contains(id);
     }
 
+    /// <summary>The War Run in progress, kept between sessions. Null when there is none.</summary>
+    public static class RunProgress
+    {
+        static string PathOf => Path.Combine(Application.persistentDataPath, "warrun.json");
+        public static WarRun Current;
+
+        public static void Load()
+        {
+            try { if (File.Exists(PathOf)) Current = JsonUtility.FromJson<WarRun>(File.ReadAllText(PathOf)); }
+            catch (Exception e) { Debug.LogWarning("Could not load the War Run: " + e.Message); }
+        }
+
+        public static void Save()
+        {
+            try { if (Current == null) File.Delete(PathOf); else File.WriteAllText(PathOf, JsonUtility.ToJson(Current)); }
+            catch (Exception e) { Debug.LogWarning("Could not save the War Run: " + e.Message); }
+        }
+    }
+
     [Serializable]
     public class SaveMeta
     {

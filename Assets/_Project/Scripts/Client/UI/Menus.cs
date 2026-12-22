@@ -7,7 +7,7 @@ using FogMode = RTS.Sim.FogMode;
 
 namespace RTS.Client
 {
-    public enum UiScreen { MainMenu, Campaign, Briefing, Skirmish, Load, Save, Options, Credits, InGame, Paused, Results, Loading, Encyclopedia, Multiplayer }
+    public enum UiScreen { MainMenu, Campaign, Briefing, Skirmish, Load, Save, Options, Credits, InGame, Paused, Results, Loading, Encyclopedia, Multiplayer, WarRun }
 
     /// <summary>All front-end and overlay menus (IMGUI). Navigation state lives in GameRoot.</summary>
     public partial class Menus
@@ -54,8 +54,9 @@ namespace RTS.Client
             var titleStyle = new GUIStyle(UIKit.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 64 };
             UIKit.Shadowed(new Rect(70, 90, 800, 80), "AURITE FRONT", titleStyle);
             GUI.Label(new Rect(76, 165, 600, 30), "<size=20><color=#c0c4c8>War for Veldmark</color></size>", UIKit.Label);
-            float y = 260, w = 380, gap = 12, h = Mathf.Min(52f, (vh - y - 50) / 9f - gap);
+            float y = 260, w = 380, gap = 12, h = Mathf.Min(52f, (vh - y - 50) / 10f - gap);
             if (UIKit.Btn(new Rect(70, y, w, h), "Campaign", UIKit.ButtonBig)) _root.Go(UiScreen.Campaign); y += h + gap;
+            if (UIKit.Btn(new Rect(70, y, w, h), "War Run", UIKit.ButtonBig)) _root.Go(UiScreen.WarRun); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Skirmish", UIKit.ButtonBig)) OpenSkirmish(false); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Multiplayer", UIKit.ButtonBig)) _root.Go(UiScreen.Multiplayer); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Watch AI Battle", UIKit.ButtonBig)) OpenSkirmish(true); y += h + gap;
@@ -133,6 +134,13 @@ namespace RTS.Client
                 foreach (var s in map.StartPositions)
                     for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++)
                         if (map.InBounds(s.X + dx, s.Y + dy)) px[(s.Y + dy) * map.Width + s.X + dx] = new Color32(255, 255, 255, 255);
+                foreach (var n in spec.Neutrals)
+                {
+                    var b = Catalog.Building(n.DefId);
+                    if (b == null || b.Deposit == DepositKind.None) continue;
+                    for (int dy = -1; dy <= 2; dy++) for (int dx = -1; dx <= 2; dx++)
+                        if (map.InBounds(n.Cell.X + dx, n.Cell.Y + dy)) px[(n.Cell.Y + dy) * map.Width + n.Cell.X + dx] = GameSession.DepositColor(b.Deposit);
+                }
                 t.SetPixels32(px); t.Apply();
                 return t;
             }
@@ -186,7 +194,10 @@ namespace RTS.Client
             if (UIKit.Btn(new Rect(r.x + 770, r.y + 20, 180, 38), "Play", c.Spectator ? UIKit.Tab : UIKit.TabOn)) SetWatch(false);
             if (UIKit.Btn(new Rect(r.x + 956, r.y + 20, 180, 38), "Watch AI vs AI", c.Spectator ? UIKit.TabOn : UIKit.Tab)) SetWatch(true);
             var spec = MapLibrary.Find(c.MapId) ?? MapLibrary.Skirmish[0];
+            _ruleHelp = null;
             MapPicker(r, spec, true, SelectMap);
+            GeneratorPanel(r, spec, true, SelectMap);
+            bool stand = c.Settings.Mode == GameMode.LastStand;
 
             // players
             var pl = new Rect(r.x + 770, r.y + 70, r.width - 794, 360);
@@ -200,9 +211,9 @@ namespace RTS.Client
                 var s = c.Slots[i];
                 float x = pl.x + 10;
                 string type = !s.Enabled ? "Closed" : s.Human ? "You" : "Computer";
-                if (UIKit.Btn(new Rect(x, y, 150, 34), type, UIKit.ButtonSmall, i >= 2)) s.Enabled = !s.Enabled;
+                if (UIKit.Btn(new Rect(x, y, 150, 34), type, UIKit.ButtonSmall, i >= (stand ? 1 : 2))) s.Enabled = !s.Enabled;
                 x += 156;
-                if (UIKit.Btn(new Rect(x, y, 200, 34), s.Faction == FactionId.Alliance ? "Continental Alliance" : "Iron Dominion", UIKit.ButtonSmall, s.Enabled)) s.Faction = s.Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance;
+                if (UIKit.Btn(new Rect(x, y, 200, 34), s.Faction == FactionId.Alliance ? "Continental Alliance" : "Iron Dominion", UIKit.ButtonSmall, s.Enabled)) { s.Faction = s.Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance; s.Commander = -1; }
                 x += 206;
                 if (UIKit.Btn(new Rect(x, y, 90, 34), "Team " + (s.Team + 1), UIKit.ButtonSmall, s.Enabled)) s.Team = (s.Team + 1) % Mathf.Max(2, maxSlots);
                 x += 96;
@@ -214,20 +225,27 @@ namespace RTS.Client
                 {
                     if (UIKit.Btn(new Rect(pl.x + 166, y + 38, 200, 30), "Intelligence: " + s.Difficulty, UIKit.ButtonSmall)) { int b = (int)s.BuildDifficulty; s.Difficulty = (AIDifficulty)(((int)s.Difficulty + 1) % 4); s.BuildLevel = b; }
                     if (UIKit.Btn(new Rect(pl.x + 372, y + 38, 200, 30), "Building: " + s.BuildDifficulty, UIKit.ButtonSmall)) s.BuildLevel = ((int)s.BuildDifficulty + 1) % 4;
+                    CommanderButton(new Rect(pl.x + 578, y + 38, 120, 30), s, c.Settings.Commanders);
+                }
+                else if (s.Enabled)
+                {
+                    CommanderButton(new Rect(pl.x + 166, y + 38, 200, 30), s, c.Settings.Commanders);
+                    RoleButton(new Rect(pl.x + 372, y + 38, 200, 30), s, true);
                 }
                 y += 80;
             }
 
             RulesPanel(r, c.Settings, true, true);
+            if (c.Settings.Mode != GameMode.LastStand) c.Slots[0].Enabled = c.Slots[1].Enabled = true;
 
             if (UIKit.Btn(new Rect(r.x + 24, r.yMax - 70, 200, 48), "Back", UIKit.ButtonBig)) _root.Go(UiScreen.MainMenu);
             if (UIKit.Btn(new Rect(r.x + 240, r.yMax - 70, 110, 48), "1v1", UIKit.ButtonBig)) Preset(2, false);
             if (UIKit.Btn(new Rect(r.x + 356, r.yMax - 70, 110, 48), "2v2", UIKit.ButtonBig)) Preset(4, false);
             if (UIKit.Btn(new Rect(r.x + 472, r.yMax - 70, 190, 48), "Free for all", UIKit.ButtonBig)) Preset(4, true);
             int enabled = c.Slots.FindAll(s => s.Enabled).Count;
-            int teams = new HashSet<int>(c.Slots.FindAll(s => s.Enabled).ConvertAll(s => s.Team)).Count;
-            bool valid = enabled >= 2 && teams >= 2 && enabled <= spec.Starts.Count;
-            if (!valid) GUI.Label(new Rect(r.xMax - 700, r.yMax - 60, 400, 30), "<color=#ff8060>Need at least two players on different teams.</color>", UIKit.RightLabel);
+            string problem = SkirmishProblem(c, spec);
+            bool valid = problem == null;
+            if (!valid) GUI.Label(new Rect(r.xMax - 700, r.yMax - 60, 400, 30), "<color=#ff8060>" + problem + "</color>", UIKit.RightLabel);
             if (UIKit.Btn(new Rect(r.xMax - 284, r.yMax - 70, 260, 48), "Start Battle", UIKit.ButtonBig, valid))
             {
                 foreach (var s in c.Slots) if (s.Human) s.Name = ClientSettings.Current.PlayerName;
@@ -260,17 +278,31 @@ namespace RTS.Client
             GUI.Label(new Rect(pv.x, pv.yMax + 6, pv.width, 140), "<size=13>" + spec.Description + "</size>", UIKit.LabelSmall);
         }
 
+        string _ruleHelp;       // what the button under the mouse does
+
         /// <summary>The rules of a battle. Returns true when one was changed.</summary>
         bool RulesPanel(Rect r, GameSettings g, bool editable, bool seed)
         {
             var st = new Rect(r.x + 770, r.y + 446, r.width - 794, 360);
             GUI.Box(st, GUIContent.none, UIKit.PanelDark);
-            GUI.Label(new Rect(st.x + 10, st.y + 6, 300, 24), "<b>Game Settings</b>", UIKit.Label);
-            float sx = st.x + 10, sy = st.y + 38, cw = (st.width - 30) / 2f;
+            const int Columns = 3;
+            float sx = st.x + 10, sy = st.y + 36, cw = (st.width - 20 - (Columns - 1) * 6) / Columns;
             int row2 = 0;
-            Rect Cell() { var cr = new Rect(sx + (row2 % 2) * (cw + 10), sy + (row2 / 2) * 42, cw, 34); row2++; return cr; }
+            Rect Cell() { var cr = new Rect(sx + (row2 % Columns) * (cw + 6), sy + (row2 / Columns) * 38, cw, 33); row2++; return cr; }
             bool changed = false;
-            bool Rule(string text) { bool hit = UIKit.Btn(Cell(), text, UIKit.ButtonSmall, editable); changed |= hit; return hit; }
+            bool Rule(string text, string help = null, bool on = false, bool usable = true)
+            {
+                var cell = Cell();
+                if (help != null && cell.Contains(Event.current.mousePosition)) _ruleHelp = help;
+                bool hit = UIKit.Btn(cell, text, on ? UIKit.TabOn : UIKit.ButtonSmall, editable && usable);
+                changed |= hit; return hit;
+            }
+            bool stand = g.Mode == GameMode.LastStand;
+            if (Rule("Mode: " + (stand ? "Last Stand" : "Battle"), "Last Stand: everyone together against wave after wave from all sides.", stand)) { g.Mode = stand ? GameMode.Skirmish : GameMode.LastStand; if (!stand && g.StartBase == StartingBase.MCV) g.StartBase = StartingBase.SmallBase; }
+            if (Rule("Waves: " + g.Waves, "Last Stand: how many waves you have to survive.", false, stand)) g.Waves = g.Waves >= 20 ? 8 : g.Waves + 4;
+            if (Rule("Attackers: " + g.Horde, "Last Stand: how strong the waves are.", false, stand)) g.Horde = (AIDifficulty)(((int)g.Horde + 1) % 4);
+            if (Rule("Heroes: " + (g.Heroes ? "On" : "Off"), "One hero for each side, built at the factory once you have radar.")) g.Heroes = !g.Heroes;
+            if (Rule("Commanders: " + (g.Commanders ? "On" : "Off"), "A bonus from the start and up to three upgrades during the battle.")) g.Commanders = !g.Commanders;
             int[] credits = { 2500, 5000, 10000, 20000, 50000 };
             if (Rule("Starting credits: " + UIKit.Money(g.StartingCredits))) g.StartingCredits = credits[(Array.IndexOf(credits, g.StartingCredits) + 1) % credits.Length];
             if (Rule("Fog of war: " + g.Fog)) g.Fog = (FogMode)(((int)g.Fog + 1) % 3);
@@ -281,6 +313,8 @@ namespace RTS.Client
             if (Rule("Game speed: " + g.GameSpeed.ToString("0.##") + "x")) g.GameSpeed = g.GameSpeed >= 2f ? 0.5f : g.GameSpeed + 0.25f;
             if (Rule("Ore regrowth: " + (g.OreRegrowth ? "On" : "Off"))) g.OreRegrowth = !g.OreRegrowth;
             if (seed && Rule("Random seed: " + g.Seed)) g.Seed = UnityEngine.Random.Range(1, 99999);
+            foreach (var t in AllTwists) if (Rule(TwistName(t) + ": " + (g.Has(t) ? "On" : "Off"), TwistHelp(t), g.Has(t))) g.Twists ^= t;
+            GUI.Label(new Rect(st.x + 10, st.y + 6, st.width - 20, 24), "<b>Rules</b>   <size=12><color=#c0b080>" + (_ruleHelp ?? "Lit buttons are twists: small changes that make a battle different.") + "</color></size>", UIKit.Label);
             return changed;
         }
 
@@ -291,6 +325,7 @@ namespace RTS.Client
         {
             Skirmish.Spectator = watch;
             Skirmish.Slots[0].Human = !watch;
+            if (watch) Skirmish.Slots[0].Soldier = false;
             Skirmish.Slots[0].Enabled = Skirmish.Slots[1].Enabled = true;
         }
 
@@ -452,6 +487,11 @@ namespace RTS.Client
                     y += 44;
                     s.EdgeScroll = Toggle("Edge scrolling", s.EdgeScroll);
                     s.InvertZoom = Toggle("Invert mouse wheel zoom", s.InvertZoom);
+                    GUI.Label(new Rect(lx, y, 300, 30), "Aiming speed when driving", UIKit.Label);
+                    s.AimSpeed = GUI.HorizontalSlider(new Rect(cx, y + 8, cw, 20), s.AimSpeed, 0.2f, 3f);
+                    GUI.Label(new Rect(cx + cw + 16, y, 80, 30), s.AimSpeed.ToString("0.0") + "x", UIKit.Label);
+                    y += 44;
+                    s.InvertAim = Toggle("Invert up and down when driving", s.InvertAim);
                     s.AlwaysShowHealth = Toggle("Always show health bars", s.AlwaysShowHealth);
                     s.Subtitles = Toggle("Radio subtitles", s.Subtitles);
                     GUI.Label(new Rect(lx, y, 300, 30), "Commander name", UIKit.Label);
@@ -624,7 +664,7 @@ namespace RTS.Client
             bool win = s.Result > 0;
             string title = s.Spectator ? "BATTLE OVER" : win ? "VICTORY" : "DEFEAT";
             GUI.Label(new Rect(r.x, r.y + 20, r.width, 70), title, new GUIStyle(UIKit.Title) { normal = { textColor = s.Spectator ? UIKit.Accent : win ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.3f) } });
-            string text = s.Mission != null ? (win ? s.Mission.VictoryText : (s.ResultText ?? s.Mission.DefeatText)) : s.Spectator ? s.WinnerText() : (win ? "The enemy has been defeated." : "Your forces have been destroyed.");
+            string text = s.Mission != null ? (win ? s.Mission.VictoryText : (s.ResultText ?? s.Mission.DefeatText)) : s.Spectator ? s.WinnerText() : s.W.Horde.Active ? (win ? "You held out against all " + s.W.Settings.Waves + " waves." : "You fell in wave " + s.W.Field.State.Wave + " of " + s.W.Settings.Waves + ".") : (win ? "The enemy has been defeated." : "Your forces have been destroyed.");
             GUI.Label(new Rect(r.x + 40, r.y + 100, r.width - 80, 80), "<size=17>" + text + "</size>", UIKit.CenterLabel);
             // stats table
             var t = new Rect(r.x + 40, r.y + 200, r.width - 80, 360);
@@ -660,6 +700,7 @@ namespace RTS.Client
             else
             {
                 if (s.Net != null) NetResults(s, new Rect(r.xMax - 300, by, 260, 50));
+                else if (_root.InRun) { if (UIKit.Btn(new Rect(r.xMax - 300, by, 260, 50), "Continue War Run", UIKit.ButtonBig)) { _root.QuitToMenu(false); _root.Go(UiScreen.WarRun); } }
                 else if (_root.CanRestart && UIKit.Btn(new Rect(r.xMax - 300, by, 260, 50), "Play Again", UIKit.ButtonBig)) _root.Restart();
                 if (UIKit.Btn(new Rect(r.x + 40, by, 240, 50), "Main Menu", UIKit.ButtonBig)) _root.QuitToMenu();
             }

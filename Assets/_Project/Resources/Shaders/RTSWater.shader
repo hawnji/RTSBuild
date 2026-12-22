@@ -65,7 +65,7 @@ Shader "RTS/Water"
                 foam += smoothstep(0.74, 0.82, h) * 0.12;
                 c = lerp(c, (RtsAmbient(float3(0, 1, 0)) + _RTSSunLin.rgb * 0.6 * sun) * 0.85, saturate(foam) * 0.6);
                 float a = saturate(i.color.a * lerp(0.45, 1, saturate(depth * 4)) + foam * 0.4 + fres * 0.3) * smoothstep(-0.02, 0.05, depth);
-                return float4(c * RtsFog(i.wpos), a);
+                return float4(RtsHaze(c * RtsFog(i.wpos), i.wpos), a);
             }
             ENDHLSL
         }

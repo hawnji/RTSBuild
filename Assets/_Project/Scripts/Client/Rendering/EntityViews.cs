@@ -38,6 +38,7 @@ namespace RTS.Client
         public int ColorKey;
         public string DefId;
         public int Owner;
+        public Wreck Wreck;          // the wreck this view shows until it is salvaged or rusts away
 
         static readonly MaterialPropertyBlock _mpb = new MaterialPropertyBlock();
 
@@ -195,12 +196,45 @@ namespace RTS.Client
                 if (v.Visible && _killed.Contains(id)) StartDeath(v); else Object.Destroy(v.Go);
             }
             _killed.Clear();
+            FindWrecks();
             for (int i = _dying.Count - 1; i >= 0; i--)
             {
                 var v = _dying[i];
                 v.Dying -= dt;
                 UpdateDeath(v, dt);
                 if (v.Dying <= 0) { Object.Destroy(v.Go); _dying.RemoveAt(i); }
+            }
+        }
+
+        // ---------------------------------------------------------------- wrecks
+        readonly HashSet<int> _wrecksShown = new HashSet<int>();
+
+        /// <summary>
+        /// A destroyed vehicle keeps its burnt-out view as long as the wreck can be salvaged. Wrecks that were left out of
+        /// sight, or come from a saved game, get a view when somebody first sees the place.
+        /// </summary>
+        void FindWrecks()
+        {
+            var wrecks = _w.Field.State.Wrecks;
+            if (wrecks.Count == 0) { _wrecksShown.Clear(); return; }
+            _wrecksShown.Clear();
+            foreach (var v in _dying) if (v.Wreck != null) _wrecksShown.Add(v.Wreck.Id);
+            foreach (var wr in wrecks)
+            {
+                if (_wrecksShown.Contains(wr.Id)) continue;
+                EntityView view = null;
+                foreach (var v in _dying)
+                    if (v.Wreck == null && v.Death == DeathStyle.Wreck && v.DefId == wr.DefId && Vec2.SqrDistance(Conv.ToSim(v.Go.transform.position), wr.Pos) < 1.5f) { view = v; break; }
+                if (view != null) { view.Wreck = wr; continue; }
+                if (!RevealAll && !_w.Fog.IsVisible(LocalTeam, wr.Pos)) continue;
+                var def = Catalog.Unit(wr.DefId);
+                if (def == null) continue;
+                view = Create(new Unit { Id = -wr.Id, Owner = -1, DefId = wr.DefId, Def = def, Pos = wr.Pos, PrevPos = wr.Pos, Facing = wr.Facing, TurretFacing = wr.Facing + 0.6f });
+                view.Go.transform.rotation = Quaternion.Euler(3f, view.SmoothYaw, -4f);
+                if (view.Turret != null) view.Turret.localRotation = Quaternion.Euler(8f, -35f, 6f);
+                view.SetTint(new Color(0.16f, 0.14f, 0.13f));
+                view.Death = DeathStyle.Wreck; view.Dying = 4f; view.DeathTime = 20f; view.NextPuff = 20f; view.Wreck = wr;
+                _dying.Add(view);
             }
         }
 
@@ -325,6 +359,12 @@ namespace RTS.Client
                         float k = Mathf.Clamp01((v.Dying - 2f) / 5f);
                         Fx.Smoke(p, 0.13f + 0.1f * k, new Color(0.11f, 0.10f, 0.09f, 0.35f + 0.4f * k));
                         if (k > 0.25f) Fx.Fire(p, 0.08f + 0.1f * k);
+                    }
+                    if (v.Wreck != null)
+                    {
+                        // Stays until it is gone from the battlefield: salvaged at once, rusted away slowly.
+                        if (_w.Field.State.Wrecks.Contains(v.Wreck)) v.Dying = Mathf.Max(v.Dying, 1.9f);
+                        else if (v.Wreck.TimeLeft > 0) v.Dying = 0;
                     }
                     if (v.Dying < 1.8f) tf.position += Vector3.down * dt * 0.3f;
                     break;

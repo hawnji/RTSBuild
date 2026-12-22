@@ -6,7 +6,7 @@ using FogMode = RTS.Sim.FogMode;
 
 namespace RTS.Client
 {
-    public enum CursorMode { Normal, AttackMove, Patrol, Place, Power, Repair, Sell, ForceMove, Unload }
+    public enum CursorMode { Normal, AttackMove, Patrol, Place, Power, Repair, Sell, ForceMove, Unload, Ability }
 
     /// <summary>
     /// Translates mouse and keyboard input into simulation commands for the local player: selection (click, box,
@@ -26,6 +26,7 @@ namespace RTS.Client
         public ProductionQueueType PlaceQueue;
         public bool PlaceRotated;
         public SupportPowerKind PowerKind;
+        public string AbilityId;
         public bool Dragging;
         public Vector2 DragStart;
         public Entity Hover;
@@ -115,12 +116,13 @@ namespace RTS.Client
             // ----- keyboard
             HandleControlGroups();
             if (k.Pressed(GameAction.Stop)) { _w.Orders.Stop(Selection, Player); Ack("ack"); }
-            if (k.Pressed(GameAction.Deploy)) _w.Orders.Deploy(Selection, Player);
+            if (k.Pressed(GameAction.Deploy)) { if (SelectedBuilding() is Building house && house.Garrison.Count > 0) _w.Orders.Evacuate(house.Id, Player); else _w.Orders.Deploy(Selection, Player); }
             if (k.Pressed(GameAction.Guard)) { _w.Orders.GuardHere(Selection, Player); Ack("ack"); }
             if (k.Pressed(GameAction.Scatter)) Scatter();
             if (k.Pressed(GameAction.CycleStance)) CycleStance();
             if (k.Pressed(GameAction.AttackMove) && SelectedUnits().Count > 0) Mode = CursorMode.AttackMove;
             if (k.Pressed(GameAction.Patrol) && SelectedUnits().Count > 0) Mode = CursorMode.Patrol;
+            HandleAbilityKeys();
             if (k.Pressed(GameAction.RepairMode)) Mode = Mode == CursorMode.Repair ? CursorMode.Normal : CursorMode.Repair;
             if (k.Pressed(GameAction.SellMode)) Mode = Mode == CursorMode.Sell ? CursorMode.Normal : CursorMode.Sell;
             if (k.Pressed(GameAction.SelectAll)) SelectAll(false);
@@ -134,6 +136,7 @@ namespace RTS.Client
             // ----- validate modes
             if (Mode == CursorMode.Place && me.Ready[(int)PlaceQueue] == null) Mode = CursorMode.Normal;
             if (Mode == CursorMode.Power && !me.PowerReady[(int)PowerKind]) Mode = CursorMode.Normal;
+            if (Mode == CursorMode.Ability && !AbilitiesOf(SelectedUnits()).Contains(AbilityId)) Mode = CursorMode.Normal;
 
             // ----- mouse
             if (overUI) { if (!InputState.MouseHeld(0)) Dragging = false; return; }
@@ -141,6 +144,7 @@ namespace RTS.Client
             {
                 case CursorMode.Place: UpdatePlacement(); return;
                 case CursorMode.Power: UpdatePowerTargeting(); return;
+                case CursorMode.Ability: UpdateAbilityTargeting(); return;
                 case CursorMode.Repair:
                 case CursorMode.Sell: UpdateRepairSell(); return;
             }
@@ -353,6 +357,7 @@ namespace RTS.Client
                 }
                 if (t is Building b)
                 {
+                    if (units.Exists(u => _w.Garrisons.CanEnter(b, u))) { CursorLabel = "Occupy"; CursorColor = new Color(0.6f, 1f, 0.6f); return; }
                     if (b.Owner != Player && _w.GetPlayer(b.Owner)?.IsNeutral == true && b.Def.Capturable && units.Exists(u => u.Def.Has(UnitAbility.CaptureRepair))) { CursorLabel = "Capture"; CursorColor = new Color(0.4f, 0.9f, 1f); return; }
                     if (b.Owner == Player)
                     {
@@ -397,6 +402,14 @@ namespace RTS.Client
                 bool neutral = tp != null && tp.IsNeutral;
                 if (t is Building b)
                 {
+                    var men = units.FindAll(u => _w.Garrisons.CanEnter(b, u));
+                    if (men.Count > 0)
+                    {
+                        int room = b.Def.GarrisonSlots - b.Garrison.Count;
+                        if (men.Count > room) men.RemoveRange(room, men.Count - room);
+                        _w.Orders.Garrison(men.ConvertAll(u => u.Id), Player, b.Id);
+                        Ack("ack"); return;
+                    }
                     var engineers = units.FindAll(u => u.Def.Has(UnitAbility.CaptureRepair));
                     if ((enemy || neutral) && b.Def.Capturable && engineers.Count > 0)
                     {
@@ -510,6 +523,61 @@ namespace RTS.Client
             if (InputState.MouseDown(0) && HoverGround.HasValue)
             {
                 if (_w.Orders.LaunchPower(Player, PowerKind, Conv.ToSim(HoverGround.Value))) Mode = CursorMode.Normal;
+                else OnOrderSound?.Invoke("denied", null);
+                InputState.EatMouse(0);
+            }
+            if (InputState.MouseDown(1)) Mode = CursorMode.Normal;
+        }
+
+        // ------------------------------------------------------------------ abilities
+        /// <summary>The different abilities a group has, in a fixed order, so that keys and buttons stay the same.</summary>
+        public List<string> AbilitiesOf(List<Unit> units)
+        {
+            var l = new List<string>();
+            foreach (var u in units)
+                for (int i = 0; i < AbilitySystem.CountOf(u); i++)
+                {
+                    var id = AbilitySystem.Get(u, i).Id;
+                    if (!l.Contains(id)) l.Add(id);
+                }
+            if (l.Count > 5) l.RemoveRange(5, l.Count - 5);     // what fits beside the sidebar
+            return l;
+        }
+
+        void HandleAbilityKeys()
+        {
+            if (Selection.Count == 0) return;
+            List<string> ids = null;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!Keys.Pressed(GameAction.Ability1 + i)) continue;
+                if (ids == null) ids = AbilitiesOf(SelectedUnits());
+                if (i < ids.Count) BeginAbility(ids[i]);
+            }
+        }
+
+        /// <summary>Uses an ability at once, or asks for its target first.</summary>
+        public void BeginAbility(string id)
+        {
+            var def = Catalog.Ability(id);
+            if (def == null) return;
+            if (def.Target != AbilityTarget.Self) { Mode = CursorMode.Ability; AbilityId = id; return; }
+            if (!SelectedUnits().Exists(u => AbilitySystem.Ready(u, AbilitySystem.IndexOf(u, id)))) { OnOrderSound?.Invoke("denied", null); return; }
+            _w.Orders.UseAbility(Selection, Player, id, Vec2.Zero);
+        }
+
+        void UpdateAbilityTargeting()
+        {
+            var def = Catalog.Ability(AbilityId);
+            bool enemy = Hover != null && _w.IsEnemy(Player, Hover.Owner);
+            CursorLabel = def.Target == AbilityTarget.Enemy && !enemy ? def.Name + " (pick an enemy)" : def.Name;
+            CursorColor = new Color(0.5f, 0.85f, 1f);
+            if (InputState.MouseDown(0))
+            {
+                bool ok = false;
+                if (def.Target == AbilityTarget.Enemy) ok = enemy && _w.Orders.UseAbility(Selection, Player, AbilityId, Hover.Pos, Hover.Id);
+                else if (HoverGround.HasValue) ok = _w.Orders.UseAbility(Selection, Player, AbilityId, Conv.ToSim(HoverGround.Value));
+                if (ok) { Ack("ack_attack"); if (!InputState.Shift) Mode = CursorMode.Normal; }
                 else OnOrderSound?.Invoke("denied", null);
                 InputState.EatMouse(0);
             }
