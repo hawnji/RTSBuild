@@ -117,6 +117,12 @@ namespace RTS.Client
                 float t = Time.realtimeSinceStartup - start;
                 if (t > nextOrder) { nextOrder = t + 1.5f; Orders(s.W, s.Me); }
                 if (s.W.Tick >= nextLog) { if (s.W.Tick == nextLog) Log($"round {round} step {s.W.Tick} checksum {StateHash.Of(s.W):x16} units {s.W.Units.Count}"); nextLog += 150; }
+                if (Net != null && Net.IsHost && Net.Waited > 4f)
+                {
+                    yield return Shot("waiting");
+                    Log("went on without " + Net.WaitingFor);
+                    Net.HostStopWaiting();
+                }
                 if (t > (shots + 1) * seconds / 4f && shots < 3) { shots++; yield return Shot("battle" + round + "_" + shots); }
             }
             Log($"round {round}: {frames / Mathf.Max(1f, Time.realtimeSinceStartup - start):F0} frames per second, longest wait {worst:F2} s");

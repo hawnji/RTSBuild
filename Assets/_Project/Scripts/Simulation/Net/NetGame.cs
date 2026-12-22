@@ -469,6 +469,16 @@ namespace RTS.Sim
             l.Add(new KeyValuePair<Peer, ulong>(p, hash));
         }
 
+        /// <summary>Seconds everyone has been waiting for the same PC, on the host.</summary>
+        public float Waited { get { float t = 0; foreach (var p in _peers) if (p.InMatch) t = Math.Max(t, p.Silent); return t; } }
+
+        /// <summary>Host: stops waiting. The computer takes over for everyone who is not answering.</summary>
+        public void HostStopWaiting()
+        {
+            if (!IsHost || Phase != NetPhase.Playing) return;
+            foreach (var p in _peers.FindAll(x => x.InMatch && _issued - x.Acked > MaxBehind)) Drop(p, "stopped answering");
+        }
+
         void HostTurns(float dt)
         {
             if (_early.Count > 0)

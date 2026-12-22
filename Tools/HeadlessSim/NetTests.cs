@@ -276,6 +276,10 @@ namespace RTS.Headless
             t.Pcs[1].Frozen = true; t.Run(70);
             Expect(t.Host.W.Players[1].IsAI && t.Host.W.Tick > held + 200, label + ": a PC that never answers was not dropped");
             t.Check(label, t.Pcs[0], t.Pcs[2]);
+            t.Pcs[2].Frozen = true; t.Run(12);
+            Expect(t.Host.Net.Waited > 3, label + ": the host is not told how long it has waited");
+            held = t.Host.W.Tick; t.Host.Net.HostStopWaiting(); t.Run(5);
+            Expect(t.Host.W.Players[2].IsAI && t.Host.W.Tick > held + 50, label + ": the host could not go on at once");
             Line($"  {label}: others waited, it caught up ({steps} steps identical), and was dropped when it never came back");
         }
 

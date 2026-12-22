@@ -18,7 +18,7 @@ Every PC runs the whole simulation. Only orders travel, so a match needs a few K
 
 | What happens | Result |
 |---|---|
-| A PC is slow or silent | The others see who they wait for. After 45 seconds it is dropped |
+| A PC is slow or silent | The others see who they wait for. The host can go on without it after 3 seconds; after 45 it is dropped |
 | A connection is lost | The computer takes over that side |
 | Somebody quits | With a teammate the computer takes over, otherwise the side surrenders |
 | The host leaves | The match ends; the others can play on against the computer |

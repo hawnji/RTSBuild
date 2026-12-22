@@ -189,10 +189,12 @@ namespace RTS.Client
                 : net.WaitingFor.Length > 0 ? "Waiting for " + net.WaitingFor + "..."
                 : net.Stalled > 1.5f ? "Waiting for the host..." : null;
             if (text == null) return;
-            var b = new Rect(UIKit.VW * 0.5f - 260, 90, 520, net.Paused ? 104 : 52);
+            bool drop = net.IsHost && !net.Paused && net.WaitingFor.Length > 0 && net.Waited > 3f;     // short hiccups pass by themselves
+            var b = new Rect(UIKit.VW * 0.5f - 260, 90, 520, net.Paused || drop ? 104 : 52);
             GUI.Box(b, GUIContent.none, UIKit.Panel); UIKit.Block(b);
             GUI.Label(new Rect(b.x, b.y + 8, b.width, 36), "<size=17>" + text + "</size>", UIKit.CenterLabel);
             if (net.Paused && UIKit.Btn(new Rect(b.x + 160, b.y + 52, 200, 40), "Continue", UIKit.Button)) net.SetPaused(false);
+            if (drop && UIKit.Btn(new Rect(b.x + 110, b.y + 52, 300, 40), "Continue Without Them", UIKit.Button)) net.HostStopWaiting();
         }
 
         void NetPause(GameSession s)
