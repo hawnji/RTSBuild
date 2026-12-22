@@ -32,6 +32,19 @@ namespace RTS.Client
         static string PathOf => System.IO.Path.Combine(Application.persistentDataPath, "settings.json");
         public static ClientSettings Current = new ClientSettings();
 
+        // Window options on the command line (-screen-width, -screen-fullscreen, ...) win over the saved display settings
+        // until the player changes those settings in the options menu.
+        static bool _launchWindow;
+        static bool _launchFullscreen;
+        static int _launchResolution;
+
+        static bool HasWindowArguments()
+        {
+            foreach (var a in Environment.GetCommandLineArgs())
+                if (a == "-screen-width" || a == "-screen-height" || a == "-screen-fullscreen" || a == "-window-mode" || a == "-popupwindow") return true;
+            return false;
+        }
+
         public static void Load()
         {
             try
@@ -44,6 +57,8 @@ namespace RTS.Client
             }
             catch (Exception ex) { Debug.LogWarning("Settings could not be loaded: " + ex.Message); Current = new ClientSettings(); }
             if (Current.Keys == null || Current.Keys.Bindings.Count == 0) Current.Keys = Keybinds.Default();
+            _launchWindow = HasWindowArguments();
+            _launchFullscreen = Current.Fullscreen; _launchResolution = Current.ResolutionIndex;
             Apply();
         }
 
@@ -60,12 +75,14 @@ namespace RTS.Client
             Application.targetFrameRate = s.VSync ? -1 : s.TargetFps;
             int levels = QualitySettings.names.Length;
             if (levels > 0) QualitySettings.SetQualityLevel(Mathf.Clamp(Mathf.RoundToInt(s.QualityLevel / 2f * (levels - 1)), 0, levels - 1), true);
+            AudioManager.ApplyVolumes();
+            if (_launchWindow && s.Fullscreen == _launchFullscreen && s.ResolutionIndex == _launchResolution) return;
+            _launchWindow = false;
             var res = Screen.resolutions;
             if (s.ResolutionIndex >= 0 && s.ResolutionIndex < res.Length)
                 Screen.SetResolution(res[s.ResolutionIndex].width, res[s.ResolutionIndex].height, s.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
             else if (Screen.fullScreen != s.Fullscreen)
                 Screen.fullScreenMode = s.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
-            AudioManager.ApplyVolumes();
         }
     }
 }

@@ -50,8 +50,7 @@ namespace RTS.Client
         public void MainMenu()
         {
             float vw = UIKit.VW, vh = UIKit.VH;
-            GUI.DrawTexture(new Rect(0, 0, vw * 0.45f, vh), UIKit.Gradient, ScaleMode.StretchToFill);
-            UIKit.Fill(new Rect(0, 0, vw * 0.36f, vh), new Color(0, 0, 0, 0.55f));
+            GUI.DrawTexture(new Rect(0, 0, vw * 0.55f, vh), UIKit.SideFade, ScaleMode.StretchToFill);
             var titleStyle = new GUIStyle(UIKit.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 64 };
             UIKit.Shadowed(new Rect(70, 90, 800, 80), "AURITE FRONT", titleStyle);
             GUI.Label(new Rect(76, 165, 600, 30), "<size=20><color=#c0c4c8>War for Veldmark</color></size>", UIKit.Label);

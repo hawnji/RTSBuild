@@ -72,6 +72,9 @@ namespace RTS.Client
                         if (t >= vc) throw new InvalidDataException("index out of range");
                         p.Indices[i] = t;
                     }
+                    // Triangles are stored in Blender's winding order. Swapping Y and Z on export mirrored the geometry, so
+                    // reverse them: Unity then sees the outside as the front and the shaders light it from the right side.
+                    for (int i = 0; i < ic; i += 3) { int t = p.Indices[i + 1]; p.Indices[i + 1] = p.Indices[i + 2]; p.Indices[i + 2] = t; }
                     f.Parts.Add(p);
                 }
                 if (f.Parts.Count == 0) throw new InvalidDataException("no parts");

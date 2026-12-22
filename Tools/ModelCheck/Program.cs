@@ -19,6 +19,8 @@ foreach (var path in Directory.GetFiles(dir, "*.bytes").OrderBy(p => p))
         foreach (var p in f.Parts)
         {
             tris += p.Indices.Length / 3;
+            int inside = InsideOut(p);
+            if (inside * 100 > p.Indices.Length / 3) issues.Add($"{p.Name}: {inside} inside-out triangles");
             for (int i = 0; i < p.VertexCount; i++)
             {
                 float nx = p.Normals[i * 3], ny = p.Normals[i * 3 + 1], nz = p.Normals[i * 3 + 2];
@@ -47,3 +49,20 @@ foreach (var path in Directory.GetFiles(dir, "*.bytes").OrderBy(p => p))
 }
 Console.WriteLine($"{files} models, {bad} with problems");
 return bad;
+
+// Triangles whose winding (Unity convention) points away from their stored normals.
+static int InsideOut(RtsmFile.Part p)
+{
+    int n = 0;
+    for (int t = 0; t < p.Indices.Length; t += 3)
+    {
+        int a = p.Indices[t] * 3, b = p.Indices[t + 1] * 3, c = p.Indices[t + 2] * 3;
+        var P = p.Positions; var N = p.Normals;
+        float ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+        float vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+        float d = (uy * vz - uz * vy) * (N[a] + N[b] + N[c]) + (uz * vx - ux * vz) * (N[a + 1] + N[b + 1] + N[c + 1])
+                + (ux * vy - uy * vx) * (N[a + 2] + N[b + 2] + N[c + 2]);
+        if (d < 0) n++;
+    }
+    return n;
+}

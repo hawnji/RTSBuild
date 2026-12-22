@@ -4,13 +4,13 @@ An original real-time strategy game in the classic base-building tradition, buil
 Universal Render Pipeline and an isometric camera. Two original factions — the **Continental Alliance** and the
 **Iron Dominion** — fight over Aurite, a crystalline ore, across the fictional region of Veldmark.
 
-All art, audio, names, maps and story are original and generated procedurally in code: there are no imported models,
-textures, sounds or music files, and nothing is taken from any existing game.
+All art, audio, names, maps and story are original and made for this project: models are built by the Blender
+scripts in `Tools/BlenderModels`, textures and audio are generated in code, and nothing is taken from any existing game.
 
 > **Status:** feature-complete code base. The simulation has been tested headlessly (see
-> [docs/testing-report.md](docs/testing-report.md)). The Unity client and editor scripts compile against Unity
-> reference assemblies, but the project has **not yet been opened, played or built in the Unity editor**, and no
-> Windows `.exe` has been produced yet. See [docs/known-limitations.md](docs/known-limitations.md) before shipping.
+> [docs/testing-report.md](docs/testing-report.md)). The project compiles and builds for Windows in Unity 6000.6.9f1,
+> and the main menu has been checked in the built player. A full play-through has not been done yet. See
+> [docs/known-limitations.md](docs/known-limitations.md).
 
 ## Contents
 

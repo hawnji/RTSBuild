@@ -17,7 +17,7 @@ namespace RTS.Client
         public static float VH => Screen.height / Scale;
         static bool _init;
         public static GUIStyle Panel, PanelDark, Button, ButtonBig, ButtonSmall, Tab, TabOn, Label, LabelSmall, LabelBold, Title, Header, CenterLabel, RightLabel, Cameo, Tooltip, TextField, Toggle, Subtitle, ListItem, ListItemOn, Badge;
-        public static Texture2D White, PanelTex, PanelDarkTex, BtnTex, BtnHover, BtnActive, TabTex, TabOnTex, CameoTex, Gradient;
+        public static Texture2D White, PanelTex, PanelDarkTex, BtnTex, BtnHover, BtnActive, TabTex, TabOnTex, CameoTex, Gradient, SideFade;
         public static Color Accent = new Color(0.95f, 0.72f, 0.25f);
         public static Color AccentAlliance = new Color(0.35f, 0.6f, 0.95f);
         public static Color AccentDominion = new Color(0.9f, 0.32f, 0.22f);
@@ -54,6 +54,10 @@ namespace RTS.Client
             Gradient = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
             for (int i = 0; i < 64; i++) Gradient.SetPixel(0, i, new Color(0, 0, 0, i / 63f));
             Gradient.Apply();
+            // Dark on the left, then a smooth fade to clear on the right (main menu backdrop).
+            SideFade = new Texture2D(256, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < 256; i++) SideFade.SetPixel(i, 0, new Color(0, 0, 0, 0.78f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1f, i / 255f)))));
+            SideFade.Apply();
 
             Panel = new GUIStyle { normal = { background = PanelTex }, border = new RectOffset(2, 2, 2, 2), padding = new RectOffset(10, 10, 8, 8) };
             PanelDark = new GUIStyle(Panel) { normal = { background = PanelDarkTex } };

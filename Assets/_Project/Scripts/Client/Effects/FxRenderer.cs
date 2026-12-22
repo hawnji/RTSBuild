@@ -42,8 +42,8 @@ namespace RTS.Client
             _w = w;
             _alphaMesh = new Mesh { name = "fx_alpha" }; _alphaMesh.MarkDynamic();
             _addMesh = new Mesh { name = "fx_add" }; _addMesh.MarkDynamic();
-            _alphaGo = MakeGo("FX Alpha", _alphaMesh, Materials.Transparent, parent);
-            _addGo = MakeGo("FX Additive", _addMesh, Materials.Additive, parent);
+            _alphaGo = MakeGo("FX Alpha", _alphaMesh, Materials.FxAlpha, parent);
+            _addGo = MakeGo("FX Additive", _addMesh, Materials.FxAdditive, parent);
         }
 
         static GameObject MakeGo(string n, Mesh m, Material mat, Transform parent)
@@ -222,12 +222,17 @@ namespace RTS.Client
             _alphaMesh.bounds = big; _addMesh.bounds = big;
         }
 
+        // Soft edges hide the outer part of each quad, so quads are drawn larger to keep the intended visible size.
+        const float SoftBillboard = 1.4f, SoftLine = 1.7f;
+
         static void PushBillboard(MeshBuilder mb, Camera cam, Vector3 p, float s, Color c)
         {
+            s *= SoftBillboard;
             var r = cam.transform.right * s; var u = cam.transform.up * s;
             Color32 cc = c;
             int i = mb.V.Count;
             mb.V.Add(p - r - u); mb.V.Add(p - r + u); mb.V.Add(p + r + u); mb.V.Add(p + r - u);
+            mb.UV.Add(new Vector2(-1, -1)); mb.UV.Add(new Vector2(-1, 1)); mb.UV.Add(new Vector2(1, 1)); mb.UV.Add(new Vector2(1, -1));
             var n = -cam.transform.forward;
             mb.N.Add(n); mb.N.Add(n); mb.N.Add(n); mb.N.Add(n);
             mb.C.Add(cc); mb.C.Add(cc); mb.C.Add(cc); mb.C.Add(cc);
@@ -237,10 +242,11 @@ namespace RTS.Client
         static void PushLine(MeshBuilder mb, Camera cam, Vector3 a, Vector3 b, float w, Color c)
         {
             var dir = b - a;
-            var side = Vector3.Cross(dir, cam.transform.forward).normalized * w * 0.5f;
+            var side = Vector3.Cross(dir, cam.transform.forward).normalized * w * 0.5f * SoftLine;
             Color32 cc = c;
             int i = mb.V.Count;
             mb.V.Add(a - side); mb.V.Add(a + side); mb.V.Add(b + side); mb.V.Add(b - side);
+            mb.UV.Add(new Vector2(0, -1)); mb.UV.Add(new Vector2(0, 1)); mb.UV.Add(new Vector2(0, 1)); mb.UV.Add(new Vector2(0, -1));
             var n = -cam.transform.forward;
             mb.N.Add(n); mb.N.Add(n); mb.N.Add(n); mb.N.Add(n);
             mb.C.Add(cc); mb.C.Add(cc); mb.C.Add(cc); mb.C.Add(cc);

@@ -14,11 +14,13 @@ namespace RTS.Client
         public readonly List<Vector3> N = new List<Vector3>();
         public readonly List<Color32> C = new List<Color32>();
         public readonly List<int> T = new List<int>();
+        /// <summary>Optional; only written to the mesh when there is one entry per vertex (particles).</summary>
+        public readonly List<Vector2> UV = new List<Vector2>();
         public Matrix4x4 M = Matrix4x4.identity;
         readonly Stack<Matrix4x4> _stack = new Stack<Matrix4x4>();
 
         public int Count => V.Count;
-        public void Clear() { V.Clear(); N.Clear(); C.Clear(); T.Clear(); M = Matrix4x4.identity; _stack.Clear(); }
+        public void Clear() { V.Clear(); N.Clear(); C.Clear(); T.Clear(); UV.Clear(); M = Matrix4x4.identity; _stack.Clear(); }
 
         public void Push(Vector3 pos, Quaternion rot, Vector3 scale) { _stack.Push(M); M = M * Matrix4x4.TRS(pos, rot, scale); }
         public void Push(Vector3 pos) => Push(pos, Quaternion.identity, Vector3.one);
@@ -169,7 +171,9 @@ namespace RTS.Client
         {
             m.Clear();
             if (V.Count > 65000) m.indexFormat = IndexFormat.UInt32;
-            m.SetVertices(V); m.SetNormals(N); m.SetColors(C); m.SetTriangles(T, 0);
+            m.SetVertices(V); m.SetNormals(N); m.SetColors(C);
+            if (UV.Count > 0 && UV.Count == V.Count) m.SetUVs(0, UV);
+            m.SetTriangles(T, 0);
             m.RecalculateBounds();
         }
     }
@@ -202,6 +206,10 @@ namespace RTS.Client
                 return _transTop;
             }
         }
+        static Material _fxAlpha, _fxAdd;
+        /// <summary>Particle versions of the two effect materials: quads fade to a soft round edge.</summary>
+        public static Material FxAlpha { get { if (_fxAlpha == null) { _fxAlpha = new Material(Transparent) { name = "RTS FX Alpha" }; _fxAlpha.SetFloat("_Soft", 1f); } return _fxAlpha; } }
+        public static Material FxAdditive { get { if (_fxAdd == null) { _fxAdd = new Material(Additive) { name = "RTS FX Additive" }; _fxAdd.SetFloat("_Soft", 1f); } return _fxAdd; } }
         public static Material Additive { get { if (_add == null) _add = new Material(Load("RTSAdditive", "RTS/Additive")) { name = "RTS Additive" }; return _add; } }
         public static Material Water { get { if (_water == null) _water = new Material(Load("RTSWater", "RTS/Water")) { name = "RTS Water" }; return _water; } }
 

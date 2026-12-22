@@ -6,6 +6,7 @@ Shader "RTS/Transparent"
     {
         _Tint ("Tint", Color) = (1,1,1,1)
         _FogAmount ("Fog Of War Amount", Range(0,1)) = 0
+        [HideInInspector] _Soft ("Soft Particle Edges", Float) = 0
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("ZTest", Float) = 4
     }
     SubShader
@@ -34,19 +35,23 @@ Shader "RTS/Transparent"
             float4 _RTSFogParams;
             float4 _Tint;
             float _FogAmount;
-            struct appdata { float4 vertex : POSITION; float4 color : COLOR; };
-            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; };
+            float _Soft;
+            struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
+            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; float2 uv : TEXCOORD1; };
             v2f vert (appdata v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.wpos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.color = float4(ToLin(v.color.rgb), v.color.a) * _Tint;
+                o.uv = v.uv;
                 return o;
             }
             float4 frag (v2f i) : SV_Target
             {
                 float4 c = i.color;
+                float m = saturate(1 - dot(i.uv, i.uv));
+                c.a *= lerp(1, m * m, _Soft);   // round, soft particles (uv is -1..1)
                 if (_RTSFogParams.z > 0.5 && _FogAmount > 0) c.rgb *= lerp(1, tex2D(_RTSFogTex, i.wpos.xz * _RTSFogParams.xy).r, _FogAmount);
                 return c;
             }
