@@ -412,11 +412,21 @@ namespace RTS.Client
                 lines.Add(mark + " " + (o.Primary ? "" : "<i>(Optional)</i> ") + o.Text);
             }
             if (lines.Count == 0) return;
-            float h = 34 + lines.Count * 22;
-            var r = new Rect(170, TopH + 10, 460, h);
+            // Long objectives wrap, so size every row (and the panel) from its text.
+            const float W0 = 460f;
+            var contents = new GUIContent[lines.Count]; var heights = new float[lines.Count];
+            float h = 34;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                contents[i] = new GUIContent("<size=13>" + lines[i] + "</size>");
+                heights[i] = Mathf.Max(18f, UIKit.LabelSmall.CalcHeight(contents[i], W0 - 20)) + 4f;
+                h += heights[i];
+            }
+            var r = new Rect(170, TopH + 10, W0, h);
             GUI.Box(r, GUIContent.none, UIKit.PanelDark); UIKit.Block(r);
             GUI.Label(new Rect(r.x + 10, r.y + 6, 300, 22), "<b>OBJECTIVES</b> <size=11>(O to toggle)</size>", UIKit.LabelSmall);
-            for (int i = 0; i < lines.Count; i++) GUI.Label(new Rect(r.x + 10, r.y + 28 + i * 22, r.width - 20, 22), "<size=13>" + lines[i] + "</size>", UIKit.LabelSmall);
+            float y = r.y + 28;
+            for (int i = 0; i < lines.Count; i++) { GUI.Label(new Rect(r.x + 10, y, r.width - 20, heights[i]), contents[i], UIKit.LabelSmall); y += heights[i]; }
         }
 
         void DrawTimers(float vw)
