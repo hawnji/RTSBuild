@@ -46,3 +46,9 @@ You can also drop a prefab or FBX into `Assets/_Project/Resources/Models/` named
 (`tank_mbt_ca` or `tank_mbt`). Child objects named `Body`, `Turret`, `Rotor` and `Extra` become the animated parts.
 The game shader uses vertex colours (not textures); colour team areas pure magenta (255, 0, 255) and enable
 Read/Write in the import settings so they can be recoloured.
+
+## Baked shading
+
+`build.py` runs `bake.py` on every model: large faces are split, then corners are darkened and exposed edges lightened in
+the vertex colours. Team areas are therefore stored as (k, 0, k), where k is the shading, not only as pure magenta.
+Use `--no-bake` for quick looks at shapes.

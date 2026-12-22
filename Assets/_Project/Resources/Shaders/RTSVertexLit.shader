@@ -7,6 +7,7 @@ Shader "RTS/VertexLit"
 {
     Properties
     {
+        _Detail ("Surface Detail", Range(0,1)) = 0
         _Tint ("Tint", Color) = (1,1,1,1)
         _FogAmount ("Fog Of War Amount", Range(0,1)) = 1
         _Emission ("Emission", Range(0,1)) = 0
@@ -14,6 +15,135 @@ Shader "RTS/VertexLit"
         _Rim ("Rim Light", Range(0,1)) = 0
         _VertexGlow ("Vertex Alpha Glow", Range(0,1)) = 0
     }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+        PackageRequirements { "com.unity.render-pipelines.universal" }
+        Pass
+        {
+            Tags { "LightMode"="UniversalForward" }
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.5
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #include "RTSCommon.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float _FogAmount;
+                float _Emission;
+                float _Spec;
+                float _Rim;
+                float _VertexGlow;
+                float _Detail;
+            CBUFFER_END
+            UNITY_INSTANCING_BUFFER_START(Props)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _Tint)
+            UNITY_INSTANCING_BUFFER_END(Props)
+
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; float3 n : TEXCOORD1; float3 opos : TEXCOORD2; float3 on : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
+
+            v2f vert (appdata v)
+            {
+                v2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.wpos = TransformObjectToWorld(v.vertex.xyz);
+                o.pos = TransformWorldToHClip(o.wpos);
+                o.n = TransformObjectToWorldNormal(v.normal);
+                o.color = float4(RtsToLinear(v.color.rgb), v.color.a);
+                o.opos = v.vertex.xyz; o.on = v.normal;
+                return o;
+            }
+
+            float4 frag (v2f i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                float4 tint = UNITY_ACCESS_INSTANCED_PROP(Props, _Tint);
+                float side = IS_FRONT_VFACE(facing, 1.0, -1.0);
+                float3 n = normalize(i.n) * side;
+                float3 c = i.color.rgb * tint.rgb;
+                float gloss = 1;
+                if (_Detail > 0)
+                {
+                    // Surface detail in model space: blotchy wear, fine grain, dust near the ground and panel seams.
+                    float3 an = abs(i.on);
+                    float2 uv = an.y > max(an.x, an.z) ? i.opos.xz : (an.x > an.z ? i.opos.zy : i.opos.xy);
+                    float4 big = RtsNoise(uv * 0.55 + 0.13);
+                    float4 fine = RtsNoise(uv * 2.7);
+                    float wear = (big.r - 0.5) * 0.55 + (fine.g - 0.5) * 0.35;
+                    c *= 1 + wear * _Detail;
+                    float lum = dot(c, float3(0.3, 0.55, 0.15));
+                    // rain streaks and dust gathering low on vertical faces
+                    float low = saturate(1 - i.opos.y * 3.0) * (1 - an.y);
+                    c = lerp(c, float3(0.16, 0.12, 0.075) * (0.6 + lum), saturate(low * (0.25 + big.g * 0.5)) * 0.55 * _Detail);
+                    float2 g = abs(frac(uv * 3.2 + 0.5) - 0.5) / 3.2;
+                    float w = max(fwidth(uv.x), fwidth(uv.y));
+                    float seam = saturate(1 - min(g.x, g.y) / (0.005 + w * 0.6)) * saturate(1 - w * 28);
+                    c *= 1 - seam * 0.22 * _Detail;
+                    gloss = saturate(0.55 + (big.b - 0.5) * 1.4);
+                }
+
+                float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));
+                float lam = saturate(dot(n, L));
+                float sun = RtsSunlight(i.wpos);
+                float3 lit = c * (RtsAmbient(n) + _RTSSunLin.rgb * lam * sun);
+                // Vertex alpha below 1 marks self-lit parts (lights, glowing panels) in imported models.
+                float glow = (1 - i.color.a) * 6 * _VertexGlow;
+                lit += c * (_Emission + glow);
+                if (_Spec > 0 || _Rim > 0)
+                {
+                    float3 V = RtsViewDir(i.wpos);
+                    float3 H = normalize(L + V);
+                    float ndv = saturate(dot(n, V));
+                    float sharp = lerp(14, 60, gloss);
+                    float spec = pow(saturate(dot(n, H)), sharp) * (0.25 + gloss) * _Spec * lam * sun;
+                    float fres = pow(1 - ndv, 4);
+                    // simple sky reflection so metal and glass pick up the sky on glancing faces
+                    float3 refl = lerp(_RTSGround.rgb, _RTSSky.rgb * 1.6, saturate(reflect(-V, n).y * 0.6 + 0.4));
+                    lit += _RTSSunLin.rgb * spec * (0.35 + c) + refl * (0.04 + fres * 0.5) * _Rim * gloss;
+                }
+                lit *= lerp(1, RtsFog(i.wpos), _FogAmount);
+                return float4(lit, 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.5
+            #pragma multi_compile_instancing
+            #include "RTSCommon.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float _FogAmount;
+                float _Emission;
+                float _Spec;
+                float _Rim;
+                float _VertexGlow;
+                float _Detail;
+            CBUFFER_END
+            UNITY_INSTANCING_BUFFER_START(Props)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _Tint)
+            UNITY_INSTANCING_BUFFER_END(Props)
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            float4 vert (appdata v) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                return RtsShadowClip(TransformObjectToWorld(v.vertex.xyz), TransformObjectToWorldNormal(v.normal));
+            }
+            half4 frag () : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+    // Fallback without shadows for the built-in pipeline.
     SubShader
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }

@@ -22,7 +22,13 @@ namespace RTS.Client
         public float Flash;          // damage flash timer
         public float Recoil;
         public float LastHp;
-        public float Dying;          // > 0 while playing the death sink
+        public float Dying;          // > 0 while playing the death sequence
+        public float DeathTime;      // seconds since destruction
+        public DeathStyle Death;
+        public Vector3 DeathVel, DeathSpin;
+        public float NextPuff;
+        public float TrackDist, DustDist;   // ground covered since the last track mark and dust puff
+        public Vector3 TrackPos, TrailPos;
         public float Bank;
         public Transform[] AnimT;    // one per ModelParts.Anim entry
         public float Dist;           // ground distance travelled (wheels, treads)
@@ -59,6 +65,8 @@ namespace RTS.Client
         }
     }
 
+    public enum DeathStyle : byte { Vanish, Fall, Wreck, Crash, Sink, Collapse }
+
     /// <summary>Creates, updates and destroys entity views to mirror the simulation each frame.</summary>
     public class ViewManager
     {
@@ -69,6 +77,13 @@ namespace RTS.Client
         public bool RevealAll;
         public readonly Dictionary<int, EntityView> Views = new Dictionary<int, EntityView>();
         readonly List<EntityView> _dying = new List<EntityView>();
+        readonly HashSet<int> _killed = new HashSet<int>();
+        /// <summary>Set by the session; used for dust, tracks, wreck fires and collapses.</summary>
+        public FxRenderer Fx;
+
+        /// <summary>Marks an entity as destroyed in battle, so its view plays a death sequence. Entities that leave the
+        /// world in other ways (deployed, sold, used up) simply disappear.</summary>
+        public void MarkKilled(int id) => _killed.Add(id);
         readonly HashSet<int> _alive = new HashSet<int>();
         readonly List<int> _remove = new List<int>();
 
@@ -126,7 +141,7 @@ namespace RTS.Client
             float yaw = 90f - e.Facing * Mathf.Rad2Deg;
             v.SmoothYaw = yaw; v.SmoothTurretYaw = 90f - e.TurretFacing * Mathf.Rad2Deg;
             v.SmoothPos = Target(e, 1f);
-            v.LastPos = v.SmoothPos;
+            v.LastPos = v.SmoothPos; v.TrailPos = v.SmoothPos; v.TrackPos = v.SmoothPos;
             v.Go.transform.position = v.SmoothPos;
             v.SetTint(Color.white);
             return v;
@@ -140,8 +155,6 @@ namespace RTS.Client
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = Materials.Unit;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
             rs.Add(mr);
             return go.transform;
         }
@@ -179,17 +192,194 @@ namespace RTS.Client
             {
                 var v = Views[id];
                 Views.Remove(id);
-                if (v.Visible && !v.IsBuilding) { v.Dying = 1.6f; _dying.Add(v); v.SetTint(new Color(0.25f, 0.22f, 0.2f)); }
-                else Object.Destroy(v.Go);
+                if (v.Visible && _killed.Contains(id)) StartDeath(v); else Object.Destroy(v.Go);
             }
+            _killed.Clear();
             for (int i = _dying.Count - 1; i >= 0; i--)
             {
                 var v = _dying[i];
                 v.Dying -= dt;
-                v.Go.transform.position += Vector3.down * dt * 0.25f;
-                if (v.Parts.Infantry) v.Go.transform.rotation = Quaternion.Slerp(v.Go.transform.rotation, Quaternion.Euler(-85, v.SmoothYaw, 0), dt * 6f);
+                UpdateDeath(v, dt);
                 if (v.Dying <= 0) { Object.Destroy(v.Go); _dying.RemoveAt(i); }
             }
+        }
+
+        // ---------------------------------------------------------------- destruction
+
+        void StartDeath(EntityView v)
+        {
+            var ud = v.IsBuilding ? null : Catalog.Unit(v.DefId);
+            var fwd = v.Go.transform.forward;
+            v.NextPuff = 0;
+            v.Death = v.IsBuilding ? DeathStyle.Collapse : ud == null ? DeathStyle.Wreck
+                : ud.Category == UnitCategory.Infantry ? DeathStyle.Fall : ud.Category == UnitCategory.Aircraft ? DeathStyle.Crash
+                : ud.Category == UnitCategory.Naval ? DeathStyle.Sink : DeathStyle.Wreck;
+            switch (v.Death)
+            {
+                case DeathStyle.Collapse: v.Dying = 2.6f; v.SetTint(new Color(0.55f, 0.5f, 0.46f)); break;
+                case DeathStyle.Fall: v.Dying = 5f; v.DeathSpin = new Vector3(Random.value < 0.5f ? -86f : 82f, v.SmoothYaw + Random.Range(-25f, 25f), 0); break;
+                case DeathStyle.Crash:
+                    v.Dying = 6f; v.SetTint(new Color(0.4f, 0.36f, 0.34f));
+                    v.DeathVel = fwd * (ud.Locomotor == Locomotor.Helicopter ? 0.8f : 2.6f);
+                    v.DeathSpin = new Vector3(18f, Random.value < 0.5f ? -170f : 170f, Random.Range(-60f, 60f));
+                    break;
+                case DeathStyle.Sink:
+                    v.Dying = 5f; v.SetTint(new Color(0.5f, 0.47f, 0.45f));
+                    v.DeathSpin = new Vector3(Random.Range(-9f, -5f), 0, Random.value < 0.5f ? -7f : 7f);
+                    break;
+                default:
+                    v.Dying = 9f; v.SetTint(new Color(0.16f, 0.14f, 0.13f));
+                    v.Go.transform.rotation *= Quaternion.Euler(Random.Range(-4f, 4f), 0, Random.Range(-6f, 6f));
+                    // the turret is knocked off its ring
+                    if (v.Turret != null) { v.Turret.localRotation *= Quaternion.Euler(Random.Range(-14f, 14f), Random.Range(-50f, 50f), Random.Range(-16f, 16f)); v.Turret.localPosition += new Vector3(Random.Range(-0.08f, 0.08f), 0.02f, Random.Range(-0.1f, 0.05f)); }
+                    break;
+            }
+            _dying.Add(v);
+        }
+
+        void UpdateDeath(EntityView v, float dt)
+        {
+            var tf = v.Go.transform;
+            v.DeathTime += dt;
+            if (dt <= 0) return;
+            bool puff = Fx != null && v.DeathTime >= v.NextPuff;
+            switch (v.Death)
+            {
+                case DeathStyle.Fall:
+                    tf.rotation = Quaternion.Slerp(tf.rotation, Quaternion.Euler(v.DeathSpin.x, v.DeathSpin.y, 0), dt * 9f);
+                    if (v.Dying < 1.2f) tf.position += Vector3.down * dt * 0.18f;
+                    break;
+
+                case DeathStyle.Crash:
+                {
+                    var p = tf.position;
+                    float g = Conv.Ground(_w.Map, p.x, p.z);
+                    if (v.DeathSpin != Vector3.zero)
+                    {
+                        v.DeathVel += Vector3.down * 5.5f * dt;
+                        tf.position = p + v.DeathVel * dt;
+                        tf.rotation *= Quaternion.Euler(v.DeathSpin * dt);
+                        if (puff) { v.NextPuff = v.DeathTime + 0.05f; Fx.Smoke(p, 0.16f, new Color(0.12f, 0.11f, 0.1f, 0.8f)); Fx.Fire(p, 0.14f); }
+                        if (tf.position.y <= g + 0.06f)
+                        {
+                            tf.position = new Vector3(p.x, g + 0.05f, p.z);
+                            v.DeathSpin = Vector3.zero;
+                            v.Dying = 4.5f;
+                            v.SetTint(new Color(0.15f, 0.13f, 0.12f));
+                            if (Fx != null)
+                            {
+                                var t = _w.Map.Get((int)p.x, (int)p.z);
+                                if (t == Terrain.Water) { Fx.Splash(tf.position, 1.6f); v.Dying = 1.5f; AudioManager.PlayAt("splash", p, 1f); }
+                                else { Fx.Explosion(tf.position + Vector3.up * 0.1f, 1.1f); AudioManager.PlayAt("explosion_medium", p, 0.9f, 1f, 5); }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (puff && v.Dying > 1.2f) { v.NextPuff = v.DeathTime + 0.14f; Fx.Smoke(p + Vector3.up * 0.15f, 0.18f, new Color(0.13f, 0.12f, 0.11f, 0.7f)); Fx.Fire(p + Vector3.up * 0.1f, 0.14f); }
+                        if (v.Dying < 1.5f) tf.position += Vector3.down * dt * 0.3f;
+                    }
+                    break;
+                }
+
+                case DeathStyle.Sink:
+                    tf.rotation *= Quaternion.Euler(v.DeathSpin * dt);
+                    tf.position += Vector3.down * dt * (0.05f + v.DeathTime * 0.07f);
+                    if (puff)
+                    {
+                        v.NextPuff = v.DeathTime + 0.1f;
+                        var p = tf.position + tf.rotation * new Vector3(Random.Range(-0.2f, 0.2f), 0, Random.Range(-0.6f, 0.6f));
+                        if (v.DeathTime < 3f) Fx.Smoke(p + Vector3.up * 0.3f, 0.22f, new Color(0.13f, 0.12f, 0.11f, 0.7f));
+                        p.y = _w.Map.LevelAt((int)p.x, (int)p.z) * Conv.LevelHeight;
+                        Fx.Emit(p, Vector3.up * 0.1f, 1.2f, 0.12f, new Color(0.9f, 0.95f, 1f, 0.6f), new Color(0.9f, 0.95f, 1f, 0f), false, 0.3f, 0, 0, FxRenderer.Puff);
+                    }
+                    break;
+
+                case DeathStyle.Collapse:
+                {
+                    // Drops storey by storey: a shudder, then an accelerating fall behind a wall of dust.
+                    float h = Mathf.Max(0.4f, v.Parts.Height), t = Mathf.Clamp01((v.DeathTime - 0.25f) / 1.9f);
+                    if (v.DeathSpin == Vector3.zero) { v.DeathSpin = new Vector3(Random.Range(-7f, 7f), 0.01f, Random.Range(-7f, 7f)); v.LastPos = tf.position; }
+                    float shake = (1f - t) * 0.035f;
+                    tf.position = v.LastPos + new Vector3(Random.Range(-shake, shake), -h * 1.05f * t * t, Random.Range(-shake, shake));
+                    tf.rotation = Quaternion.Euler(v.DeathSpin.x * t, 0, v.DeathSpin.z * t);
+                    if (puff && v.DeathTime < 2.3f)
+                    {
+                        v.NextPuff = v.DeathTime + 0.045f;
+                        var b = Catalog.Building(v.DefId);
+                        float w = (b != null ? b.Width : 2) * 0.5f, l = (b != null ? b.Height : 2) * 0.5f;
+                        var o = new Vector3(Random.Range(-w, w), 0.15f, Random.Range(-l, l));
+                        if (Random.value < 0.7f) { if (Random.value < 0.5f) o.x = Mathf.Sign(o.x) * w; else o.z = Mathf.Sign(o.z) * l; }
+                        var c = new Color(0.52f, 0.48f, 0.43f, 0.7f);
+                        Fx.Emit(v.LastPos + o, new Vector3(o.x * 0.7f, 0.5f + Random.value * 0.6f, o.z * 0.7f), 1.7f + Random.value, 0.3f, c, c.WithA(0f), false, 0.55f, -0.1f, 1.2f, FxRenderer.Puff);
+                        if (Random.value < 0.14f) Fx.Explosion(v.LastPos + new Vector3(o.x * 0.7f, h * (1f - t) * 0.6f + 0.1f, o.z * 0.7f), 0.55f + Random.value * 0.4f);
+                    }
+                    break;
+                }
+
+                default:
+                    if (puff && v.Dying > 2f)
+                    {
+                        v.NextPuff = v.DeathTime + 0.12f;
+                        var p = tf.position + new Vector3(Random.Range(-0.15f, 0.15f), v.Parts.Height * 0.55f, Random.Range(-0.15f, 0.15f));
+                        float k = Mathf.Clamp01((v.Dying - 2f) / 5f);
+                        Fx.Smoke(p, 0.13f + 0.1f * k, new Color(0.11f, 0.10f, 0.09f, 0.35f + 0.4f * k));
+                        if (k > 0.25f) Fx.Fire(p, 0.08f + 0.1f * k);
+                    }
+                    if (v.Dying < 1.8f) tf.position += Vector3.down * dt * 0.3f;
+                    break;
+            }
+        }
+
+        /// <summary>Dust, track marks and wakes behind moving units.</summary>
+        void Trail(EntityView v, Unit u, float moved)
+        {
+            if (Fx == null || u.IsAir) return;
+            var p = v.Go.transform.position;
+            if (u.Def.Category == UnitCategory.Naval)
+            {
+                v.DustDist += moved;
+                if (v.DustDist < 0.16f || (u.Def.Locomotor == Locomotor.Submarine && u.Submerged)) return;
+                v.DustDist = 0;
+                var right = v.Go.transform.right; var back = v.Go.transform.forward * -(u.Radius * 0.9f);
+                var foam = new Color(0.88f, 0.95f, 0.98f, 0.4f);
+                float y = _w.Map.LevelAt((int)p.x, (int)p.z) * Conv.LevelHeight - 0.03f;
+                for (int s = -1; s <= 1; s += 2)
+                    Fx.Emit(new Vector3(p.x, y, p.z) + back + right * s * u.Radius * 0.25f, right * s * 0.22f, 1.8f, 0.07f, foam, foam.WithA(0f), false, 0.14f, 0, 0, FxRenderer.Puff);
+                return;
+            }
+            if (u.Def.Category != UnitCategory.Vehicle) return;
+            v.TrackDist += moved; v.DustDist += moved;
+            if (v.TrackDist > 0.28f)
+            {
+                bool tracked = u.Def.Locomotor == Locomotor.Tracked;
+                Fx.Decals.AddTracks(v.TrackPos, p, Mathf.Max(0.12f, u.Radius * 0.55f), tracked ? 0.075f : 0.04f);
+                v.TrackDist = 0; v.TrackPos = p;
+            }
+            if (v.DustDist > 0.3f)
+            {
+                v.DustDist = 0;
+                var t = _w.Map.Get((int)p.x, (int)p.z);
+                if (t == Terrain.Bridge || t == Terrain.Shallow) return;
+                float a = t == Terrain.Road ? 0.12f : t == Terrain.Grass && _w.Map.Theme == MapTheme.Temperate ? 0.2f : 0.38f;
+                var c = Fx.Dust(p);
+                Fx.Emit(p - v.Go.transform.forward * u.Radius * 0.9f + new Vector3(Random.Range(-0.12f, 0.12f), 0.06f, Random.Range(-0.12f, 0.12f)), new Vector3(0.05f, 0.18f, 0), 1.1f + Random.value * 0.5f, 0.1f, c.WithA(a), c.WithA(0f), false, 0.22f, 0, 0.5f, FxRenderer.Puff);
+            }
+        }
+
+        /// <summary>Steam and smoke from working power stations, refineries and factories.</summary>
+        void Chimney(EntityView v, Building b, float time)
+        {
+            if (Fx == null || time < v.NextPuff) return;
+            v.NextPuff = time + Random.Range(0.35f, 0.6f);
+            var role = b.Def.Role;
+            Color c; float size = 0.16f;
+            if (role == BuildingRole.Power || role == BuildingRole.AdvancedPower) { if (b.Def.Faction != FactionId.Dominion) return; c = new Color(0.9f, 0.92f, 0.94f, 0.4f); size = 0.24f; }
+            else if (role == BuildingRole.Refinery) c = new Color(0.42f, 0.39f, 0.35f, 0.4f);
+            else if (role == BuildingRole.Factory || role == BuildingRole.AdvancedFactory) c = new Color(0.4f, 0.4f, 0.41f, 0.3f);
+            else return;
+            var top = v.Parts.SmokePoint;
+            Fx.Emit(v.Go.transform.TransformPoint(top), new Vector3(0.14f, 0.45f, 0.05f), 3.2f, size, c, c.WithA(0f), false, 0.16f, 0, 0.12f, FxRenderer.Puff);
         }
 
         void SyncEntity(Entity e, float alpha, float dt, float time)
@@ -218,7 +408,7 @@ namespace RTS.Client
 
             Color tint = Color.white;
             if (e.Disabled) tint = new Color(0.6f, 0.75f, 1.3f);
-            if (v.Flash > 0) tint = new Color(1.8f, 1.8f, 1.8f);
+            if (v.Flash > 0) tint = new Color(1.5f, 1.45f, 1.4f);
             if (e is Building bb)
             {
                 if (!bb.Powered && bb.Def.Power < 0 && bb.Operational) tint *= 0.7f;
@@ -267,6 +457,7 @@ namespace RTS.Client
                         v.Extra.localPosition = v.Parts.ExtraPos + Vector3.up * frac * 1.1f;
                     }
                 }
+                if (b2.Operational && b2.BuildUp >= 1f && (b2.Powered || b2.Def.Power >= 0)) Chimney(v, b2, time);
                 if (v.AnimT != null)
                     Animate(v, 0f, b2.Operational && b2.BuildUp >= 1f && (b2.Powered || b2.Def.Power >= 0), time, dt);
                 return;
@@ -309,6 +500,11 @@ namespace RTS.Client
             }
             tf.position = pos;
             tf.rotation = rot;
+            var step = v.SmoothPos - v.TrailPos; step.y = 0;
+            v.TrailPos = v.SmoothPos;
+            float moved = step.magnitude;
+            if (moved > 1f) { v.TrackPos = pos; v.TrackDist = 0; }
+            else if (moved > 0.0005f) Trail(v, u, moved);
 
             if (v.Turret != null)
             {

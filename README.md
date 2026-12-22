@@ -5,7 +5,7 @@ Universal Render Pipeline and an isometric camera. Two original factions — the
 **Iron Dominion** — fight over Aurite, a crystalline ore, across the fictional region of Veldmark.
 
 All art, audio, names, maps and story are original and made for this project: models are built by the Blender
-scripts in `Tools/BlenderModels`, textures and audio are generated in code, and nothing is taken from any existing game.
+scripts in `Tools/BlenderModels`, textures are generated in code, sound and music are rendered by `Tools/AudioGen`, and nothing is taken from any existing game.
 
 > **Status:** feature-complete code base. The simulation has been tested headlessly (see
 > [docs/testing-report.md](docs/testing-report.md)). The project compiles and builds for Windows in Unity 6000.6.9f1,

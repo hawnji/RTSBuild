@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Procedurally synthesizes every sound effect and music loop at runtime (no audio files are shipped).
+    /// Fallback sounds synthesized at runtime, used for keys that have no file in Resources/Audio (see SoundBank).
     /// Weapons use a parameterised "shot" model (noise burst + pitched body + sub thump), explosions a filtered noise
     /// boom, UI a set of short tones, and radio messages a squelch + chirp pattern accompanied by subtitles.
     /// </summary>

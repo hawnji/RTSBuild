@@ -64,10 +64,12 @@ namespace RTS.Client
             Spectator = demo || (sk != null && sk.Spectator);
             Root = new GameObject(demo ? "DemoSession" : "GameSession");
             SceneLighting.Apply(w.Map.Theme);
+            PostFx.Apply(cam, w.Map.Theme);
             TerrainView = new TerrainRenderer(w.Map, Root.transform);
             Views = new ViewManager(w, Root.transform, localPlayer) { RevealAll = Spectator };
             Fog = new FogTexture(w, w.TeamOf(localPlayer)) { RevealAll = Spectator };
             Fx = new FxRenderer(w, Root.transform) { Quality = ClientSettings.Current.QualityLevel == 0 ? 0.5f : 1f };
+            Views.Fx = Fx;
             Cam = new RTSCamera(cam, w.Map);
             Controller = new PlayerController(w, Cam, Views, localPlayer) { Enabled = !Spectator };
             Controller.OnOrderSound = OrderSound;
@@ -134,6 +136,7 @@ namespace RTS.Client
             Overlay.Update(dt, Cam.Cam, Time.time);
             Minimap.Update(dt);
             AudioManager.SetListener(Cam.Focus, Cam.Zoom);
+            UpdateLoops();
             UpdateMessages(dt);
             AmbientEffects(dt);
             CheckEnd(dt);
@@ -164,13 +167,62 @@ namespace RTS.Client
             if (Messages.Count > 7) Messages.RemoveAt(0);
         }
 
+        string VoiceStyle => Me != null ? Catalog.Faction(Me.Faction).VoiceStyle ?? "alliance" : "alliance";
+
+        void Announce(string line, float cooldown = 4f) { if (!Demo) AudioManager.Announce(VoiceStyle, line, cooldown); }
+
+        /// <summary>The most expensive selected unit answers for the group.</summary>
+        bool Reply(string kind)
+        {
+            Unit best = null;
+            foreach (var id in Controller.Selection)
+                if (W.Get(id) is Unit u && u.Owner == LocalPlayer && (best == null || u.Def.Cost > best.Def.Cost)) best = u;
+            return best != null && AudioManager.UnitReply(Catalog.Faction(best.Def.Faction).VoiceStyle ?? VoiceStyle, best.Def.Voice, kind);
+        }
+
+        // engines, rotors and ambience follow what is on screen
+        static readonly string[] LoopKeys = { "loop_track", "loop_wheel", "loop_rotor", "loop_jet", "loop_ship" };
+        readonly float[] _loopWeight = new float[5];
+        readonly Vector3[] _loopPos = new Vector3[5];
+
+        static int LoopOf(Unit u)
+        {
+            string m = u.Def.Model ?? "";
+            if (u.IsAir) return m.Contains("heli") || m.Contains("transport") ? 2 : 3;
+            if (u.Def.Category == UnitCategory.Naval) return 4;
+            if (u.Def.Category != UnitCategory.Vehicle) return -1;
+            return m == "scout" || m == "apc" || m == "mcv" || m == "mlrs" || m.Contains("truck") || m == "eng_carrier" ? 1 : 0;
+        }
+
+        void UpdateLoops()
+        {
+            for (int i = 0; i < 5; i++) { _loopWeight[i] = 0; _loopPos[i] = Vector3.zero; }
+            float reach = 14f + Cam.Zoom * 0.5f;
+            if (!Paused)
+                foreach (var kv in Views.Views)
+                {
+                    var v = kv.Value;
+                    if (!v.Visible || v.IsBuilding || !(W.Get(kv.Key) is Unit u)) continue;
+                    int k = LoopOf(u);
+                    if (k < 0 || (k >= 2 && k <= 3 ? v.SmoothPos.y < 0.8f : !u.Moving)) continue;
+                    float w = 1f - Vector3.Distance(v.SmoothPos, Cam.Focus) / reach;
+                    if (w <= 0) continue;
+                    _loopWeight[k] += w; _loopPos[k] += v.SmoothPos * w;
+                }
+            for (int i = 0; i < 5; i++)
+                if (_loopWeight[i] > 0) AudioManager.SetLoop(LoopKeys[i], Mathf.Min(0.34f, 0.13f * Mathf.Sqrt(_loopWeight[i])), _loopPos[i] / _loopWeight[i]);
+            if (Demo) return;
+            AudioManager.SetLoop("amb_wind", W.Map.Theme == MapTheme.Temperate ? 0.1f : 0.24f);
+            if (W.Map.Theme == MapTheme.Temperate) AudioManager.SetLoop("amb_birds", 0.14f);
+        }
+
         void OrderSound(string key, Vector3? pos)
         {
             switch (key)
             {
-                case "select": AudioManager.Play2D("click_soft", AudioBus.Ui, 0.6f); break;
-                case "ack": AudioManager.Play2D("ack", AudioBus.Voice, 0.5f, Random.Range(0.95f, 1.1f)); break;
-                case "ack_attack": AudioManager.Play2D("ack", AudioBus.Voice, 0.55f, 0.85f); break;
+                case "select": if (!Reply("select")) AudioManager.Play2D("click_soft", AudioBus.Ui, 0.6f); break;
+                case "ack": if (!Reply("move")) AudioManager.Play2D("ack", AudioBus.Voice, 0.5f, Random.Range(0.95f, 1.1f)); break;
+                case "ack_attack": if (!Reply("attack")) AudioManager.Play2D("ack", AudioBus.Voice, 0.55f, 0.85f); break;
                 default:
                     if (pos.HasValue) AudioManager.PlayAt(key, pos.Value, 1f, 1f, 6); else AudioManager.Play2D(key, AudioBus.Ui);
                     break;
@@ -213,6 +265,7 @@ namespace RTS.Client
                 ResultText = W.Mission?.ResultReason;
                 AudioManager.PlayMusic(Result > 0 ? "victory" : Result < 0 ? "defeat" : "menu");
                 Notify(Result > 0 ? "Mission accomplished." : Result < 0 ? "Mission failed." : "The battle is over.", Result > 0 ? Color.green : Color.red, 6f);
+                if (Result != 0) Announce(Result > 0 ? "victory" : "defeat");
             }
             EndTimer -= dt;
             if (EndTimer <= 0) Ended = true;
@@ -258,13 +311,12 @@ namespace RTS.Client
                             Fx.Muzzle(muzzle, dir, 0.25f, bc);
                             break;
                         case ProjectileKind.Flame:
-                            for (int i = 0; i < 4; i++) Fx.Emit(muzzle, (dir * 4f + Random.insideUnitSphere) * (0.8f + i * 0.2f), 0.35f, 0.12f, new Color(1f, 0.75f, 0.3f), new Color(0.9f, 0.2f, 0.05f, 0f), true, 0.6f, -1f);
+                            for (int i = 0; i < 4; i++) Fx.Emit(muzzle, (dir * 4f + Random.insideUnitSphere) * (0.8f + i * 0.2f), 0.35f, 0.12f, new Color(1f, 0.75f, 0.3f), new Color(0.9f, 0.2f, 0.05f, 0f), true, 0.6f, -1f, 0, FxRenderer.Flame);
                             break;
                         case ProjectileKind.Torpedo:
                             break;
                         default:
                             Fx.Muzzle(muzzle, dir, size, new Color(1f, 0.8f, 0.35f));
-                            if (wd.Projectile == ProjectileKind.Shell || wd.Projectile == ProjectileKind.Ballistic) Fx.Smoke(muzzle, size * 0.8f, new Color(0.6f, 0.6f, 0.6f, 0.4f));
                             break;
                     }
                     AudioManager.PlayAt(wd.Sound, muzzle, Mathf.Clamp(0.4f + wd.Damage / 200f, 0.4f, 1f), 1f, wd.Damage > 80 ? 4 : 2);
@@ -282,12 +334,12 @@ namespace RTS.Client
                     if (wd != null && (wd.Projectile == ProjectileKind.Hitscan || wd.Projectile == ProjectileKind.Bullet) && splash < 0.4f)
                     {
                         Fx.Sparks(p, 2, new Color(1f, 0.85f, 0.5f));
-                        if (Random.value < 0.3f) Fx.Smoke(p, 0.06f, new Color(0.5f, 0.45f, 0.4f, 0.5f));
+                        if (Random.value < 0.6f) Fx.DirtKick(p);
                         break;
                     }
                     if (wd != null && wd.EmpSeconds > 0) { Fx.Ring(p, 1.5f, new Color(0.5f, 0.7f, 1f, 0.8f), 0.5f); AudioManager.PlayAt("emp", p, 0.5f); break; }
                     if (wd != null && wd.Projectile == ProjectileKind.Flame) { Fx.Fire(p, 0.3f); break; }
-                    Fx.Explosion(p, 0.35f + splash * 0.6f);
+                    Fx.Explosion(p, 0.35f + splash * 0.6f, false);
                     AudioManager.PlayAt(splash > 1.5f ? "explosion_medium" : "explosion_small", p, 0.7f, 1f, 3);
                     if (splash > 1.5f) Cam.Shake(0.05f * splash);
                     break;
@@ -303,6 +355,7 @@ namespace RTS.Client
                 }
                 case SimEventType.UnitDied:
                 {
+                    Views.MarkKilled(e.EntityId);
                     if (!Seen(e.Pos)) break;
                     var ud = Catalog.Unit(e.Text);
                     var p = WP(e.Pos, 0.2f + e.Value);
@@ -311,48 +364,51 @@ namespace RTS.Client
                     Fx.Explosion(p, s);
                     AudioManager.PlayAt(s > 1.5f ? "explosion_large" : "explosion_medium", p, 1f, 1f, 6);
                     Cam.Shake(0.08f * s);
-                    if (e.Player == LocalPlayer && ud != null && ud.Cost >= 700) Notify(ud.Name + " lost.", new Color(1f, 0.6f, 0.5f), 3f);
+                    if (e.Player == LocalPlayer && ud != null && ud.Cost >= 700) { Notify(ud.Name + " lost.", new Color(1f, 0.6f, 0.5f), 3f); Announce("unit_lost", 10f); }
                     break;
                 }
                 case SimEventType.BuildingDestroyed:
                 {
+                    Views.MarkKilled(e.EntityId);
                     var p = WP(e.Pos, 0.3f);
                     if (Seen(e.Pos) || e.Player == LocalPlayer)
                     {
-                        for (int i = 0; i < 3 + (int)e.Value; i++) Fx.Explosion(p + Random.insideUnitSphere * e.Value * 0.4f, 0.8f + e.Value * 0.4f);
+                        for (int i = 0; i < 2 + (int)e.Value; i++) { var o = Random.insideUnitSphere * e.Value * 0.4f; o.y = Mathf.Abs(o.y) * 0.5f; Fx.Explosion(p + o, 0.7f + e.Value * 0.25f); }
+                        Fx.Debris(p + Vector3.up * 0.4f, 8 + (int)e.Value * 5, 1f + e.Value * 0.4f);
+                        Fx.Decals.AddScorch(p.x, p.z, e.Value * 0.7f, 0.85f, 120f);
                         AudioManager.PlayAt("building_collapse", p, 1f, 1f, 8);
                         Cam.Shake(0.25f);
                     }
-                    if (e.Player == LocalPlayer) { var bd = Catalog.Building(e.Text); Notify((bd?.Name ?? "Structure") + " destroyed.", new Color(1f, 0.5f, 0.4f)); Controller.AddAlert(e.Pos); }
+                    if (e.Player == LocalPlayer) { var bd = Catalog.Building(e.Text); Notify((bd?.Name ?? "Structure") + " destroyed.", new Color(1f, 0.5f, 0.4f)); Announce("building_lost", 6f); Controller.AddAlert(e.Pos); }
                     break;
                 }
                 case SimEventType.ConstructionComplete:
-                    if (e.Player == LocalPlayer) { Notify("Construction complete.", new Color(0.6f, 1f, 0.6f), 3f); AudioManager.Play2D("ready", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer) { Notify("Construction complete.", new Color(0.6f, 1f, 0.6f), 3f); AudioManager.Play2D("ready", AudioBus.Voice, 0.5f); Announce("construction_complete"); }
                     break;
                 case SimEventType.UnitReady:
-                    if (e.Player == LocalPlayer) { Notify((Catalog.Unit(e.Text)?.Name ?? "Unit") + " ready.", new Color(0.6f, 1f, 0.6f), 2.5f); AudioManager.Play2D("ready", AudioBus.Voice, 0.7f); }
+                    if (e.Player == LocalPlayer) { Notify((Catalog.Unit(e.Text)?.Name ?? "Unit") + " ready.", new Color(0.6f, 1f, 0.6f), 2.5f); AudioManager.Play2D("ready", AudioBus.Voice, 0.4f); Announce("unit_ready", 6f); }
                     break;
                 case SimEventType.ResearchComplete:
-                    if (e.Player == LocalPlayer) { Notify("Research complete: " + (Catalog.Tech(e.Text)?.Name ?? e.Text) + ".", new Color(0.6f, 0.9f, 1f)); AudioManager.Play2D("promote", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer) { Notify("Research complete: " + (Catalog.Tech(e.Text)?.Name ?? e.Text) + ".", new Color(0.6f, 0.9f, 1f)); AudioManager.Play2D("promote", AudioBus.Voice, 0.6f); Announce("research_complete"); }
                     break;
                 case SimEventType.InsufficientFunds:
-                    if (e.Player == LocalPlayer) { Notify("Insufficient funds.", new Color(1f, 0.8f, 0.3f), 3f); AudioManager.Play2D("denied", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer) { Notify("Insufficient funds.", new Color(1f, 0.8f, 0.3f), 3f); AudioManager.Play2D("denied", AudioBus.Voice, 0.6f); Announce("insufficient_funds", 12f); }
                     break;
                 case SimEventType.SilosNeeded:
-                    if (e.Player == LocalPlayer) Notify("Storage full: build silos or refineries.", new Color(1f, 0.8f, 0.3f), 4f);
+                    if (e.Player == LocalPlayer) { Notify("Storage full: build silos or refineries.", new Color(1f, 0.8f, 0.3f), 4f); Announce("silos_needed", 30f); }
                     break;
                 case SimEventType.LowPower:
-                    if (e.Player == LocalPlayer && SessionTime - _lowPowerCooldown > 10f) { _lowPowerCooldown = SessionTime; Notify("Low power. Production slowed and defenses offline.", new Color(1f, 0.7f, 0.3f)); AudioManager.Play2D("power_down", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer && SessionTime - _lowPowerCooldown > 10f) { _lowPowerCooldown = SessionTime; Notify("Low power. Production slowed and defenses offline.", new Color(1f, 0.7f, 0.3f)); AudioManager.Play2D("power_down", AudioBus.Voice, 0.7f); Announce("low_power"); }
                     break;
                 case SimEventType.PowerRestored:
-                    if (e.Player == LocalPlayer) { Notify("Power restored.", new Color(0.6f, 1f, 0.6f), 3f); AudioManager.Play2D("power_up", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer) { Notify("Power restored.", new Color(0.6f, 1f, 0.6f), 3f); AudioManager.Play2D("power_up", AudioBus.Voice, 0.7f); Announce("power_restored"); }
                     break;
                 case SimEventType.UnderAttack:
                     if (e.Player == LocalPlayer && SessionTime - _attackCooldown > 15f)
                     {
                         _attackCooldown = SessionTime;
                         Notify("Our base is under attack!", new Color(1f, 0.4f, 0.3f));
-                        AudioManager.Play2D("alarm", AudioBus.Voice, 0.6f);
+                        AudioManager.Play2D("alarm", AudioBus.Voice, 0.5f); Announce("base_attack");
                         Controller.AddAlert(e.Pos);
                         Minimap.Ping(e.Pos, new Color(1f, 0.3f, 0.2f));
                     }
@@ -361,20 +417,20 @@ namespace RTS.Client
                     if (e.Player == LocalPlayer && SessionTime - _harvCooldown > 15f)
                     {
                         _harvCooldown = SessionTime;
-                        Notify("Harvester under attack!", new Color(1f, 0.6f, 0.3f));
+                        Notify("Harvester under attack!", new Color(1f, 0.6f, 0.3f)); Announce("harvester_attack");
                         Controller.AddAlert(e.Pos);
                         Minimap.Ping(e.Pos, new Color(1f, 0.6f, 0.2f));
                     }
                     break;
                 case SimEventType.SupportPowerReady:
-                    if (e.Player == LocalPlayer) { Notify(SupportPowerName(e.Text) + " ready.", new Color(1f, 0.8f, 0.4f)); AudioManager.Play2D("ready", AudioBus.Voice); }
+                    if (e.Player == LocalPlayer) { Notify(SupportPowerName(e.Text) + " ready.", new Color(1f, 0.8f, 0.4f)); AudioManager.Play2D("ready", AudioBus.Voice, 0.5f); Announce("power_ready"); }
                     break;
                 case SimEventType.SupportPowerLaunched:
                 {
                     var name = SupportPowerName(e.Text);
                     bool super = e.Player == -1;
                     if (e.OtherId == LocalPlayer) Notify(name + " launched.", new Color(1f, 0.8f, 0.4f));
-                    else if (super) { Notify("Warning: enemy " + name + " launched!", new Color(1f, 0.3f, 0.2f), 6f); AudioManager.Play2D("alarm", AudioBus.Voice); Minimap.Ping(e.Pos, Color.red); Controller.AddAlert(e.Pos); }
+                    else if (super) { Notify("Warning: enemy " + name + " launched!", new Color(1f, 0.3f, 0.2f), 6f); AudioManager.Play2D("alarm", AudioBus.Voice, 0.8f); Announce("super_launch"); Minimap.Ping(e.Pos, Color.red); Controller.AddAlert(e.Pos); }
                     if (e.Text == "HammerfallMissile" || e.Text == "OrbitalLance") AudioManager.Play2D("superweapon_charge", AudioBus.Sfx, 0.6f);
                     break;
                 }
@@ -405,20 +461,28 @@ namespace RTS.Client
                     Fx.Ring(WP(e.Pos, 2f), 3f, new Color(0.5f, 0.8f, 1f), 0.6f);
                     break;
                 case SimEventType.SuperweaponDetected:
-                    if (W.GetPlayer(e.OtherId) is Player op && W.IsEnemy(LocalPlayer, op.Id)) { Notify("Enemy superweapon detected.", new Color(1f, 0.35f, 0.25f), 6f); AudioManager.Play2D("alarm", AudioBus.Voice, 0.7f); }
+                    if (W.GetPlayer(e.OtherId) is Player op && W.IsEnemy(LocalPlayer, op.Id)) { Notify("Enemy superweapon detected.", new Color(1f, 0.35f, 0.25f), 6f); AudioManager.Play2D("alarm", AudioBus.Voice, 0.6f); Announce("super_detected"); }
                     break;
                 case SimEventType.Promoted:
                     if (e.Player == LocalPlayer) { Fx.Sparks(WP(e.Pos, 0.6f), 8, new Color(1f, 0.9f, 0.3f)); AudioManager.PlayAt("promote", WP(e.Pos), 0.6f); }
                     break;
                 case SimEventType.Captured:
-                    if (e.Player == LocalPlayer) Notify((Catalog.Building(e.Text)?.Name ?? "Structure") + " captured.", new Color(0.5f, 0.9f, 1f));
-                    else if (e.OtherId == LocalPlayer) { Notify("Structure captured by the enemy!", new Color(1f, 0.4f, 0.3f)); Controller.AddAlert(e.Pos); }
+                    if (e.Player == LocalPlayer) { Notify((Catalog.Building(e.Text)?.Name ?? "Structure") + " captured.", new Color(0.5f, 0.9f, 1f)); Announce("captured"); }
+                    else if (e.OtherId == LocalPlayer) { Notify("Structure captured by the enemy!", new Color(1f, 0.4f, 0.3f)); Announce("lost_capture"); Controller.AddAlert(e.Pos); }
                     break;
                 case SimEventType.Sold:
                     if (e.Player == LocalPlayer) AudioManager.PlayAt("sell", WP(e.Pos), 0.8f);
                     break;
                 case SimEventType.BuildingPlaced:
-                    if (Seen(e.Pos)) { Fx.Smoke(WP(e.Pos, 0.2f), 0.6f, new Color(0.55f, 0.5f, 0.45f, 0.5f)); }
+                    if (Seen(e.Pos)) 
+                    {
+                        var c = WP(e.Pos, 0.1f); var dust = Fx.Dust(c);
+                        for (int i = 0; i < 18; i++)
+                        {
+                            float a = i * Mathf.PI / 9f; var d = new Vector3(Mathf.Cos(a), 0.15f, Mathf.Sin(a));
+                            Fx.Emit(c + d * 0.9f, d * 0.9f, 1f + Random.value * 0.5f, 0.22f, dust.WithA(0.45f), dust.WithA(0f), false, 0.4f, 0, 1.5f, FxRenderer.Puff);
+                        }
+                    }
                     break;
                 case SimEventType.Deployed:
                     if (e.Player == LocalPlayer) AudioManager.PlayAt("place", WP(e.Pos), 1f);
@@ -442,7 +506,7 @@ namespace RTS.Client
                     if (e.Player == LocalPlayer) Notify("Airborne troops deployed.", new Color(0.6f, 1f, 0.6f));
                     break;
                 case SimEventType.Reinforcements:
-                    if (e.Player == LocalPlayer) { Notify("Reinforcements have arrived.", new Color(0.6f, 1f, 0.6f)); Minimap.Ping(e.Pos, new Color(0.4f, 1f, 0.4f)); Controller.AddAlert(e.Pos); }
+                    if (e.Player == LocalPlayer) { Notify("Reinforcements have arrived.", new Color(0.6f, 1f, 0.6f)); Announce("reinforcements"); Minimap.Ping(e.Pos, new Color(0.4f, 1f, 0.4f)); Controller.AddAlert(e.Pos); }
                     break;
                 case SimEventType.MissionMessage:
                     if (e.Player == -1 || e.Player == LocalPlayer) Say(string.IsNullOrEmpty(e.Text2) ? "" : e.Text2, e.Text);
@@ -457,7 +521,7 @@ namespace RTS.Client
                     var st = (ObjectiveState)(int)e.Value;
                     if (st == ObjectiveState.Completed) { Notify("Objective complete: " + e.Text2, new Color(0.5f, 1f, 0.5f), 6f); AudioManager.Play2D("promote", AudioBus.Ui, 0.7f); }
                     else if (st == ObjectiveState.Failed) Notify("Objective failed: " + e.Text2, new Color(1f, 0.4f, 0.3f), 6f);
-                    else if (st == ObjectiveState.Active) { Notify("New objective: " + e.Text2, new Color(1f, 0.9f, 0.5f), 6f); ShowObjectives = true; AudioManager.Play2D("build_start", AudioBus.Ui, 0.6f); }
+                    else if (st == ObjectiveState.Active) { Notify("New objective: " + e.Text2, new Color(1f, 0.9f, 0.5f), 6f); ShowObjectives = true; AudioManager.Play2D("build_start", AudioBus.Ui, 0.6f); Announce("new_objective", 8f); }
                     break;
                 }
                 case SimEventType.TimerStarted:
@@ -481,7 +545,7 @@ namespace RTS.Client
                     if (Seen(e.Pos)) Fx.Smoke(WP(e.Pos, 0.4f), 0.3f, new Color(0.3f, 0.28f, 0.2f, 0.5f));
                     break;
                 case SimEventType.CannotPlace:
-                    if (e.Player == LocalPlayer) AudioManager.Play2D("denied", AudioBus.Ui);
+                    if (e.Player == LocalPlayer) { AudioManager.Play2D("denied", AudioBus.Ui); Announce("cannot_build", 5f); }
                     break;
                 case SimEventType.Loaded:
                 case SimEventType.Unloaded:

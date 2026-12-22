@@ -19,6 +19,7 @@ namespace RTS.Client
 
         Camera _cam;
         GameSession _session;
+        public GameSession Session => _session;
         Hud _hud;
         Menus _menus;
         public UiScreen Screen = UiScreen.MainMenu;

@@ -2,6 +2,7 @@
 Core parts keep the game's existing behaviour: Turret (defences aim it), Extra (construction yard crane, repair arm,
 radar dish and superweapon pieces are driven by the game)."""
 import math
+import random
 
 from kit import (BLINK, BOB, RECOIL, ROCK, SPIN, SPIN_X, TREAD_BOTTOM, WAVE, box, cyl, hull, mat, octo, poly_prism, sphere)
 from models import antenna, barrel, door, flag, foundation, mat_glow, mat_red, model, rivet_row, sandbags, window_row
@@ -9,12 +10,64 @@ from models import antenna, barrel, door, flag, foundation, mat_glow, mat_red, m
 
 # ============================================================================================ helpers
 
+def _rng(*k):
+    """Repeatable variety: the same block always gets the same details."""
+    return random.Random("|".join("%.2f" % v for v in k))
+
+
+def roof_unit(P, x, y, z, r):
+    """A small piece of rooftop equipment."""
+    kind = r.randrange(3)
+    if kind == 0:
+        box((0.15, 0.12, 0.09), (x, y, z + 0.045), P.metal, bevel=0.008, name="ac_unit")
+        cyl(0.042, 0.012, (x + 0.025, y, z + 0.095), P.dark, seg=10, bevel=0, name="ac_grille")
+        box((0.004, 0.09, 0.05), (x - 0.077, y, z + 0.045), P.metal_dk, bevel=0, name="ac_slats")
+    elif kind == 1:
+        for k in (-0.04, 0.04):
+            cyl(0.022, 0.1, (x + k, y, z + 0.05), P.metal, seg=8, name="vent_pipe")
+            cyl(0.034, 0.018, (x + k, y, z + 0.105), P.metal_dk, seg=8, bevel=0, name="vent_cap")
+    else:
+        box((0.13, 0.15, 0.035), (x, y, z + 0.018), P.metal_dk, bevel=0.005, name="roof_hatch_rim")
+        box((0.1, 0.12, 0.03), (x, y, z + 0.04), P.glass, bevel=0.005, name="skylight")
+
+
 def block(P, x, y, z, w, d, h, m=None, roof=None, bevel=0.015, name="block"):
-    """Building block with an optional contrasting roof slab. Returns top height."""
-    box((w, d, h), (x, y, z + h / 2), m or P.hull, bevel=bevel, name=name)
-    if roof is not False:
-        box((w + 0.03, d + 0.03, 0.03), (x, y, z + h + 0.015), roof or P.hull_dk, bevel=0.006, name=name + "_roof")
-    return z + h + (0.03 if roof is not False else 0)
+    """Building block: walls with a plinth, corner posts and side windows, and a contrasting roof with a parapet and
+    some equipment in the corners. Returns top height."""
+    r = _rng(x, y, w, d, h)
+    wall = m or P.hull
+    box((w, d, h), (x, y, z + h / 2), wall, bevel=bevel, name=name)
+    big = w > 0.7 and d > 0.7 and h > 0.25
+    if h > 0.2 and w > 0.35:
+        box((w + 0.05, d + 0.05, 0.05), (x, y, z + 0.025), P.concrete_dk, bevel=0.008, name=name + "_plinth")
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box((0.07, 0.07, h), (x + sx * (w / 2 - 0.02), y + sy * (d / 2 - 0.02), z + h / 2), P.hull_dk, bevel=0.01,
+                    name=name + "_post")
+    if big:
+        n = max(2, int(d / 0.34))
+        for sx in (-1, 1):
+            for i in range(n):
+                yy = y - d / 2 + d * (i + 0.5) / n
+                if i:
+                    box((0.03, 0.035, h), (x + sx * (w / 2 + 0.004), yy - d / n / 2, z + h / 2), P.hull_dk, bevel=0.005, name="rib")
+                box((0.014, 0.17, 0.09), (x + sx * (w / 2 + 0.002), yy, z + h * 0.62), P.dark, bevel=0.003, name="side_frame")
+                lit = mat("window_lit", (1.0, 0.78, 0.42), 0.3, 0.0, emit=1.2) if r.random() < 0.4 else P.glass
+                box((0.018, 0.145, 0.066), (x + sx * (w / 2 + 0.004), yy, z + h * 0.62), lit, bevel=0, name="side_window")
+    if roof is False:
+        return z + h
+    top = z + h + 0.03
+    box((w + 0.03, d + 0.03, 0.03), (x, y, z + h + 0.015), roof or P.hull_dk, bevel=0.006, name=name + "_roof")
+    if w > 0.35 and d > 0.35:
+        for s in (-1, 1):
+            box((w + 0.05, 0.035, 0.05), (x, y + s * d / 2, top + 0.012), wall, bevel=0.007, name=name + "_parapet")
+            box((0.035, d + 0.05, 0.05), (x + s * w / 2, y, top + 0.012), wall, bevel=0.007, name=name + "_parapet")
+    if big:
+        corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+        r.shuffle(corners)
+        for sx, sy in corners[:3 if w * d > 1.5 else 2]:
+            roof_unit(P, x + sx * (w / 2 - 0.13), y + sy * (d / 2 - 0.13), top, r)
+    return top
 
 
 def team_stripe(P, x, y, z, w, d):
@@ -380,7 +433,7 @@ def naval_yard(P, info, W, H, adv):
     # piers around an open berth (shipyards sit on water)
     box((W * 0.97, 0.4, 0.12), (0, H * 0.3, b), P.concrete, bevel=0.012, name="pier_back")
     for s in (-1, 1):
-        box((0.3, H * 0.8, 0.12), (s * (W * 0.485 - 0.15), -H * 0.05, b), P.concrete, bevel=0.012, name="pier_side")
+        box((0.3, H * 0.8, 0.114), (s * (W * 0.485 - 0.15), -H * 0.05, b - 0.004), P.concrete, bevel=0.012, name="pier_side")
         for k in range(4):
             cyl(0.03, 0.2, (s * (W * 0.485 - 0.15), -H * 0.4 + k * 0.25, b), P.metal_dk, seg=8, name="bollard")
     t = block(P, 0, H * 0.38, b + 0.06, W * 0.6, 0.3, 0.35, m=P.hull if P.ca else P.concrete_dk)

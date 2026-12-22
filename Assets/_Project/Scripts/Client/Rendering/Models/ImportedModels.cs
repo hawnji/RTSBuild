@@ -15,7 +15,7 @@ namespace RTS.Client
     ///      and Extra. Mesh vertex colours are used; enable Read/Write in the import settings for team colours.
     /// If none exists the procedural model is used, so models can be replaced one at a time.
     ///
-    /// Team colour: vertices coloured pure magenta (255, 0, 255) are replaced with the owner's colour.
+    /// Team colour: magenta vertices (k, 0, k) are replaced with the owner's colour times k (baked shading).
     /// </summary>
     public static class ImportedModels
     {
@@ -116,7 +116,7 @@ namespace RTS.Client
                     for (int i = 0; i < c.Length; i++)
                     {
                         var k = p.C[i];
-                        c[i] = IsTeam(k) ? new Color32(tc.r, tc.g, tc.b, 255) : k;
+                        c[i] = IsTeam(k) ? new Color32((byte)(tc.r * k.r / 255), (byte)(tc.g * k.r / 255), (byte)(tc.b * k.r / 255), 255) : k;
                     }
                     m.vertices = v; m.normals = n; m.colors32 = c; m.triangles = p.T;
                     m.RecalculateBounds();
@@ -148,7 +148,8 @@ namespace RTS.Client
             return Vector3.zero;
         }
 
-        static bool IsTeam(Color32 c) => c.r > 250 && c.g < 5 && c.b > 250;
+        /// <summary>Magenta (k, 0, k): the owner's colour, darkened by the baked shading k.</summary>
+        static bool IsTeam(Color32 c) => c.g == 0 && c.r == c.b && c.r > 60;
 
         // ------------------------------------------------------------------------------------------------ .bytes
 

@@ -47,3 +47,6 @@ Thumbs.db
 Tools/**/bin/
 Tools/**/obj/
 !Tools/**/*.csproj
+
+__pycache__/
+*.pyc

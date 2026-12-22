@@ -27,7 +27,6 @@ namespace RTS.Client
         {
             Cam = cam; _map = map;
             Cam.orthographic = true;
-            Cam.nearClipPlane = 0.3f; Cam.farClipPlane = 400f;
             Cam.clearFlags = CameraClearFlags.SolidColor;
             Cam.backgroundColor = new Color(0.04f, 0.04f, 0.05f);
             Focus = new Vector3(map.Width * 0.5f, 0, map.Height * 0.5f);
@@ -108,7 +107,11 @@ namespace RTS.Client
             Cam.orthographicSize = Zoom;
             var shake = _shake > 0 ? (Vector3)(Random.insideUnitCircle * _shake * 0.25f) : Vector3.zero;
             Cam.transform.rotation = rot;
-            Cam.transform.position = Focus - rot * Vector3.forward * 120f + rot * shake;
+            // Keep the view volume just deep enough for the visible ground plus tall objects: the shadow map covers this
+            // volume, so a tight fit is what keeps shadows sharp.
+            float reach = Zoom * 0.9f + 4f, distance = Zoom * 1.5f + 14f + reach;
+            Cam.nearClipPlane = 0.5f; Cam.farClipPlane = distance + reach;
+            Cam.transform.position = Focus - rot * Vector3.forward * distance + rot * shake;
         }
 
         /// <summary>Intersects a screen ray with the visual terrain height field.</summary>

@@ -12,8 +12,9 @@ frame rate in large battles.
 
 * **AI state is not saved.** Loading a skirmish or mission recreates the AI controllers. They re-learn the map within
   seconds, but forget scouting memory and their current attack wave.
-* **Voices** are synthesised radio chirps with on-screen subtitles, not recorded speech. All other audio and music
-  is synthesised at start-up too.
+* **Voices** are computer speech (two free programs, pico2wave and flite) behind a radio filter: unit replies and an
+  announcer for each faction. Mission dialogue has subtitles and a radio tone but is not spoken. Effects and music are
+  rendered by `Tools/AudioGen`; `SynthLibrary` only fills in for missing files.
 * **Audio mixing** uses per-bus gain on pooled `AudioSource`s rather than a Unity `AudioMixer` asset, because no
   binary assets are committed.
 * **Art** is low-poly: Blender-built models with vertex colours for units, structures and scenery (walls and gates are

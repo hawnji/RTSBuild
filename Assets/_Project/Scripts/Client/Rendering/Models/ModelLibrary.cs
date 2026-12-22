@@ -20,6 +20,27 @@ namespace RTS.Client
         /// <summary>Extra animated pieces (imported models only). Empty for procedural models.</summary>
         public readonly List<AnimPart> Anim = new List<AnimPart>();
 
+        Vector3? _smoke;
+        /// <summary>Middle of the highest thing on the body (chimney, cooling tower), where smoke comes out.</summary>
+        public Vector3 SmokePoint
+        {
+            get
+            {
+                if (_smoke == null)
+                {
+                    var v = Body != null && Body.isReadable ? Body.vertices : new Vector3[0];
+                    int top = -1;
+                    for (int i = 0; i < v.Length; i++) if (top < 0 || v[i].y > v[top].y) top = i;
+                    var sum = Vector3.zero; int n = 0;
+                    if (top >= 0)
+                        foreach (var p in v)
+                            if (p.y > v[top].y - 0.06f && (new Vector2(p.x - v[top].x, p.z - v[top].z)).sqrMagnitude < 0.36f) { sum += p; n++; }
+                    _smoke = n > 0 ? sum / n : new Vector3(0, Height, 0);
+                }
+                return _smoke.Value;
+            }
+        }
+
         /// <summary>Every mesh with its rest position in model space (icons, placement ghosts).</summary>
         public IEnumerable<KeyValuePair<Mesh, Vector3>> RestPieces()
         {

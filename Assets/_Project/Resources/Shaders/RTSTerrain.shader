@@ -12,6 +12,146 @@ Shader "RTS/Terrain"
     }
     SubShader
     {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+        PackageRequirements { "com.unity.render-pipelines.universal" }
+        Pass
+        {
+            Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.5
+            #pragma require 2darray
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #include "RTSCommon.hlsl"
+
+            TEXTURE2D_ARRAY(_Layers); SAMPLER(sampler_Layers);
+            TEXTURE2D(_RTSCellTex);
+            float4 _RTSCellParams;   // x = 1/width, y = 1/height
+            CBUFFER_START(UnityPerMaterial)
+                float4 _LayerColors[16]; // sRGB theme colour per terrain type
+                float _TexScale;
+                float _BlendDepth;
+            CBUFFER_END
+
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; };
+            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; float3 n : TEXCOORD1; };
+
+            v2f vert (appdata v)
+            {
+                v2f o;
+                o.wpos = TransformObjectToWorld(v.vertex.xyz);
+                o.pos = TransformWorldToHClip(o.wpos);
+                o.n = TransformObjectToWorldNormal(v.normal);
+                o.color = v.color;
+                return o;
+            }
+
+            int LayerAt(int2 cell)
+            {
+                int2 size = int2(round(1 / _RTSCellParams.xy));
+                return (int)floor(LOAD_TEXTURE2D(_RTSCellTex, clamp(cell, 0, size - 1)).r * 255.0 + 0.5);
+            }
+
+            float4 Layer(int layer, float2 uv, float2 dx, float2 dy) { return SAMPLE_TEXTURE2D_ARRAY_GRAD(_Layers, sampler_Layers, uv, layer, dx, dy); }
+
+            float4 frag (v2f i) : SV_Target
+            {
+                float2 uv = i.wpos.xz * _TexScale;
+                float2 dx = ddx(uv), dy = ddy(uv);
+                float2 uvM = uv * 0.17 + 0.37;
+
+                // Smooth 3x3 weights, with the lookup position bent by noise, turn cell staircases into natural edges.
+                float4 warp = RtsNoise(i.wpos.xz * 0.11);
+                float4 warp2 = RtsNoise(i.wpos.xz * 0.43 + 0.5);
+                float2 p = i.wpos.xz + (warp.rg - 0.5) * 1.3 + (warp2.rg - 0.5) * 0.5;
+                int2 c0 = (int2)floor(p);
+                float2 f = p - c0;
+                float2 w0 = 0.5 * (1 - f) * (1 - f), w2 = 0.5 * f * f, w1 = 1 - w0 - w2;
+                float wx[3] = { w0.x, w1.x, w2.x }, wy[3] = { w0.y, w1.y, w2.y };
+
+                // gather the distinct ground types (at most four matter)
+                int id[4] = { -1, -1, -1, -1 };
+                float wt[4] = { 0, 0, 0, 0 };
+                [unroll] for (int y = 0; y < 3; y++)
+                    [unroll] for (int x = 0; x < 3; x++)
+                    {
+                        int l = LayerAt(c0 + int2(x - 1, y - 1));
+                        float w = wx[x] * wy[y];
+                        bool placed = false;
+                        [unroll] for (int k = 0; k < 4; k++)
+                            if (!placed && (id[k] == l || id[k] < 0)) { id[k] = l; wt[k] += w; placed = true; }
+                    }
+
+                float3 col[4]; float hs[4]; float best = -1; int bi = 0;
+                [unroll] for (int k = 0; k < 4; k++)
+                {
+                    col[k] = 0; hs[k] = -10;
+                    [branch] if (id[k] >= 0 && wt[k] > 0.02)
+                    {
+                        float4 t = Layer(id[k], uv, dx, dy);
+                        float3 macro = Layer(id[k], uvM, dx * 0.17, dy * 0.17).rgb * 2.0;
+                        col[k] = t.rgb * 2.0 * lerp(1.0, macro, 0.4) * RtsToLinear(_LayerColors[id[k]].rgb);
+                        hs[k] = wt[k] * 1.6 + t.a * 0.5;
+                        if (hs[k] > best) { best = hs[k]; bi = k; }
+                    }
+                }
+                float3 albedo = 0; float sum = 1e-5;
+                [unroll] for (int j = 0; j < 4; j++)
+                {
+                    float bw = max(hs[j] - (best - _BlendDepth), 0);
+                    albedo += col[j] * bw; sum += bw;
+                }
+                albedo /= sum;
+
+                // small bumps from the winning layer's height
+                int top = id[bi];
+                float e = 0.012;
+                float h0 = Layer(top, uv, dx, dy).a;
+                float hx = Layer(top, uv + float2(e, 0), dx, dy).a, hz = Layer(top, uv + float2(0, e), dx, dy).a;
+                float3 n = normalize(normalize(i.n) - float3(hx - h0, 0, hz - h0) * 1.1);
+
+                // large patches of lusher and drier ground so big fields do not look like one repeated tile
+                float patch1 = RtsNoise(i.wpos.xz * 0.021 + 0.7).r, patch2 = RtsNoise(i.wpos.xz * 0.063).g;
+                albedo *= lerp(float3(0.78, 0.86, 0.80), float3(1.22, 1.10, 0.94), saturate(patch1 * 0.75 + patch2 * 0.45 - 0.1));
+                albedo *= i.color.rgb * 2.0;   // per-vertex brightness variation (0.5 = none)
+                // steep slopes show bare earth
+                float slope = saturate((0.86 - normalize(i.n).y) * 4);
+                albedo = lerp(albedo, float3(0.115, 0.085, 0.06) * (0.6 + h0), slope * 0.65);
+
+                float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));
+                float lam = saturate(dot(n, L));
+                float3 lit = albedo * (RtsAmbient(n) + _RTSSunLin.rgb * lam * RtsSunlight(i.wpos));
+                lit *= RtsFog(i.wpos);
+                return float4(lit, 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.5
+            #include "RTSCommon.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float4 _LayerColors[16];
+                float _TexScale;
+                float _BlendDepth;
+            CBUFFER_END
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
+            float4 vert (appdata v) : SV_POSITION { return RtsShadowClip(TransformObjectToWorld(v.vertex.xyz), TransformObjectToWorldNormal(v.normal)); }
+            half4 frag () : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+    // Fallback without shadows for the built-in pipeline.
+    SubShader
+    {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         Pass
         {

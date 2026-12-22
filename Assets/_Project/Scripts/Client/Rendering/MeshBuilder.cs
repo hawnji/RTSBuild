@@ -16,11 +16,13 @@ namespace RTS.Client
         public readonly List<int> T = new List<int>();
         /// <summary>Optional; only written to the mesh when there is one entry per vertex (particles).</summary>
         public readonly List<Vector2> UV = new List<Vector2>();
+        /// <summary>Optional second set: particle seed and kind + age (see RTSAdditive and RTSTransparent).</summary>
+        public readonly List<Vector2> UV1 = new List<Vector2>();
         public Matrix4x4 M = Matrix4x4.identity;
         readonly Stack<Matrix4x4> _stack = new Stack<Matrix4x4>();
 
         public int Count => V.Count;
-        public void Clear() { V.Clear(); N.Clear(); C.Clear(); T.Clear(); UV.Clear(); M = Matrix4x4.identity; _stack.Clear(); }
+        public void Clear() { V.Clear(); N.Clear(); C.Clear(); T.Clear(); UV.Clear(); UV1.Clear(); M = Matrix4x4.identity; _stack.Clear(); }
 
         public void Push(Vector3 pos, Quaternion rot, Vector3 scale) { _stack.Push(M); M = M * Matrix4x4.TRS(pos, rot, scale); }
         public void Push(Vector3 pos) => Push(pos, Quaternion.identity, Vector3.one);
@@ -173,6 +175,7 @@ namespace RTS.Client
             if (V.Count > 65000) m.indexFormat = IndexFormat.UInt32;
             m.SetVertices(V); m.SetNormals(N); m.SetColors(C);
             if (UV.Count > 0 && UV.Count == V.Count) m.SetUVs(0, UV);
+            if (UV1.Count > 0 && UV1.Count == V.Count) m.SetUVs(1, UV1);
             m.SetTriangles(T, 0);
             m.RecalculateBounds();
         }
@@ -209,13 +212,17 @@ namespace RTS.Client
         static Material _fxAlpha, _fxAdd;
         /// <summary>Particle versions of the two effect materials: quads fade to a soft round edge.</summary>
         public static Material FxAlpha { get { if (_fxAlpha == null) { _fxAlpha = new Material(Transparent) { name = "RTS FX Alpha" }; _fxAlpha.SetFloat("_Soft", 1f); } return _fxAlpha; } }
-        public static Material FxAdditive { get { if (_fxAdd == null) { _fxAdd = new Material(Additive) { name = "RTS FX Additive" }; _fxAdd.SetFloat("_Soft", 1f); } return _fxAdd; } }
+        public static Material FxAdditive { get { if (_fxAdd == null) { _fxAdd = new Material(Additive) { name = "RTS FX Additive" }; _fxAdd.SetFloat("_Soft", 1f); _fxAdd.SetFloat("_Boost", 2.2f); } return _fxAdd; } }
         public static Material Additive { get { if (_add == null) _add = new Material(Load("RTSAdditive", "RTS/Additive")) { name = "RTS Additive" }; return _add; } }
         public static Material Water { get { if (_water == null) _water = new Material(Load("RTSWater", "RTS/Water")) { name = "RTS Water" }; return _water; } }
 
         static Material _unit;
         /// <summary>Lit material for units and structures: adds a soft specular highlight and rim light.</summary>
-        public static Material Unit { get { if (_unit == null) { _unit = new Material(Lit) { name = "RTS Unit", enableInstancing = true }; _unit.SetFloat("_Spec", 0.35f); _unit.SetFloat("_Rim", 0.25f); _unit.SetFloat("_VertexGlow", 1f); } return _unit; } }
+        public static Material Unit { get { if (_unit == null) { _unit = new Material(Lit) { name = "RTS Unit", enableInstancing = true }; _unit.SetFloat("_Spec", 0.55f); _unit.SetFloat("_Rim", 0.45f); _unit.SetFloat("_VertexGlow", 1f); _unit.SetFloat("_Detail", 1f); } return _unit; } }
+
+        static Material _decal;
+        /// <summary>Scorch marks and vehicle tracks: drawn on the ground before water, effects and overlays.</summary>
+        public static Material Decal { get { if (_decal == null) { _decal = new Material(Transparent) { name = "RTS Decal", renderQueue = 2940 }; _decal.SetFloat("_Soft", 1f); _decal.SetFloat("_FogAmount", 1f); } return _decal; } }
 
         static Material _decor;
         /// <summary>Scenery: wind sway and glow from vertex alpha (RTSDecor.shader). Falls back to Lit.</summary>
@@ -234,6 +241,6 @@ namespace RTS.Client
 
         static Material _litNoFog;
         public static Material LitNoFog => LitNoFogShared;
-        public static Material LitNoFogShared { get { if (_litNoFog == null) { _litNoFog = new Material(Lit) { name = "RTS Lit (no fog)" }; _litNoFog.SetFloat("_FogAmount", 0f); } return _litNoFog; } }
+        public static Material LitNoFogShared { get { if (_litNoFog == null) { _litNoFog = new Material(Lit) { name = "RTS Lit (no fog)" }; _litNoFog.SetFloat("_FogAmount", 0f); _litNoFog.SetFloat("_Spec", 0.45f); _litNoFog.SetFloat("_Rim", 0.35f); _litNoFog.SetFloat("_VertexGlow", 1f); _litNoFog.SetFloat("_Detail", 1f); } return _litNoFog; } }
     }
 }

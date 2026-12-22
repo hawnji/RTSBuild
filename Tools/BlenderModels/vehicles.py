@@ -55,6 +55,11 @@ def tracked(P, info, L, W, h, wheels=5, skirt=None):
         for s in (-1, 1):
             headlight(P, s * W * 0.36, L * 0.445, h * 0.82)
             box((0.006, L * 0.45, 0.03), (s * (W / 2 + 0.012), 0.03, h * 0.5), P.team, bevel=0.002, name="team_skirt")
+            for k in range(5):
+                box((0.008, 0.008, h * 0.3), (s * (W / 2 + 0.012), -L * 0.34 + k * L * 0.17, h * 0.42), P.metal_dk, bevel=0, name="skirt_joint")
+            box((W * 0.13, L * 0.16, 0.035), (s * W * 0.37, -L * 0.3, top + 0.016), P.hull_dk, bevel=0.007, name="stowage")
+            box((W * 0.13, 0.008, 0.037), (s * W * 0.37, -L * 0.3, top + 0.0165), P.metal_dk, bevel=0, name="stowage_strap")
+        box((W * 0.56, 0.02, 0.018), (0, L * 0.36, h * 0.86), P.dark, bevel=0.004, name="splash_board")
     else:
         prof = [(-L * 0.47, 0.06), (L * 0.36, 0.06), (L * 0.49, h * 0.55), (L * 0.32, top - 0.015), (-L * 0.47, top - 0.015)]
         poly_prism(prof, W - 2 * tw + 0.02, material=P.hull, axis="X", bevel=0.01, name="hull_core")
@@ -64,6 +69,11 @@ def tracked(P, info, L, W, h, wheels=5, skirt=None):
             rivet_row(P, (s * W * 0.49, -L * 0.42, top - 0.03), (s * W * 0.49, L * 0.28, top - 0.03), 7, axis_normal="X")
             headlight(P, s * W * 0.3, L * 0.4, top + 0.01)
             box((0.02, L * 0.22, 0.045), (s * (W * 0.49 + 0.01), -L * 0.2, h * 0.55), P.team, bevel=0.003, name="team_plate")
+            for k in range(3):
+                box((0.05, 0.045, 0.03), (s * W * (0.12 + 0.1 * k), L * 0.36, top - 0.045), P.accent if k == 1 else P.hull_dk, bevel=0.005,
+                    rot=(-38, 0, 0), name="armour_brick")
+        for k in range(3):
+            box((W * 0.44, 0.014, 0.01), (0, -L * 0.36 - k * 0.03, top + 0.004), P.metal_dk, bevel=0.002, name="grille")
         rivet_row(P, (-W * 0.42, L * 0.29, top + 0.002), (W * 0.42, L * 0.29, top + 0.002), 8)
         for s in (-1, 1):
             cyl(0.04, 0.16, (s * 0.11, -L * 0.52, h * 0.75), P.metal, axis="X", seg=12, name="fuel_drum")
@@ -155,6 +165,14 @@ def apc(P, info):
         poly_prism([(L * 0.5, 0.14), (L * 0.58, 0.2), (L * 0.5, 0.38)], W * 0.8, material=P.hull_dk, axis="X", bevel=0.006, name="nose")
         for s in (-1, 1):
             rivet_row(P, (s * W * 0.43, -L * 0.45, 0.33), (s * W * 0.43, L * 0.45, 0.33), 9, axis_normal="X")
+    # roof hatches, engine grille and side stowage
+    for s in (-1, 1):
+        cyl(0.045, 0.014, (s * W * 0.2, -L * 0.22, 0.392), P.hull_dk, seg=14, name="roof_hatch")
+        box((0.03, 0.008, 0.012), (s * W * 0.2, -L * 0.22 - 0.02, 0.402), P.metal, bevel=0, name="hatch_grip")
+        if not P.ca:
+            box((0.04, L * 0.2, 0.06), (s * (W * 0.43 + 0.02), -L * 0.33, 0.32), P.accent if s > 0 else P.hull_dk, bevel=0.006, name="side_bin")
+    for k in range(4):
+        box((0.12, 0.012, 0.01), (0.1, L * 0.36 - k * 0.022, 0.388), P.metal_dk, bevel=0, name="grille")
     # rear ramp, side doors, vision blocks
     box((W * 0.5, 0.025, 0.2), (0, -L * 0.5, 0.25), P.hull_dk, bevel=0.006, name="ramp")
     for s in (-1, 1):
@@ -443,8 +461,21 @@ def harvester(P, info):
     box((W * 0.66, L * 0.62, 0.04), (0, -0.12, 0.47), P.hull_dk, bevel=0.008, name="hopper_rim")
     from kit import mat
     ore = mat("ore", (0.85, 0.7, 0.25), 0.4, 0.3)
-    for k in range(6):
-        sphere(0.06, (-0.12 + (k % 3) * 0.12, -0.25 + (k // 3) * 0.16, 0.47), ore, seg=8, rings=5, scale=(1, 1, 0.6), name="ore_load")
+    box((W * 0.52, L * 0.48, 0.012), (0, -0.12, 0.49), P.dark, bevel=0, name="hopper_opening")
+    for k in range(20):
+        i, j = k % 4, k // 4
+        sphere(0.05 + 0.014 * ((k * 7) % 3), (-0.135 + i * 0.09 + 0.02 * (j % 2), -0.32 + j * 0.1, 0.485), ore, seg=7, rings=4,
+               scale=(1, 1, 0.7), name="ore_load")
+    # hopper ribs, rear door and ladder
+    for s in (-1, 1):
+        for k in range(4):
+            box((0.025, 0.03, 0.27), (s * W * 0.315, -0.38 + k * 0.17, 0.31), P.hull_dk, bevel=0.005, name="hopper_rib")
+        box((0.012, 0.012, 0.26), (0.1 + s * 0.04, -0.12 - L * 0.31, 0.3), P.metal, bevel=0, name="ladder")
+    for k in range(5):
+        box((0.09, 0.01, 0.01), (0.1, -0.12 - L * 0.31, 0.2 + k * 0.05), P.metal, bevel=0, name="rung")
+    box((0.2, 0.02, 0.2), (-0.09, -0.12 - L * 0.3, 0.3), P.hull_dk, bevel=0.006, name="hopper_door")
+    for k in range(3):
+        box((0.045, 0.024, 0.045), (-0.15 + k * 0.06, -0.12 - L * 0.3, 0.17), P.yellow if k % 2 == 0 else P.dark, bevel=0, name="hazard")
     box((W * 0.64, 0.1, 0.12), (0, -0.12, 0.36), P.team, bevel=0.006, name="team_band")
     # cab on one side
     cab(P, -W * 0.22, L * 0.2, 0.22, 0.2, 0.2, 0.16)

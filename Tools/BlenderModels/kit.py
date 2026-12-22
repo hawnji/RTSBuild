@@ -67,15 +67,15 @@ class Palette:
         self.faction = faction
         self.ca = faction != "id"
         if faction == "ca":
-            hull, dark, accent = (0.66, 0.69, 0.72), (0.36, 0.39, 0.43), (0.85, 0.87, 0.90)
+            hull, dark, accent = (0.54, 0.585, 0.64), (0.27, 0.30, 0.35), (0.80, 0.83, 0.87)
         elif faction == "ne":
             hull, dark, accent = (0.70, 0.64, 0.55), (0.40, 0.33, 0.27), (0.62, 0.25, 0.20)
         else:
-            hull, dark, accent = (0.40, 0.39, 0.29), (0.24, 0.22, 0.18), (0.55, 0.32, 0.18)
+            hull, dark, accent = (0.45, 0.42, 0.28), (0.24, 0.22, 0.18), (0.58, 0.32, 0.17)
         _mats.clear()
         self.hull = mat("hull", hull, 0.55, 0.15)
-        self.hull_lt = mat("hull_lt", tuple(min(1, c * 1.1) for c in hull), 0.55, 0.15)
-        self.hull_dk = mat("hull_dk", tuple(c * 0.85 for c in hull), 0.6, 0.15)
+        self.hull_lt = mat("hull_lt", tuple(min(1, c * 1.2) for c in hull), 0.55, 0.15)
+        self.hull_dk = mat("hull_dk", tuple(c * 0.74 for c in hull), 0.6, 0.15)
         self.dark = mat("dark", dark, 0.6, 0.2)
         self.accent = mat("accent", accent, 0.5, 0.3)
         self.metal = mat("metal", (0.28, 0.28, 0.30), 0.4, 0.8)
@@ -127,6 +127,8 @@ def _bevel(ob, width, segments=2, angle=40):
 
 def box(size, loc=(0, 0, 0), material=None, part="Body", bevel=0.012, seg=2, rot=(0, 0, 0), name="box"):
     """Box with its *centre* at loc."""
+    if min(size) < 0.06:
+        seg = 1                                             # thin parts do not need a rounded bevel
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)

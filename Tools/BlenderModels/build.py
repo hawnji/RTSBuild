@@ -12,7 +12,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import kit  # noqa: E402
+import kit  # noqa: E402  (loads Blender's modules, so it comes first)
+import bake  # noqa: E402
 import models  # noqa: E402
 
 TEAMS = {"ca": (0.20, 0.45, 0.85), "id": (0.80, 0.15, 0.12), "ne": (0.75, 0.7, 0.6)}
@@ -32,6 +33,7 @@ def main():
     ap.add_argument("--preview")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Project", "Resources", "Models"))
     ap.add_argument("--samples", type=int, default=24)
+    ap.add_argument("--no-bake", action="store_true", help="skip baked shading (faster, for quick looks at shapes)")
     a = ap.parse_args()
     keys = a.keys or sorted(models.MODELS)
     factions = a.faction or ["ca", "id"]
@@ -48,6 +50,8 @@ def main():
                 info.footprint = fp
             fn(P, info)
             parts = kit.gather(info)
+            if not a.no_bake:
+                bake.bake(info, parts, kit._to_unity, max_edge=0.36 if fp else 0.16, ao_dist=0.9 if fp else 0.4)
             path = os.path.join(a.out, f"{key}_{fac}.bytes")
             tris = kit.write_rtsm(path, info, parts)
             print(f"{key}_{fac}: {tris} triangles, parts {sorted(parts)} -> {os.path.getsize(path) // 1024} KB")

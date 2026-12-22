@@ -1,6 +1,7 @@
 """Model definitions. Each builder takes (P: Palette, info: ModelInfo) and creates objects in the current scene.
 Register builders in MODELS with the game's model key (UnitDef.Model / BuildingDef.Model or role name)."""
 import math
+import random
 
 from mathutils import Vector
 
@@ -369,8 +370,35 @@ for _k, _kind in (("inf_rifle", "rifle"), ("inf_heavy", "heavy"), ("inf_at", "at
 
 def foundation(P, W, H, h=0.08):
     box((W * 0.97, H * 0.97, h), (0, 0, h / 2), P.concrete, bevel=0.02, name="foundation")
-    # kerb lines
+    # a wider, lower footing softens the step to the ground
+    box((W * 0.995, H * 0.995, h * 0.45), (0, 0, h * 0.225), P.concrete_dk, bevel=0.015, name="footing")
+    # kerb lines and slab joints
     box((W * 0.9, 0.02, 0.006), (0, -H * 0.44, h + 0.003), P.yellow, bevel=0, name="kerb")
+    for i in range(1, int(round(W * 2))):
+        box((0.012, H * 0.95, 0.003), (-W / 2 + i * 0.5, 0, h + 0.0015), P.concrete_dk, bevel=0, name="joint")
+    for i in range(1, int(round(H * 2))):
+        box((W * 0.95, 0.012, 0.003), (0, -H / 2 + i * 0.5, h + 0.0015), P.concrete_dk, bevel=0, name="joint")
+    if W < 1.5 or H < 1.5:
+        return
+    # yard clutter along the two side edges: crates, drums and light posts
+    r = random.Random("%s %.1f %.1f" % (P.faction, W, H))
+    for s in (-1, 1):
+        x = s * W * 0.445
+        y = H * (0.40 - 0.08 * r.random())
+        for k in range(3):
+            if r.random() < 0.55:
+                a = 0.09 + 0.05 * r.random()
+                box((a, a, a * 0.85), (x, y, h + a * 0.425), P.accent if r.random() < 0.4 else P.hull_dk, bevel=0.008,
+                    rot=(0, 0, r.uniform(-12, 12)), name="crate")
+                box((a * 1.03, 0.015, a * 0.87), (x, y, h + a * 0.43), P.metal_dk, bevel=0, name="crate_strap")
+            else:
+                for dx, dy in ((-0.03, 0), (0.03, 0.02), (0, -0.05)):
+                    cyl(0.027, 0.085, (x + dx, y + dy, h + 0.043), P.team if r.random() < 0.3 else P.metal, seg=9, name="drum")
+            y -= 0.16
+        ly = -H * 0.40
+        cyl(0.012, 0.34, (x, ly, h + 0.17), P.metal_dk, seg=6, name="light_post")
+        box((0.07, 0.03, 0.02), (x - s * 0.025, ly, h + 0.345), P.metal_dk, bevel=0.004, name="light_arm")
+        box((0.05, 0.024, 0.008), (x - s * 0.03, ly, h + 0.332), P.light, bevel=0, name="light_head")
 
 
 def door(P, x, y, z, w, h, facing=-1):

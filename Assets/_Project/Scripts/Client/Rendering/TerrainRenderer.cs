@@ -111,8 +111,9 @@ namespace RTS.Client
             var mf = go.AddComponent<MeshFilter>();
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            bool solid = mat != Materials.Water && mat != Materials.LitNoFog;
+            mr.shadowCastingMode = solid ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
             return mf;
         }
 
@@ -208,9 +209,9 @@ namespace RTS.Client
                     var t = _m.Cells[y * _m.Width + x];
                     if (t != Terrain.Water && t != Terrain.Shallow && t != Terrain.Bridge) continue;
                     float wy = _m.LevelAt(x, y) * Conv.LevelHeight - 0.08f;
-                    var col = t == Terrain.Shallow ? Color.Lerp(wcol, Palette.TerrainColor(Terrain.Sand, _m.Theme), 0.25f).WithA(0.55f) : wcol.WithA(0.85f);
-                    Color32 cc = col;
-                    _mb.QuadRaw(new Vector3(x, wy, y), new Vector3(x, wy, y + 1), new Vector3(x + 1, wy, y + 1), new Vector3(x + 1, wy, y), cc, cc, cc, cc);
+                    _mb.QuadRaw(new Vector3(x, wy, y), new Vector3(x, wy, y + 1), new Vector3(x + 1, wy, y + 1), new Vector3(x + 1, wy, y),
+                        WaterCorner(x, y, wcol), WaterCorner(x, y + 1, wcol), WaterCorner(x + 1, y + 1, wcol), WaterCorner(x + 1, y, wcol));
+                    _mb.UV.Add(new Vector2(Shore(x, y), 0)); _mb.UV.Add(new Vector2(Shore(x, y + 1), 0)); _mb.UV.Add(new Vector2(Shore(x + 1, y + 1), 0)); _mb.UV.Add(new Vector2(Shore(x + 1, y), 0));
                 }
             Assign(c.Water, "water");
 
@@ -331,6 +332,37 @@ namespace RTS.Client
                     }
                 }
             Assign(c.Decor, "decor");
+        }
+
+        /// <summary>Water colour at a cell corner: averages the four cells so shallows fade into deep water.</summary>
+        Color32 WaterCorner(int x, int y, Color deep)
+        {
+            var shallow = Color.Lerp(deep, new Color(0.35f, 0.62f, 0.60f), 0.55f);
+            float k = 0; int n = 0;
+            for (int dy = -1; dy <= 0; dy++)
+                for (int dx = -1; dx <= 0; dx++)
+                {
+                    var t = _m.Get(x + dx, y + dy);
+                    k += t == Terrain.Water ? 0f : 1f; n++;
+                }
+            k /= n;
+            return Color.Lerp(deep.WithA(0.9f), shallow.WithA(0.5f), k);
+        }
+
+        /// <summary>1 where a cell corner touches land, falling to 0 in open water.</summary>
+        float Shore(int x, int y)
+        {
+            float s = 0;
+            for (int dy = -2; dy <= 1; dy++)
+                for (int dx = -2; dx <= 1; dx++)
+                {
+                    int cx = Mathf.Clamp(x + dx, 0, _m.Width - 1), cy = Mathf.Clamp(y + dy, 0, _m.Height - 1);   // the map edge is not a shore
+                    var t = _m.Get(cx, cy);
+                    if (t == Terrain.Water || t == Terrain.Shallow || t == Terrain.Bridge) continue;
+                    bool near = dx >= -1 && dx <= 0 && dy >= -1 && dy <= 0;
+                    s = Mathf.Max(s, near ? 1f : 0.45f);
+                }
+            return s;
         }
 
         bool IsBridge(int x, int y) => _m.Get(x, y) == Terrain.Bridge;
@@ -534,8 +566,7 @@ namespace RTS.Client
             _mb.Quad(new Vector3(W, y, -e), new Vector3(W, y, H + e), new Vector3(W + e, y, H + e), new Vector3(W + e, y, -e), col);
             _mb.Quad(new Vector3(0, y, -e), new Vector3(0, y, 0), new Vector3(W, y, 0), new Vector3(W, y, -e), col);
             _mb.Quad(new Vector3(0, y, H), new Vector3(0, y, H + e), new Vector3(W, y, H + e), new Vector3(W, y, H), col);
-            var f = MakeFilter("Skirt", Materials.Lit);
-            f.GetComponent<MeshRenderer>().sharedMaterial = Materials.LitNoFog;
+            var f = MakeFilter("Skirt", Materials.LitNoFog);
             f.sharedMesh = _mb.ToMesh("skirt");
         }
     }
