@@ -57,7 +57,7 @@ namespace RTS.Client
                 if (keys.Held(GameAction.CameraDown)) move -= fwd;
                 if (keys.Held(GameAction.CameraRight)) move += right;
                 if (keys.Held(GameAction.CameraLeft)) move -= right;
-                if (s.EdgeScroll && Application.isFocused && InputState.MouseInWindow)
+                if (s.EdgeScroll && !PhotoTour.Running && Application.isFocused && InputState.MouseInWindow)
                 {
                     var m = InputState.MouseGui; const float edge = 6f;
                     if (m.x >= 0 && m.y >= 0 && m.x <= Screen.width && m.y <= Screen.height)

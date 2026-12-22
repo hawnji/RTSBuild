@@ -147,7 +147,7 @@ namespace RTS.Sim
                 m.Starts.Add(new Int2(16, 16)); m.Starts.Add(new Int2(16, 111)); m.Starts.Add(new Int2(111, 16)); m.Starts.Add(new Int2(111, 111));
                 m.TeamA.AddRange(new[] { 0, 1 });
                 m.Neutrals.Add(new NeutralPlacement("tech_derrick", 56, 62)); m.Neutrals.Add(new NeutralPlacement("tech_derrick", 70, 62));
-                m.Neutrals.Add(new NeutralPlacement("civ_chapel", 62, 54)); m.Neutrals.Add(new NeutralPlacement("civ_house", 58, 70)); m.Neutrals.Add(new NeutralPlacement("civ_house", 68, 70));
+                m.Neutrals.Add(new NeutralPlacement("civ_chapel", 62, 54)); m.Neutrals.Add(new NeutralPlacement("civ_house", 57, 78)); m.Neutrals.Add(new NeutralPlacement("civ_house", 68, 78));
                 m.Neutrals.Add(new NeutralPlacement("tech_hospital", 62, 72));
                 _skirmish.Add(m);
             }
@@ -170,7 +170,7 @@ namespace RTS.Sim
                 m.Starts.Add(new Int2(20, 24)); m.Starts.Add(new Int2(20, 87)); m.Starts.Add(new Int2(107, 24)); m.Starts.Add(new Int2(107, 87));
                 m.TeamA.AddRange(new[] { 0, 1 });
                 m.Neutrals.Add(new NeutralPlacement("tech_derrick", 56, 44)); m.Neutrals.Add(new NeutralPlacement("tech_derrick", 70, 66));
-                m.Neutrals.Add(new NeutralPlacement("tech_relay", 62, 30));
+                m.Neutrals.Add(new NeutralPlacement("tech_relay", 62, 34));
                 _skirmish.Add(m);
             }
             // ---------------------------------------------------------- 2v2: Glacier Bay

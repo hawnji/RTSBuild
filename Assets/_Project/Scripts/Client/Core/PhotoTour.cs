@@ -13,6 +13,9 @@ namespace RTS.Client
     /// </summary>
     public class PhotoTour : MonoBehaviour
     {
+        /// <summary>True while a tour drives the camera, so a mouse at the window edge must not scroll it.</summary>
+        public static bool Running { get; private set; }
+
         string _dir;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
@@ -22,6 +25,7 @@ namespace RTS.Client
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-photoTour");
             if (i < 0 || i + 1 >= args.Length) return;
+            Running = true;
             var t = new GameObject("PhotoTour").AddComponent<PhotoTour>();
             DontDestroyOnLoad(t.gameObject);
             t._dir = args[i + 1];

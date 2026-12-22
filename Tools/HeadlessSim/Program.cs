@@ -546,6 +546,14 @@ namespace RTS.Headless
                         if (m.InBounds(x + dx, y + dy) && m.Get(x + dx, y + dy) == t) return true;
                     return false;
                 }
+                foreach (var n in spec.Neutrals)
+                {
+                    var def = Catalog.Building(n.DefId);
+                    bool blocks = false;
+                    for (int y = 0; y < def.Height; y++) for (int x = 0; x < def.Width; x++)
+                        blocks |= m.InBounds(n.Cell.X + x, n.Cell.Y + y) && m.Get(n.Cell.X + x, n.Cell.Y + y) == Terrain.Road;
+                    if (blocks) Fail($"{spec.Id}: {n.DefId} at {n.Cell.X},{n.Cell.Y} stands on a road");
+                }
                 var seen = new bool[m.Cells.Length];
                 for (int i = 0; i < m.Cells.Length; i++)
                 {

@@ -104,7 +104,7 @@ namespace RTS.Sim
                 map.Add(Feat(FeatureKind.OreField, 4.5f, V(26, 20))).Add(Feat(FeatureKind.OreField, 4, V(80, 22))).Add(Feat(FeatureKind.OreField, 4, V(54, 74)));
                 map.Add(Feat(FeatureKind.Forest, 6, V(14, 78), V(96, 76)));
                 map.Starts.Add(new Int2(54, 12)); map.Starts.Add(new Int2(54, 86));
-                map.Neutrals.Add(new NeutralPlacement("tech_relay", 20, 62, "relay")); map.Neutrals.Add(new NeutralPlacement("tech_relay", 54, 60, "relay")); map.Neutrals.Add(new NeutralPlacement("tech_relay", 90, 62, "relay"));
+                map.Neutrals.Add(new NeutralPlacement("tech_relay", 14, 64, "relay")); map.Neutrals.Add(new NeutralPlacement("tech_relay", 54, 60, "relay")); map.Neutrals.Add(new NeutralPlacement("tech_relay", 90, 62, "relay"));
                 list.Add(new MissionDef
                 {
                     Id = "id03", Faction = ID, Index = 3, Title = "Crossing the Varn", Location = "Varn lowlands", Date = "30 March 1994",
