@@ -156,7 +156,7 @@ namespace RTS.Sim
     [Serializable]
     public class WorldSnapshot
     {
-        public const int CurrentVersion = 4, OldestVersion = 3;
+        public const int CurrentVersion = 5, OldestVersion = 3;
         public int Version = CurrentVersion;
         public string Label;
         public string SavedAt;
@@ -188,6 +188,7 @@ namespace RTS.Sim
         public List<PendingStrike> Strikes = new List<PendingStrike>();
         public List<RevealZone> Reveals = new List<RevealZone>();
         public MissionSaveState Mission;
+        [SinceSave(5)] public BattlefieldState Field;
         public float CameraX, CameraY;
     }
 
@@ -219,6 +220,7 @@ namespace RTS.Sim
             }
             s.Strikes.AddRange(w.Powers.Pending);
             s.Reveals.AddRange(w.Fog.RevealZones);
+            s.Field = w.Field.State;
             if (w.Mission != null) s.Mission = w.Mission.Capture();
             return s;
         }
@@ -280,6 +282,9 @@ namespace RTS.Sim
                 var p = w.Players[i];
                 if (p.Mods == null) p.Mods = new TechModifiers();
                 p.Mods.Recompute(p);
+                // Saves from before the special powers have room for fewer of them.
+                int powers = (int)SupportPowerKind.Count;
+                if (p.PowerCharge.Length < powers) { Array.Resize(ref p.PowerCharge, powers); Array.Resize(ref p.PowerOwned, powers); Array.Resize(ref p.PowerReady, powers); }
                 for (int q = 0; q < p.Queues.Length; q++) if (p.Queues[q] == null) p.Queues[q] = new List<ProductionItem>();
             }
 
@@ -310,6 +315,7 @@ namespace RTS.Sim
             }
             foreach (var p in s.Projectiles) { p.Weapon = Catalog.Weapons[p.WeaponId]; w.Projectiles.Add(p); }
             w.Fires.AddRange(s.Fires);
+            if (s.Field != null) w.Field.State = s.Field;
             w.Powers.Pending.Clear(); w.Powers.Pending.AddRange(s.Strikes);
             w.Fog.RevealZones.Clear(); w.Fog.RevealZones.AddRange(s.Reveals);
             for (int i = 0; i < s.FogTeams.Count; i++)

@@ -16,6 +16,8 @@ namespace RTS.Sim
         public int Color;
         public int StartIndex = -1;
         public string Name;
+        [SinceSave(5)] public int Commander = -1;     // index in Catalog.CommandersOf, -1 = random
+        [SinceSave(5)] public bool Soldier;           // fights as one unit in a teammate's army
     }
 
     [Serializable]
@@ -26,6 +28,7 @@ namespace RTS.Sim
         public GameSettings Settings = new GameSettings();
         public bool TeamGame;          // 2v2
         public bool Spectator;         // no human slot: watch AI vs AI
+        [SinceSave(5)] public Loadout Loadout;         // War Run: what the human player brings along
 
         static readonly string[] AllianceNames = { "Alliance General", "Alliance Colonel", "Alliance Major", "Alliance Captain" };
         static readonly string[] DominionNames = { "Iron Marshal", "Iron Warlord", "Iron Commissar", "Iron Baron" };
@@ -64,6 +67,7 @@ namespace RTS.Sim
             var spec = MapLibrary.Find(c.MapId) ?? MapLibrary.Skirmish[0];
             var map = MapGenerator.Generate(spec);
             var w = new World(map, c.Settings);
+            bool lastStand = c.Settings.Mode == GameMode.LastStand;
             // Assign starting positions: team A starts on its designated side for team maps.
             var free = new List<int>();
             for (int i = 0; i < map.StartPositions.Count; i++) free.Add(i);
@@ -96,15 +100,29 @@ namespace RTS.Sim
             }
             foreach (var s in active)
             {
-                var p = w.AddPlayer(s.Name ?? (s.Human ? "Commander" : "AI"), s.Faction, s.Team, s.Human && !c.Spectator, s.Difficulty, s.Color);
+                var p = w.AddPlayer(s.Name ?? (s.Human ? "Commander" : "AI"), s.Faction, lastStand ? 0 : s.Team, s.Human && !c.Spectator, s.Difficulty, s.Color);
                 p.BuildLevel = s.BuildLevel;
                 p.StartCell = map.StartPositions[assigned[s]];
             }
+            // Soldiers need somebody to fight for.
+            for (int i = 0; i < active.Count; i++)
+                w.Players[i].Soldier = active[i].Soldier && active[i].Human && active.Exists(o => !o.Soldier && (lastStand || o.Team == active[i].Team));
+            if (lastStand) w.Horde.Setup(c.Settings.Horde);
             PlaceNeutrals(w, spec);
+            if (c.Settings.Commanders)
+                for (int i = 0; i < active.Count; i++)
+                {
+                    var choices = Catalog.CommandersOf(active[i].Faction);
+                    if (choices.Count == 0 || w.Players[i].Soldier) continue;
+                    int k = active[i].Commander >= 0 && active[i].Commander < choices.Count ? active[i].Commander : w.Rng.Range(0, choices.Count);
+                    w.Commanders.Assign(w.Players[i], choices[k].Id);
+                }
             foreach (var p in w.Players)
             {
-                if (p.IsNeutral) continue;
+                if (p.IsNeutral || p.IsHorde || p.Soldier) continue;
                 PlaceStart(w, p, c.Settings);
+                if (c.Loadout != null && p.IsHuman) WarRun.Apply(w, p, c.Loadout);
+                if (lastStand) p.AIAttacks = false;      // there is no enemy base to march on
                 if (p.IsAI) w.AIs.Add(new SkirmishAI(w, p.Id));
             }
             if (c.Spectator) foreach (var p in w.Players) w.Fog.SetRevealAll(p.Team, true);
@@ -196,7 +214,7 @@ namespace RTS.Sim
         {
             Catalog.EnsureBuilt();
             var map = MapGenerator.Generate(def.Map);
-            var settings = new GameSettings { StartingCredits = def.StartingCredits, Fog = FogMode.Shroud, Superweapons = true, Seed = def.Map.Seed };
+            var settings = new GameSettings { StartingCredits = def.StartingCredits, Fog = FogMode.Shroud, Superweapons = true, Seed = def.Map.Seed, Heroes = false, Commanders = false };
             var w = new World(map, settings);
             var m = new MissionRunner(w, def, difficulty);
             w.Mission = m;

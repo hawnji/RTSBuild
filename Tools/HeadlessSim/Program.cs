@@ -16,6 +16,10 @@ namespace RTS.Headless
     ///   save       save/load round trip at several points of a match
     ///   determinism  same seed twice must produce identical state
     ///   net        online matches between simulated PCs with lag, lost players, pauses, cheats and a rematch
+    ///   features   promotions, abilities, heroes, deposits, garrisons, salvage, storms and driving a unit
+    ///   mapgen     generated maps: codes, fairness, neutral buildings
+    ///   modes      Last Stand, War Run and soldiers
+    ///   aifeatures computer opponents using all of it on generated maps
     ///   all        everything above
     /// Exit code is the number of failed checks.
     /// </summary>
@@ -44,6 +48,10 @@ namespace RTS.Headless
                 if (mode == "save" || mode == "all") RunSaveLoad();
                 if (mode == "determinism" || mode == "all") RunDeterminism();
                 if (mode == "net" || mode == "all") RunNet(filter);
+                if (mode == "features" || mode == "all") RunFeatures();
+                if (mode == "mapgen" || mode == "all") RunMapGen();
+                if (mode == "modes" || mode == "all") RunModes();
+                if (mode == "aifeatures" || mode == "all") RunAiFeatures();
                 if (mode == "data" || mode == "all") RunDataChecks();
                 if (mode == "maps" || mode == "all") { RunMapChecks(); RunRoadChecks(); }
                 if (mode == "balance") RunBalance();
@@ -234,7 +242,7 @@ namespace RTS.Headless
                 jobs.Add(("free for all " + map.Id, c, -1));
             }
             foreach (bool skill in new[] { true, false })
-                for (int k = 0; k < 8; k++)
+                for (int k = 0; k < 24; k++)       // fewer games say little: luck decides many of them
                 {
                     var c = new SkirmishConfig { MapId = k % 4 < 2 ? "twin_rivers" : "dust_basin", Spectator = true };
                     c.Settings.Seed = 40 + k;
@@ -242,7 +250,7 @@ namespace RTS.Headless
                     for (int i = 0; i < 2; i++)
                     {
                         var lvl = i == fav ? AIDifficulty.Hard : AIDifficulty.Easy;
-                        c.Slots.Add(Slot(i, skill ? lvl : AIDifficulty.Normal, skill ? AIDifficulty.Normal : lvl, (i == 0) == (k < 4)));
+                        c.Slots.Add(Slot(i, skill ? lvl : AIDifficulty.Normal, skill ? AIDifficulty.Normal : lvl, (i == 0) == (k % 8 < 4)));
                     }
                     jobs.Add((skill ? "intelligence Hard vs Easy" : "building Hard vs Easy", c, fav));
                 }
@@ -586,6 +594,7 @@ namespace RTS.Headless
         {
             Line("\n## Road checks (bridges joined to roads, no road ending at a river)");
             var specs = new List<MapSpec>(MapLibrary.Skirmish);
+            for (int k = 0; k < 40; k++) specs.Add(RandomMap.Find(RandomMap.MapId(new RandomMapOptions { FourPlayers = k % 2 == 1, Size = k % 3, Water = 2, Ore = 1, Theme = (MapTheme)(k % 4), Seed = k * 313 })));
             foreach (var d in CampaignDatabase.Alliance) specs.Add(d.Map);
             foreach (var d in CampaignDatabase.Dominion) specs.Add(d.Map);
             int bridges = 0;

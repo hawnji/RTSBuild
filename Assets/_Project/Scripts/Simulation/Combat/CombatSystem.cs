@@ -26,6 +26,9 @@ namespace RTS.Sim
                 var p = _w.GetPlayer(u.Owner);
                 if (p != null) r *= p.Mods.UnitMult(TechEffectKind.RangeMult, u.Def);
                 if (u.Rank >= 2) r *= 1.08f;
+                if (u.PathChoice != 0) r *= u.PathDef.Range;
+                if (u.DugIn) r *= 1.3f;
+                if (u.IsInside) r += 1f;       // firing from a window or a hatch
                 // High ground bonus for artillery-type weapons.
                 if (wd.Projectile == ProjectileKind.Ballistic && _w.TerrainHeight(u.Pos) >= 1) r *= 1.1f;
             }
@@ -40,8 +43,12 @@ namespace RTS.Sim
             {
                 if (p != null) m *= p.Mods.UnitMult(TechEffectKind.DamageMult, u.Def, wd.Warhead);
                 if (u.Rank == 1) m *= 1.15f; else if (u.Rank >= 2) m *= 1.3f;
+                if (u.PathChoice != 0) m *= u.PathDef.Damage;
+                m *= 1f + 0.08f * u.Salvage;
+                m *= _aimBonus;
             }
             else if (p != null) m *= p.Mods.WarheadDamage(wd.Warhead);
+            if (_w.Settings.Has(Twist.HeavyFire)) m *= 1.6f;
             return m;
         }
 
@@ -106,6 +113,7 @@ namespace RTS.Sim
         public bool IsStealthed(Entity e)
         {
             if (!(e is Unit u)) return false;
+            if (u.CloakTimer > 0) return true;
             if (u.Def.Locomotor == Locomotor.Submarine) return u.Submerged;
             if (!u.Def.Has(UnitAbility.Stealth)) return false;
             if (u.Def.Model == "inf_sniper" || u.Def.Model == "inf_specialist")
@@ -145,6 +153,7 @@ namespace RTS.Sim
                 if (t.IsArmed) score *= 1.6f;
                 if (t.TargetId == shooter.Id) score *= 1.5f;
                 if (t.Def.Has(UnitAbility.Harvester)) score *= 0.8f;
+                if (t.SmokeTimer > 0) score *= 0.6f;
                 if (score > bestScore) { bestScore = score; best = t; }
             }
             if (includeBuildings && (mask & TargetLayer.Structure) != 0)
@@ -159,7 +168,7 @@ namespace RTS.Sim
                     float eff = Effectiveness(shooter, b);
                     if (eff <= 0.01f) continue;
                     // Structures are low priority for automatic targeting unless they shoot back.
-                    float prio = b.Weapons.Count > 0 ? 1.4f : b.IsWallLike ? 0.05f : 0.25f;
+                    float prio = b.Weapons.Count > 0 || b.Garrison.Count > 0 ? 1.4f : b.IsWallLike ? 0.05f : 0.25f;
                     float score = eff * prio / (1f + d * 0.12f);
                     if (score > bestScore) { bestScore = score; best = b; }
                 }
@@ -207,6 +216,7 @@ namespace RTS.Sim
             if (e is Unit u)
             {
                 if (u.SuppressedTimer > 0) reloadMult = 0.6f;
+                if (u.RapidTimer > 0) reloadMult *= 1.6f;
                 if (u.IsAir) { var p = _w.GetPlayer(u.Owner); if (p != null) reloadMult /= p.Mods.UnitMult(TechEffectKind.ReloadMult, u.Def); }
             }
             foreach (var ws in e.Weapons)
@@ -297,6 +307,84 @@ namespace RTS.Sim
             return m != "td" && m != "siege" && m != "sub";
         }
 
+        /// <summary>Fires a weapon that belongs to an ability, not to the unit.</summary>
+        public void FireOnce(Unit shooter, WeaponDef wd, Entity target, Vec2 pos)
+        {
+            var dir = (pos - shooter.Pos).Angle;
+            shooter.TurretFacing = dir;
+            if (!IsTurreted(shooter) && !shooter.IsAir) shooter.Facing = dir;
+            Fire(shooter, new WeaponState { WeaponId = wd.Id, Def = wd }, target, pos);
+        }
+
+        // ------------------------------------------------------------------ Aiming by hand
+        float _aimBonus = 1f;
+
+        /// <summary>
+        /// Weapons of a unit that somebody drives: the gun follows the aim point and fires at what is in the line of fire.
+        /// Shells that hit a vehicle from behind do 40% more damage.
+        /// </summary>
+        public void DriveWeapons(Unit u)
+        {
+            if (u.Disabled || !u.IsArmed) return;
+            var to = u.DriveAim - u.Pos;
+            if (to.SqrLength < 0.01f) return;
+            float want = to.Angle, gun;
+            if (IsTurreted(u)) gun = u.TurretFacing = SMath.RotateTowards(u.TurretFacing, want, 5f * World.Dt);
+            else if (u.Def.Category == UnitCategory.Vehicle)
+            {
+                // A fixed gun only swings a little; the chassis has to do the rest.
+                float off = SMath.Clamp(SMath.WrapAngle(want - u.Facing), -0.35f, 0.35f);
+                gun = u.TurretFacing = u.Facing + off;
+            }
+            else { gun = u.Facing = SMath.RotateTowards(u.Facing, want, Math.Max(8f, u.Def.TurnRate) * World.Dt); u.TurretFacing = u.Facing; }
+            if (!u.DriveFire || SMath.Abs(SMath.WrapAngle(want - gun)) > 0.2f) return;
+            foreach (var ws in u.Weapons)
+            {
+                var wd = ws.Def;
+                if (wd == null || ws.Cooldown > 0 || (wd.Clip > 0 && ws.ClipLeft <= 0)) continue;
+                if (u.Def.Ammo > 0 && wd.AmmoCost > 0 && u.Ammo < wd.AmmoCost) continue;
+                float range = RangeOf(u, wd);
+                float dist = SMath.Clamp(to.Length, wd.MinRange, range);
+                var end = u.Pos + Vec2.FromAngle(want) * dist;
+                var target = AimedAt(u, wd, end, range);
+                if (target == null && (wd.Targets & (TargetLayer.Ground | TargetLayer.Structure)) == 0) continue;   // flak needs an aircraft
+                if (target is Unit tu && tu.Def.Category == UnitCategory.Vehicle && SMath.Abs(SMath.WrapAngle(tu.Facing - want)) < 1.05f) _aimBonus = 1.4f;
+                Fire(u, ws, target, target != null ? AimPoint(target, u.Pos) : end);
+                _aimBonus = 1f;
+            }
+        }
+
+        static Vec2 AimPoint(Entity t, Vec2 from) =>
+            t is Building b ? new Vec2(SMath.Clamp(from.X, b.Origin.X + 0.2f, b.Origin.X + b.W - 0.2f), SMath.Clamp(from.Y, b.Origin.Y + 0.2f, b.Origin.Y + b.H - 0.2f)) : t.Pos;
+
+        /// <summary>The first enemy in the line of fire, or for guided and arcing weapons the one closest to the aim point.</summary>
+        Entity AimedAt(Unit u, WeaponDef wd, Vec2 end, float range)
+        {
+            int team = _w.TeamOf(u.Owner);
+            bool direct = !u.IsAir && wd.Projectile != ProjectileKind.Missile && wd.Projectile != ProjectileKind.Ballistic && wd.Projectile != ProjectileKind.Torpedo;
+            Entity best = null; float bd = float.MaxValue;
+            _w.Spatial.UnitsNear(direct ? (u.Pos + end) * 0.5f : end, direct ? Vec2.Distance(u.Pos, end) * 0.5f + 1f : 1.1f, _units);
+            foreach (var t in _units)
+            {
+                if (!_w.IsEnemy(u.Owner, t.Owner) || (wd.Targets & t.Layer) == 0 || !VisibleTo(t, team)) continue;
+                float d = Vec2.Distance(u.Pos, t.Pos);
+                if (d < wd.MinRange || d > range + t.Radius) continue;
+                if (direct && MapGenerator.DistToSegment(t.Pos, u.Pos, end) > t.Radius + 0.15f) continue;
+                float score = direct ? d : Vec2.Distance(t.Pos, end);
+                if (score < bd) { bd = score; best = t; }
+            }
+            if ((wd.Targets & TargetLayer.Structure) == 0) return best;
+            float len = Vec2.Distance(u.Pos, end);
+            for (float s = direct ? 0.6f : len; s <= len + 0.01f; s += 0.4f)
+            {
+                var p = u.Pos + (end - u.Pos) / Math.Max(0.01f, len) * s;
+                var b = _w.BuildingAtCell((int)p.X, (int)p.Y);
+                if (b == null || !_w.IsEnemy(u.Owner, b.Owner)) continue;
+                return best != null && (!direct || bd < s) ? best : b;
+            }
+            return best;
+        }
+
         void Fire(Entity shooter, WeaponState ws, Entity target, Vec2 aimPos)
         {
             var wd = ws.Def;
@@ -306,6 +394,7 @@ namespace RTS.Sim
             var su = shooter as Unit;
             if (su != null)
             {
+                su.CloakTimer = 0;
                 if (su.Def.Ammo > 0 && wd.AmmoCost > 0) su.Ammo -= wd.AmmoCost;
                 if (su.Def.Locomotor == Locomotor.Submarine) { su.Submerged = false; su.SurfaceTimer = 4f; }
             }
@@ -330,6 +419,7 @@ namespace RTS.Sim
                     case ProjectileKind.Rail:
                         if (target != null && !target.Dead) ApplyDirect(target, wd, shooter.Id, shooter.Owner, mult);
                         if (wd.Splash > 0) Splash(impact, wd, shooter.Id, shooter.Owner, mult, target);
+                        if (wd.Chain > 0 && target != null) ChainLightning(target, wd, shooter, mult);
                         _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = shooter.Owner, Pos = impact, Text = wd.Id, Value = wd.Splash });
                         break;
                     default:
@@ -347,6 +437,29 @@ namespace RTS.Sim
                         _w.Projectiles.Add(pr);
                         break;
                 }
+            }
+        }
+
+        /// <summary>Lightning jumps to the closest enemy it has not hit yet and loses a third of its strength each time.</summary>
+        void ChainLightning(Entity first, WeaponDef wd, Entity shooter, float mult)
+        {
+            var hit = new List<Entity> { first };
+            var from = first.Pos;
+            for (int k = 0; k < wd.Chain; k++)
+            {
+                mult *= 0.67f;
+                _w.Spatial.UnitsNear(from, 2.6f, _units);
+                Unit next = null; float bd = float.MaxValue;
+                foreach (var u in _units)
+                {
+                    if (hit.Contains(u) || !_w.IsEnemy(shooter.Owner, u.Owner) || (wd.Targets & u.Layer) == 0) continue;
+                    float d = Vec2.SqrDistance(u.Pos, from);
+                    if (d < bd) { bd = d; next = u; }
+                }
+                if (next == null) return;
+                _w.Emit(new SimEvent { Type = SimEventType.ChainLightning, Player = shooter.Owner, Pos = from, Pos2 = next.Pos, Text = wd.Id });
+                hit.Add(next); from = next.Pos;
+                Damage(next, wd.Damage, wd, shooter.Id, shooter.Owner, mult);
             }
         }
 
@@ -420,7 +533,7 @@ namespace RTS.Sim
             }
             if (direct != null) ApplyDirect(direct, wd, p.SourceId, p.Owner, p.DamageMult);
             if (wd.Splash > 0) Splash(p.Pos, wd, p.SourceId, p.Owner, p.DamageMult, direct);
-            if (wd.BurnsGround) _w.Fires.Add(new FireZone { Pos = p.Pos, Radius = 0.9f, TimeLeft = 5f, Dps = 8f, Owner = p.Owner });
+            if (wd.BurnsGround) _w.Fires.Add(new FireZone { Pos = p.Pos, Radius = Math.Max(0.9f, wd.Splash * 0.7f), TimeLeft = 5f, Dps = 8f, Owner = p.Owner });
             _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = p.Owner, Pos = p.Pos, Text = wd.Id, Value = wd.Splash, OtherId = direct?.Id ?? 0 });
         }
 
@@ -508,6 +621,9 @@ namespace RTS.Sim
                     if (wd != null && wd.Suppression > 0) u.SuppressedTimer = Math.Max(u.SuppressedTimer, wd.Suppression * 2.5f);
                 }
                 if (u.Rank == 1) dmg *= 0.9f; else if (u.Rank >= 2) dmg *= 0.8f;
+                if (u.PathChoice != 0) dmg *= u.PathDef.Taken;
+                if (u.DugIn) dmg *= 0.75f;
+                if (u.SmokeTimer > 0) dmg *= 0.5f;
                 if (wd != null && wd.EmpSeconds > 0 && u.Def.Category == UnitCategory.Vehicle) u.EmpTimer = Math.Max(u.EmpTimer, wd.EmpSeconds);
                 if (u.Def.Has(UnitAbility.Harvester) && _w.IsEnemy(owner, u.Owner)) NotifyAttack(u, true);
                 else if (_w.IsEnemy(owner, u.Owner)) NotifyAttack(u, false);
@@ -515,6 +631,7 @@ namespace RTS.Sim
             else if (target is Building b)
             {
                 if (b.BuildUp < 1f) dmg *= 1.25f;
+                if (b.Garrison.Count > 0 && wd != null && wd.Warhead == "Flame") _w.Garrisons.Burn(b, baseDamage * mult * 0.6f, sourceId);
                 if (_w.IsEnemy(owner, b.Owner)) NotifyAttack(b, false);
             }
             if (dmg <= 0) return;
@@ -542,13 +659,14 @@ namespace RTS.Sim
         {
             if (!(killer is Unit u) || u.Rank >= 2) return;
             u.Xp += victim.IsBuilding ? victim.Cost * 0.4f : victim.Cost;
-            float basis = Math.Max(300, u.Def.Cost);
+            float basis = Math.Max(300, u.Def.Cost) * (_w.Settings.Has(Twist.QuickPromotion) ? 0.5f : 1f);
             int newRank = u.Xp >= basis * 2.5f ? 2 : u.Xp >= basis ? 1 : 0;
             if (newRank > u.Rank)
             {
                 u.Rank = newRank;
                 u.MaxHp *= 1.1f; u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.25f);
                 _w.Emit(new SimEvent { Type = SimEventType.Promoted, Player = u.Owner, EntityId = u.Id, Pos = u.Pos, Value = newRank });
+                _w.Abilities.OnPromoted(u);
             }
         }
 
@@ -561,6 +679,7 @@ namespace RTS.Sim
                 var b = list[i];
                 if (b.Dead) continue;
                 if (b.EmpTimer > 0) b.EmpTimer -= World.Dt;
+                if (b.Garrison.Count > 0) _w.Garrisons.Update(b);
                 if (b.Weapons.Count == 0 || !b.Operational) continue;
                 TickWeapons(b, World.Dt);
                 var p = _w.GetPlayer(b.Owner);

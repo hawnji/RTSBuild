@@ -8,6 +8,7 @@ namespace RTS.Sim
     {
         Move, AttackMove, Attack, ForceFire, Guard, GuardHere, Patrol, Stop, Scatter, SetStance, Deploy, Enter, Capture, Harvest,
         ReturnCargo, RepairAtDepot, ReturnToBase, Sell, ToggleRepair, SetRally, Enqueue, Cancel, Hold, Place, LaunchPower,
+        ChoosePath, UseAbility, SetAutoCast, Garrison, Evacuate, Drive, Steer, PickCommander, ChooseKit,
         Leave,          // a person left an online match (Flag: by choice). Only the host may add this one
         Count
     }
@@ -62,6 +63,15 @@ namespace RTS.Sim
                 case CommandKind.Hold: c.Hold(Player, (ProductionQueueType)Target); return true;
                 case CommandKind.Place: return c.Place(Player, (ProductionQueueType)Target, Int2.Floor(Pos), Flag) != null;
                 case CommandKind.LaunchPower: return c.LaunchPower(Player, (SupportPowerKind)Target, Pos);
+                case CommandKind.ChoosePath: return c.ChoosePath(Ids, Player, Target, Flag);
+                case CommandKind.UseAbility: return w.Abilities.Order(Player, Ids, DefId, Pos, Target);
+                case CommandKind.SetAutoCast: c.SetAutoCast(Ids, Player, Flag); return true;
+                case CommandKind.Garrison: c.Garrison(Ids, Player, Target); return true;
+                case CommandKind.Evacuate: c.Evacuate(Target, Player); return true;
+                case CommandKind.Drive: return c.Drive(Ids.Length > 0 ? Ids[0] : 0, Player, Flag);
+                case CommandKind.Steer: c.Steer(Ids.Length > 0 ? Ids[0] : 0, Player, Pos, Target / 3 - 1, Target % 3 - 1, Flag); return true;
+                case CommandKind.PickCommander: return w.Commanders.Pick(Player, Target);
+                case CommandKind.ChooseKit: w.Soldiers.ChooseKit(p, Target); return true;
                 case CommandKind.Leave: Departure.Apply(w, p, Flag); return true;
             }
             return false;
@@ -105,7 +115,10 @@ namespace RTS.Sim
             {
                 case CommandKind.SetStance: limit = Enum.GetValues(typeof(Stance)).Length; break;
                 case CommandKind.Cancel: case CommandKind.Hold: case CommandKind.Place: limit = Enum.GetValues(typeof(ProductionQueueType)).Length; break;
-                case CommandKind.LaunchPower: limit = Enum.GetValues(typeof(SupportPowerKind)).Length; break;
+                case CommandKind.LaunchPower: limit = (int)SupportPowerKind.Count; break;
+                case CommandKind.ChoosePath: case CommandKind.ChooseKit: limit = 3; break;
+                case CommandKind.Steer: limit = 9; break;
+                case CommandKind.PickCommander: limit = 2; break;
             }
             if (limit != int.MaxValue && (Target < 0 || Target >= limit)) throw new InvalidDataException("Order out of range.");
         }
@@ -160,6 +173,20 @@ namespace RTS.Sim
         public void ToggleRepair(int building, int player) => Send(new PlayerCommand { Kind = CommandKind.ToggleRepair, Player = player, Target = building });
         public void SetRally(int building, int player, Vec2 pos) => Send(new PlayerCommand { Kind = CommandKind.SetRally, Player = player, Target = building, Pos = pos });
 
+        public void ChoosePath(IEnumerable<int> ids, int player, int path, bool always) => Units(CommandKind.ChoosePath, ids, player, default(Vec2), path, false, always);
+        public bool UseAbility(IEnumerable<int> ids, int player, string ability, Vec2 pos, int target = 0) =>
+            Send(new PlayerCommand { Kind = CommandKind.UseAbility, Ids = Copy(ids), Player = player, DefId = ability, Pos = pos, Target = target });
+        public void SetAutoCast(IEnumerable<int> ids, int player, bool on) => Units(CommandKind.SetAutoCast, ids, player, default(Vec2), 0, false, on);
+        public void Garrison(IEnumerable<int> ids, int player, int building) => Units(CommandKind.Garrison, ids, player, default(Vec2), building);
+        public void Evacuate(int building, int player) => Send(new PlayerCommand { Kind = CommandKind.Evacuate, Player = player, Target = building });
+        /// <summary>Starts or stops driving a unit in person.</summary>
+        public bool Drive(int unit, int player, bool on) => Send(new PlayerCommand { Kind = CommandKind.Drive, Ids = new[] { unit }, Player = player, Flag = on });
+        /// <summary>What the driver does now: -1, 0 or 1 forward and to the right, where they aim, and the trigger.</summary>
+        public void Steer(int unit, int player, Vec2 aim, int forward, int side, bool fire) =>
+            Send(new PlayerCommand { Kind = CommandKind.Steer, Ids = new[] { unit }, Player = player, Pos = aim, Target = (forward + 1) * 3 + side + 1, Flag = fire });
+        public bool PickCommander(int player, int choice) => Send(new PlayerCommand { Kind = CommandKind.PickCommander, Player = player, Target = choice });
+        public void ChooseKit(int player, int kit) => Send(new PlayerCommand { Kind = CommandKind.ChooseKit, Player = player, Target = kit });
+
         // These say whether the order is possible right now. Online it is checked again when it is carried out.
         public bool Enqueue(int player, string defId, bool tech = false) =>
             _w.Production.CanEnqueue(player, defId, tech) && Send(new PlayerCommand { Kind = CommandKind.Enqueue, Player = player, DefId = defId, Flag = tech });
@@ -207,6 +234,7 @@ namespace RTS.Sim
             if (!p.IsHuman || p.IsNeutral) return;
             p.IsHuman = false; p.IsAI = true;
             p.Difficulty = AIDifficulty.Hard; p.BuildLevel = -1;
+            foreach (var u in w.Units) if (u.Owner == p.Id) Commands.Release(u);
             if (!p.Defeated) w.AIs.Add(new SkirmishAI(w, p.Id));
         }
     }
@@ -223,10 +251,19 @@ namespace RTS.Sim
             foreach (var p in w.Players)
             {
                 F(p.Credits); I(p.PowerProduced); I(p.PowerConsumed); I(p.Researched.Count); I(p.Defeated ? 1 : 0); I(p.IsAI ? 1 : 0);
+                F(p.BattleXp); I(p.CommanderPicks.Count); I(p.GrantedPowers.Count); I(p.SoldierUnit);
+                foreach (var charge in p.PowerCharge) F(charge);
                 foreach (var q in p.Queues) foreach (var it in q) { F(it.Progress); I(it.Count); }
             }
-            foreach (var u in w.Units) { I(u.Id); F(u.Pos.X); F(u.Pos.Y); F(u.Facing); F(u.Hp); F(u.Cargo); I((int)u.CurrentOrder.Type); I(u.TargetId); I((int)u.Stance); }
-            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); }
+            foreach (var u in w.Units)
+            {
+                I(u.Id); F(u.Pos.X); F(u.Pos.Y); F(u.Facing); F(u.Hp); F(u.Cargo); I((int)u.CurrentOrder.Type); I(u.TargetId); I((int)u.Stance);
+                I(u.Rank); I(u.PathChoice); I(u.Salvage); I(u.CarrierId); I(u.Driven ? 1 : 0); I(u.DugIn ? 1 : 0);
+                foreach (var cd in u.ActiveCooldowns) F(cd);
+            }
+            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); I(b.Garrison.Count); }
+            var field = w.Field.State;
+            I(field.Wrecks.Count); F(field.StormLeft); F(field.NextStorm); I(field.Wave); F(field.NextWave);
             foreach (var p in w.Projectiles) { F(p.Pos.X); F(p.Pos.Y); }
             foreach (var o in w.Map.Ore) I(o);
             return h;

@@ -13,6 +13,15 @@ namespace RTS.Sim
 
     public enum StartingBase { MCV = 0, ConstructionYard = 1, SmallBase = 2 }
 
+    public enum GameMode { Skirmish = 0, LastStand = 1 }
+
+    /// <summary>Optional rules that change a battle.</summary>
+    [Flags]
+    public enum Twist
+    {
+        None = 0, Storms = 1, LivingAurite = 2, Darkness = 4, FastProduction = 8, QuickPromotion = 16, HeavyFire = 32
+    }
+
     [Serializable]
     public class GameSettings
     {
@@ -25,6 +34,13 @@ namespace RTS.Sim
         public float GameSpeed = 1f;
         public bool OreRegrowth = true;
         public int Seed = 12345;
+        [SinceSave(5)] public GameMode Mode;
+        [SinceSave(5)] public Twist Twists;
+        [SinceSave(5)] public int Waves = 12;           // Last Stand: waves to survive
+        [SinceSave(5)] public AIDifficulty Horde = AIDifficulty.Normal;     // Last Stand: strength of the attackers
+        [SinceSave(5)] public bool Heroes = true;
+        [SinceSave(5)] public bool Commanders = true;
+        public bool Has(Twist t) => (Twists & t) != 0;
     }
 
     [Serializable]
@@ -57,9 +73,9 @@ namespace RTS.Sim
         public List<ProductionItem>[] Queues = new List<ProductionItem>[7];
         public string[] Ready = new string[7];          // completed structures waiting for placement
         public List<string> Researched = new List<string>();
-        public float[] PowerCharge = new float[6];      // indexed by SupportPowerKind
-        public bool[] PowerOwned = new bool[6];
-        public bool[] PowerReady = new bool[6];
+        public float[] PowerCharge = new float[(int)SupportPowerKind.Count];      // indexed by SupportPowerKind
+        public bool[] PowerOwned = new bool[(int)SupportPowerKind.Count];
+        public bool[] PowerReady = new bool[(int)SupportPowerKind.Count];
         public PlayerStats Stats = new PlayerStats();
         public float LowPowerCooldown, FundsCooldown, AttackCooldown, SiloCooldown;
         public bool HasRadar;
@@ -69,7 +85,27 @@ namespace RTS.Sim
         public float AIAggression = 1f;
         public bool Revealed;               // full map visibility (spectator/cheat/script)
         public int MaxTechTier = 99;        // campaign progression limits available tech
+        [SinceSave(5)] public string Commander;                         // CommanderDef id
+        [SinceSave(5)] public List<int> CommanderPicks = new List<int>();   // 0 or 1 for each tier taken so far
+        [SinceSave(5)] public float BattleXp;                           // value of everything destroyed, earns commander points
+        [SinceSave(5)] public List<int> GrantedPowers = new List<int>();    // support powers that need no building
+        [SinceSave(5)] public Dictionary<string, int> DefaultPaths = new Dictionary<string, int>();     // unit id: path taken without asking
+        [SinceSave(5)] public bool IsHorde;                             // the attackers of a Last Stand: no base, never beaten
+        [SinceSave(5)] public bool Soldier;                             // plays one unit in a teammate's army, has no base
+        [SinceSave(5)] public int SoldierKit;
+        [SinceSave(5)] public int SoldierUnit;
+        [SinceSave(5)] public float RespawnTimer;
         public bool PlayerControlled => IsHuman;
+        public int CommanderPoints
+        {
+            get
+            {
+                if (Commander == null) return 0;
+                int n = 0;
+                foreach (var t in Catalog.CommanderThresholds) if (BattleXp >= t) n++;
+                return n - CommanderPicks.Count;
+            }
+        }
 
         [NonSerialized] public TechModifiers Mods = new TechModifiers();
 
@@ -134,7 +170,9 @@ namespace RTS.Sim
         InsufficientFunds, LowPower, PowerRestored, UnderAttack, HarvesterUnderAttack, SupportPowerReady, SupportPowerLaunched, SupportPowerImpact,
         Captured, Sold, Promoted, OreDelivered, SilosNeeded, MissionMessage, ObjectiveUpdated, Reinforcements, PlayerDefeated,
         GameOver, CannotPlace, UnitLost, BuildingLost, SuperweaponDetected, Healed, Repairing, Paradrop, EmpHit, Crushed, Deployed,
-        CameraPan, CinematicStart, CinematicEnd, TimerStarted, Unloaded, Loaded, BridgeDestroyed, TreeDestroyed, Intercepted, Hint, PlayerLeft
+        CameraPan, CinematicStart, CinematicEnd, TimerStarted, Unloaded, Loaded, BridgeDestroyed, TreeDestroyed, Intercepted, Hint, PlayerLeft,
+        AbilityUsed, PathChosen, Salvaged, WreckLeft, Garrisoned, StormWarning, StormStarted, StormEnded, WaveIncoming, WaveCleared,
+        CommanderPoint, DepositChanged, SoldierReady, ChainLightning
     }
 
     [Serializable]

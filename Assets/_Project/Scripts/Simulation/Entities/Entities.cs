@@ -6,7 +6,8 @@ namespace RTS.Sim
     public enum OrderType
     {
         None, Move, AttackMove, Attack, ForceFireGround, Guard, Patrol, Stop, Harvest, ReturnCargo, Deploy,
-        Enter, Unload, Capture, RepairAtDepot, Rearm, Follow, RepairStructure, Demolish
+        Enter, Unload, Capture, RepairAtDepot, Rearm, Follow, RepairStructure, Demolish,
+        Garrison, UseAbility
     }
 
     public enum Stance { Aggressive, Guard, HoldPosition, HoldFire }
@@ -122,6 +123,18 @@ namespace RTS.Sim
         public bool Selected;          // not used by sim logic; for save convenience only
         public bool Paradropped;
         public int GroupId;
+        // Promotion path, abilities and salvage
+        [SinceSave(5)] public int PathChoice;               // 0 = not chosen yet, else 1 or 2
+        [SinceSave(5)] public float[] ActiveCooldowns = new float[4];   // indexed like AbilitySystem.Of
+        [SinceSave(5)] public bool AutoCast;           // uses its abilities without being told
+        [SinceSave(5)] public float HasteTimer, SmokeTimer, RapidTimer, ChargeTimer, CloakTimer;
+        [SinceSave(5)] public bool DugIn;
+        [SinceSave(5)] public int Salvage;             // gun upgrades taken from wrecks
+        // Direct control: somebody drives this unit in third person
+        [SinceSave(5)] public bool Driven;
+        [SinceSave(5)] public int DriveForward, DriveSide;     // -1, 0 or 1
+        [SinceSave(5)] public bool DriveFire;
+        [SinceSave(5)] public Vec2 DriveAim;
 
         public override bool IsBuilding => false;
         public override float Radius => Def.Radius;
@@ -144,6 +157,8 @@ namespace RTS.Sim
             (Def.Locomotor == Locomotor.Naval || Def.Locomotor == Locomotor.Submarine) ? MoveClass.Naval :
             IsAir ? MoveClass.Air : MoveClass.Vehicle;
         public bool IsArmed => Weapons.Count > 0;
+        public PathDef PathDef => PathChoice == 0 ? null : Catalog.PathsOf(Def)?[PathChoice - 1];
+        public bool NeedsPath => PathChoice == 0 && Rank >= 1 && Catalog.PathsOf(Def) != null;
         public bool IsIdle => CurrentOrder.Type == OrderType.None && !Moving;
     }
 
@@ -179,6 +194,7 @@ namespace RTS.Sim
         public int UnloadingHarvester;
         public bool GateOpen;
         public float GateTimer;
+        [SinceSave(5)] public List<int> Garrison = new List<int>();     // infantry inside, firing out
 
         public override bool IsBuilding => true;
         public override float Radius => Math.Max(W, H) * 0.5f;
@@ -227,6 +243,17 @@ namespace RTS.Sim
         public bool Done;
         public int Id;
         [NonSerialized] public WeaponDef Weapon;
+    }
+
+    /// <summary>What is left of a destroyed vehicle. Ground vehicles that drive over it salvage it.</summary>
+    [Serializable]
+    public class Wreck
+    {
+        public int Id;
+        public Vec2 Pos;
+        public float Facing;
+        public string DefId;
+        public float TimeLeft;
     }
 
     /// <summary>Burning ground left by flame weapons and thermobaric strikes.</summary>

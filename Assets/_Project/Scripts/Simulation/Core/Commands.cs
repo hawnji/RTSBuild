@@ -18,7 +18,7 @@ namespace RTS.Sim
             foreach (var id in ids)
             {
                 var u = _w.GetUnit(id);
-                if (u != null && u.Owner == player && !u.IsInside) l.Add(u);
+                if (u != null && u.Owner == player && !u.IsInside && !u.Driven) l.Add(u);
             }
             return l;
         }
@@ -232,11 +232,79 @@ namespace RTS.Sim
             foreach (var u in Owned(ids, player)) if (u.Id != targetId) _w.Behavior.SetOrder(u, new Order(OrderType.Follow, u.Pos, targetId), false);
         }
 
+        // ------------------------------------------------------------------ Promotions, garrisons and driving
+        public bool ChoosePath(IEnumerable<int> ids, int player, int path, bool always = false)
+        {
+            bool any = false;
+            var p = _w.GetPlayer(player);
+            foreach (var id in ids)
+            {
+                var u = _w.GetUnit(id);
+                if (u == null || u.Owner != player || p == null || path < 1) continue;
+                if (_w.Abilities.ChoosePath(u, path)) any = true;
+                if (always && Catalog.PathsOf(u.Def) != null) p.DefaultPaths[u.DefId] = path;
+            }
+            // The rest of that type follows at once if the choice is meant to last.
+            if (always && any)
+                foreach (var u in _w.UnitsOf(player))
+                    if (u.NeedsPath && p.DefaultPaths.TryGetValue(u.DefId, out int d)) _w.Abilities.ChoosePath(u, d);
+            return any;
+        }
+
+        public void SetAutoCast(IEnumerable<int> ids, int player, bool on)
+        {
+            foreach (var u in Owned(ids, player)) u.AutoCast = on;
+        }
+
+        public void Garrison(IEnumerable<int> ids, int player, int buildingId)
+        {
+            var b = _w.GetBuilding(buildingId);
+            foreach (var u in Owned(ids, player))
+                if (_w.Garrisons.CanEnter(b, u)) _w.Behavior.SetOrder(u, new Order(OrderType.Garrison, b.Center, buildingId), false);
+        }
+
+        public void Evacuate(int buildingId, int player)
+        {
+            var b = _w.GetBuilding(buildingId);
+            if (b != null && b.Owner == player && b.Garrison.Count > 0) _w.Garrisons.Evacuate(b);
+        }
+
+        /// <summary>Units that a person can drive: armed ones, except jets.</summary>
+        public static bool CanDrive(Unit u) => u != null && !u.Dead && u.IsArmed && !u.IsInside && u.Def.Locomotor != Locomotor.Air && !u.Def.Has(UnitAbility.Harvester);
+
+        public bool Drive(int unitId, int player, bool on)
+        {
+            foreach (var o in _w.UnitsOf(player)) if (o.Driven) Release(o);
+            var u = _w.GetUnit(unitId);
+            if (!on || u == null || u.Owner != player || !CanDrive(u)) return !on;
+            _w.Behavior.SetOrder(u, new Order(OrderType.Stop, u.Pos), false);
+            u.Driven = true; u.TargetId = 0;
+            u.DriveForward = 0; u.DriveSide = 0; u.DriveFire = false;
+            u.DriveAim = u.Pos + Vec2.FromAngle(u.TurretFacing) * 5f;
+            return true;
+        }
+
+        public static void Release(Unit u)
+        {
+            if (!u.Driven) return;
+            u.Driven = false; u.DriveFire = false; u.DriveForward = 0; u.DriveSide = 0;
+            u.Moving = false; u.Path.Clear(); u.PathPending = false;
+            u.MoveGoal = u.Pos; u.GuardPos = u.Pos; u.HasGuardPos = true;
+        }
+
+        public void Steer(int unitId, int player, Vec2 aim, int forward, int side, bool fire)
+        {
+            var u = _w.GetUnit(unitId);
+            if (u == null || u.Owner != player || !u.Driven) return;
+            u.DriveAim = aim; u.DriveFire = fire;
+            u.DriveForward = SMath.Clamp(forward, -1, 1); u.DriveSide = SMath.Clamp(side, -1, 1);
+        }
+
         // ------------------------------------------------------------------ Structures
         public void Sell(int buildingId, int player)
         {
             var b = _w.GetBuilding(buildingId);
-            if (b != null && b.Owner == player && b.BuildUp >= 1f) _w.Economy.StartSale(b);
+            if (b != null && b.Owner == player && b.BuildUp >= 1f && b.Def.Role != BuildingRole.Civilian && b.Def.Deposit == DepositKind.None) _w.Economy.StartSale(b);
         }
 
         public void ToggleRepair(int buildingId, int player)

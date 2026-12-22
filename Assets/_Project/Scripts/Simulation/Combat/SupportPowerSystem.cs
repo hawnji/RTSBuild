@@ -58,6 +58,7 @@ namespace RTS.Sim
             var owned = new bool[p.PowerOwned.Length];
             foreach (var b in _w.BuildingsOf(player))
                 if (b.Def.Power_Kind.HasValue && b.BuildUp >= 1f) owned[(int)b.Def.Power_Kind.Value] = true;
+            foreach (int k in p.GrantedPowers) owned[k] = true;
             for (int i = 0; i < owned.Length; i++)
             {
                 if (!owned[i] && p.PowerOwned[i]) { p.PowerCharge[i] = 0; p.PowerReady[i] = false; }
@@ -78,8 +79,8 @@ namespace RTS.Sim
                     if (!p.PowerOwned[i] || p.PowerReady[i]) continue;
                     var kind = (SupportPowerKind)i;
                     if (!_w.Settings.Superweapons && Def(kind).IsSuperweapon) continue;
-                    if (p.LowPower) continue; // charging pauses on low power
-                    if (!HasOperational(p.Id, kind)) continue;
+                    // Charging pauses on low power, except for powers that need no building.
+                    if (!p.GrantedPowers.Contains(i) && (p.LowPower || !HasOperational(p.Id, kind))) continue;
                     p.PowerCharge[i] += dt;
                     if (p.PowerCharge[i] >= Def(kind).ChargeTime)
                     {
@@ -128,7 +129,7 @@ namespace RTS.Sim
             var p = _w.GetPlayer(player);
             if (p == null || !p.PowerReady[(int)kind]) return false;
             var def = Def(kind);
-            if (kind == SupportPowerKind.Paradrop && _w.Fog.Enabled && !_w.Fog.IsExplored(p.Team, Int2.Floor(target))) return false;
+            if ((kind == SupportPowerKind.Paradrop || kind == SupportPowerKind.ArmorDrop) && _w.Fog.Enabled && !_w.Fog.IsExplored(p.Team, Int2.Floor(target))) return false;
             p.PowerReady[(int)kind] = false;
             p.PowerCharge[(int)kind] = 0;
             var s = new PendingStrike { Kind = kind, Target = target, TimeLeft = def.WarningTime, Owner = player };
@@ -136,7 +137,7 @@ namespace RTS.Sim
             if (kind == SupportPowerKind.Bombardment) { s.ShellsLeft = (int)(16 * (1 - s.Reduction * 0.5f)); s.ShellTimer = 0; }
             Pending.Add(s);
             _w.Emit(new SimEvent { Type = SimEventType.SupportPowerLaunched, Player = def.IsSuperweapon ? -1 : player, OtherId = player, Pos = target, Text = kind.ToString(), Value = def.WarningTime });
-            if (kind == SupportPowerKind.SkyeyeReveal) { Resolve(s); Pending.Remove(s); }
+            if (def.WarningTime <= 0) { Resolve(s); Pending.Remove(s); }
             return true;
         }
 
@@ -187,6 +188,65 @@ namespace RTS.Sim
                 case SupportPowerKind.SkyeyeReveal:
                     _w.Fog.RevealZones.Add(new RevealZone { Team = team, Pos = s.Target, Radius = def.Radius, TimeLeft = 25f });
                     _w.Fog.Update();
+                    break;
+                case SupportPowerKind.VoltSurge:
+                    AreaDamage(s.Target, def.Radius, def.Damage, "Arc", s.Owner, 0, false);
+                    _w.Spatial.UnitsNear(s.Target, def.Radius, _units);
+                    foreach (var u in _units)
+                        if (_w.IsEnemy(s.Owner, u.Owner) && u.Def.Category == UnitCategory.Vehicle) u.EmpTimer = Math.Max(u.EmpTimer, 8f);
+                    _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = -1, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
+                    break;
+                case SupportPowerKind.EmberStorm:
+                    AreaDamage(s.Target, def.Radius, def.Damage, "Flame", s.Owner, 0, false);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var at = i == 0 ? s.Target : s.Target + Vec2.FromAngle(i * SMath.TwoPI / 6) * def.Radius * 0.6f;
+                        _w.Fires.Add(new FireZone { Pos = at, Radius = def.Radius * 0.4f, TimeLeft = 12f, Dps = 10f, Owner = s.Owner });
+                    }
+                    _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = -1, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
+                    break;
+                case SupportPowerKind.VeilShroud:
+                case SupportPowerKind.FieldRepair:
+                    _w.Spatial.UnitsNear(s.Target, def.Radius, _units);
+                    foreach (var u in _units)
+                    {
+                        if (!_w.IsAlly(s.Owner, u.Owner)) continue;
+                        if (s.Kind == SupportPowerKind.VeilShroud) u.CloakTimer = Math.Max(u.CloakTimer, 20f);
+                        else u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.5f);
+                    }
+                    if (s.Kind == SupportPowerKind.FieldRepair)
+                    {
+                        _w.Spatial.BuildingsNear(s.Target, def.Radius, _blds);
+                        foreach (var b in _blds) if (_w.IsAlly(s.Owner, b.Owner)) b.Hp = Math.Min(b.MaxHp, b.Hp + b.MaxHp * 0.5f);
+                    }
+                    _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = s.Owner, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
+                    break;
+                case SupportPowerKind.Airstrike:
+                    {
+                        // The bombers come from the owner's side of the map.
+                        var home = _w.GetPlayer(s.Owner)?.StartCell.Center ?? Vec2.Zero;
+                        var along = (s.Target - home).Normalized;
+                        for (int i = -1; i <= 1; i++)
+                        {
+                            var at = s.Target + along * i * def.Radius;
+                            AreaDamage(at, def.Radius, def.Damage, def.Warhead, s.Owner, 0, false);
+                            _w.Emit(new SimEvent { Type = SimEventType.Explosion, Player = s.Owner, Pos = at, Value = 2.2f, Text = "bombard" });
+                        }
+                    }
+                    break;
+                case SupportPowerKind.ArmorDrop:
+                    {
+                        string tank = _w.GetPlayer(s.Owner)?.Faction == FactionId.Alliance ? "ca_sabre" : "id_ravager";
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var c = _w.FindFreeCellNear(s.Target + new Vec2(i * 1.4f - 0.7f, 0), MoveClass.Vehicle, 4);
+                            if (!c.HasValue) continue;
+                            var u = _w.SpawnUnit(tank, s.Owner, c.Value.Center);
+                            u.Paradropped = true;
+                            u.GuardPos = u.Pos; u.HasGuardPos = true;
+                        }
+                        _w.Emit(new SimEvent { Type = SimEventType.Paradrop, Player = s.Owner, Pos = s.Target });
+                    }
                     break;
                 case SupportPowerKind.Paradrop:
                     {

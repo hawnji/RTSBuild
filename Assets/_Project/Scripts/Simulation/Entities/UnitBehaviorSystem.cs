@@ -23,7 +23,7 @@ namespace RTS.Sim
                 if (u.Dead) continue;
                 if (u.IsInside)
                 {
-                    var c = _w.GetUnit(u.CarrierId);
+                    var c = _w.Get(u.CarrierId);
                     if (c == null) { u.CarrierId = 0; continue; }
                     u.Pos = c.Pos; u.PrevPos = c.Pos;
                     continue;
@@ -31,7 +31,10 @@ namespace RTS.Sim
                 Timers(u);
                 _w.Combat.TickWeapons(u, World.Dt);
                 if ((_w.Tick + u.Id) % 8 == 0) Passive(u);
-                Think(u);
+                if (u.ActiveCooldowns.Length > 0 && AbilitySystem.CountOf(u) > 0) _w.Abilities.Tick(u);
+                if (u.Passengers.Count > 0) _w.Garrisons.Update(u);
+                if (u.Driven) _w.Combat.DriveWeapons(u);
+                else Think(u);
             }
         }
 
@@ -40,6 +43,11 @@ namespace RTS.Sim
             float dt = World.Dt;
             if (u.SuppressedTimer > 0) u.SuppressedTimer -= dt;
             if (u.EmpTimer > 0) u.EmpTimer -= dt;
+            if (u.HasteTimer > 0) u.HasteTimer -= dt;
+            if (u.SmokeTimer > 0) u.SmokeTimer -= dt;
+            if (u.RapidTimer > 0) u.RapidTimer -= dt;
+            if (u.ChargeTimer > 0) u.ChargeTimer -= dt;
+            if (u.CloakTimer > 0) u.CloakTimer -= dt;
             if (u.SurfaceTimer > 0) { u.SurfaceTimer -= dt; if (u.SurfaceTimer <= 0) u.Submerged = true; }
             if (u.Rank >= 2 && u.Hp < u.MaxHp && _w.Time - u.LastDamagedTime > 5f) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.01f * dt);
         }
@@ -142,6 +150,8 @@ namespace RTS.Sim
                 case OrderType.RepairAtDepot: RepairAtDepot(u, o.TargetId); break;
                 case OrderType.Follow: Follow(u, o.TargetId); break;
                 case OrderType.Demolish: AttackTarget(u, o.TargetId, true); break;
+                case OrderType.Garrison: Garrison(u, o.TargetId); break;
+                case OrderType.UseAbility: UseAbility(u); break;
                 default: Complete(u); break;
             }
         }
@@ -350,6 +360,34 @@ namespace RTS.Sim
             }
         }
 
+        void Garrison(Unit u, int buildingId)
+        {
+            var b = _w.GetBuilding(buildingId);
+            if (!_w.Garrisons.CanEnter(b, u)) { _w.Movement.Stop(u); Complete(u); return; }
+            if (b.DistanceTo(u.Pos) <= 0.9f) { _w.Garrisons.Enter(b, u); return; }
+            if (!u.Moving || (_w.Tick + u.Id) % 30 == 0) _w.Movement.RequestMove(u, NearestPointOn(b, u.Pos));
+        }
+
+        /// <summary>Walks into range and uses the ability whose number is in Pos2.X.</summary>
+        void UseAbility(Unit u)
+        {
+            var o = u.CurrentOrder;
+            int index = (int)o.Pos2.X;
+            var def = AbilitySystem.Get(u, index);
+            var t = _w.Get(o.TargetId);
+            if (def == null || !AbilitySystem.Ready(u, index) || (def.Target == AbilityTarget.Enemy && t == null)) { Complete(u); return; }
+            var pos = t != null ? t.Pos : o.Pos;
+            if (AbilitySystem.InRange(u, def, pos))
+            {
+                _w.Movement.Stop(u);
+                u.Moving = false;
+                _w.Abilities.Use(u, index, pos, o.TargetId);
+                if (u.CurrentOrder.Type == OrderType.UseAbility) Complete(u);
+                return;
+            }
+            if (!u.Moving || (_w.Tick + u.Id) % 15 == 0) _w.Movement.RequestMove(u, pos);
+        }
+
         Vec2 ShorePointNear(Vec2 p, MoveClass mc)
         {
             var c = _w.FindFreeCellNear(p, mc, 4);
@@ -459,6 +497,7 @@ namespace RTS.Sim
             if (u.AState == AirState.Docked)
             {
                 Rearm(u);
+                if (_w.Field.Storm) return;     // nothing takes off in a storm
                 if (o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard)
                 {
                     if (!needsAmmo || o.Type == OrderType.Move) { _w.ReleasePad(u); u.AState = AirState.TakingOff; if (o.Type == OrderType.Move || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol) _w.Movement.RequestMove(u, o.Pos); }
@@ -513,6 +552,7 @@ namespace RTS.Sim
                     }
                     break;
                 case OrderType.Unload: Unload(u); break;
+                case OrderType.UseAbility: UseAbility(u); break;
                 case OrderType.Rearm: ReturnToPad(u); break;
                 case OrderType.None:
                     if (u.Def.Locomotor == Locomotor.Air)

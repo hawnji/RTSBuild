@@ -55,7 +55,15 @@ namespace RTS.Sim
             if (u == null || u.Faction != p.Faction || u.Tier > p.MaxTechTier) return false;
             if (!HasPrereqs(p.Id, u.Prerequisites)) return false;
             if (!HasTechs(p, u.RequiredTech)) return false;
+            if (u.Deposit != DepositKind.None && !HasDeposit(p.Id, u.Deposit)) return false;
+            if (u.Has(UnitAbility.Hero) && (!_w.Settings.Heroes || _w.CountUnits(p.Id, u.Id) > 0)) return false;
             return true;
+        }
+
+        public bool HasDeposit(int player, DepositKind kind)
+        {
+            foreach (var b in _w.Buildings) if (!b.Dead && b.Owner == player && b.Def.Deposit == kind) return true;
+            return false;
         }
 
         public bool CanBuildStructure(Player p, BuildingDef b)
@@ -122,6 +130,7 @@ namespace RTS.Sim
             else if (Catalog.Unit(defId) != null) ok = CanBuildUnit(p, Catalog.Unit(defId));
             else ok = CanBuildStructure(p, Catalog.Building(defId));
             if (!ok) return false;
+            if (Catalog.Unit(defId)?.Has(UnitAbility.Hero) == true && p.Queues[(int)QueueFor(defId, tech)].Exists(it => it.DefId == defId)) return false;
             int total = 0; foreach (var it in p.Queues[(int)QueueFor(defId, tech)]) total += it.Count;
             return total < MaxQueue;
         }
@@ -205,6 +214,7 @@ namespace RTS.Sim
             }
             if (producers > 1) m *= Math.Min(2.5f, 1f + 0.4f * (producers - 1));
             if (p.LowPower) m *= Math.Max(0.25f, p.PowerRatio);
+            if (_w.Settings.Has(Twist.FastProduction)) m *= 2f;
             return m;
         }
 
@@ -215,6 +225,14 @@ namespace RTS.Sim
             var item = q[0];
             if (item.OnHold) return;
             if ((qt == ProductionQueueType.Structures || qt == ProductionQueueType.Defenses) && p.Ready[(int)qt] != null) return;
+            // A lost deposit ends the work on its units. The money comes back.
+            var special = item.IsTech ? null : Catalog.Unit(item.DefId);
+            if (special != null && special.Deposit != DepositKind.None && !HasDeposit(p.Id, special.Deposit))
+            {
+                p.Credits += item.Paid; p.Stats.CreditsSpent -= item.Paid;
+                q.RemoveAt(0);
+                return;
+            }
             // Validate the producer still exists.
             if (!ProducerAvailable(p, item))
             {
@@ -238,7 +256,6 @@ namespace RTS.Sim
             // Completed
             if (item.IsTech)
             {
-                p.Researched.Add(item.DefId);
                 ApplyResearch(p, item.DefId);
                 q.RemoveAt(0);
                 _w.Emit(new SimEvent { Type = SimEventType.ResearchComplete, Player = p.Id, Text = item.DefId });
@@ -261,8 +278,10 @@ namespace RTS.Sim
             _w.Emit(new SimEvent { Type = SimEventType.ConstructionComplete, Player = p.Id, Text = item.DefId });
         }
 
-        void ApplyResearch(Player p, string techId)
+        /// <summary>Gives a player the effects of a technology or perk.</summary>
+        public void ApplyResearch(Player p, string techId)
         {
+            p.Researched.Add(techId);
             var oldMods = new Dictionary<int, float>();
             foreach (var u in _w.UnitsOf(p.Id)) oldMods[u.Id] = p.Mods.UnitMult(TechEffectKind.HealthMult, u.Def);
             var oldB = new Dictionary<int, float>();
@@ -385,6 +404,7 @@ namespace RTS.Sim
             {
                 if (b.Dead || b.Owner != playerId) continue;
                 if (b.IsWallLike && def.Role != BuildingRole.Wall && def.Role != BuildingRole.Gate) continue;
+                if (b.Def.Role == BuildingRole.Civilian) continue;
                 if (b.DistanceTo(center) - Math.Max(w, h) * 0.5f <= reach) return true;
             }
             return false;

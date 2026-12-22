@@ -22,7 +22,7 @@ namespace RTS.Sim
         public static MapSpec Find(string id)
         {
             foreach (var m in Skirmish) if (m.Id == id) return m;
-            return null;
+            return RandomMap.Find(id);
         }
 
         static MapFeature F(FeatureKind k, float r, params Vec2[] pts) => MapFeature.Make(k, r, pts);

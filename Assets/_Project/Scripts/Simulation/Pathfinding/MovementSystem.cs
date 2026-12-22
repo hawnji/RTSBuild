@@ -19,6 +19,7 @@ namespace RTS.Sim
             goal = new Vec2(SMath.Clamp(goal.X, 1, _w.Map.Width - 1.01f), SMath.Clamp(goal.Y, 1, _w.Map.Height - 1.01f));
             u.MoveGoal = goal;
             u.Moving = true;
+            u.DugIn = false;
             u.PathPending = !u.IsAir;
             u.Path.Clear();
             u.PathIndex = 0;
@@ -55,6 +56,10 @@ namespace RTS.Sim
             if (p != null) s *= p.Mods.UnitMult(TechEffectKind.SpeedMult, u.Def);
             if (u.SuppressedTimer > 0) s *= 0.55f;
             if (u.Rank >= 2) s *= 1.1f;
+            if (u.PathChoice != 0) s *= u.PathDef.Speed;
+            if (u.ChargeTimer > 0) s *= 1.8f; else if (u.HasteTimer > 0) s *= 1.6f;
+            if (u.IsAir) { if (_w.Field.Storm) s *= 0.6f; }
+            else if (!u.Def.Has(UnitAbility.Harvester) && _w.Field.Crystal(u.Pos)) s *= 0.55f;
             return s;
         }
 
@@ -64,6 +69,7 @@ namespace RTS.Sim
             if (u.Disabled && u.Def.Category != UnitCategory.Infantry) { u.Speed = 0; return; }
             var mc = u.MoveClass;
             int team = _w.TeamOf(u.Owner);
+            if (u.Driven) { DriveSurface(u, mc, team); return; }
             if (!u.Moving) { Separate(u, mc, team, false); u.Speed = 0; return; }
 
             if (u.PathPending)
@@ -122,7 +128,46 @@ namespace RTS.Sim
                 u.PathPending = true;
             }
 
-            if (u.Def.CanCrush) Crush(u);
+            if (Crushes(u)) Crush(u);
+        }
+
+        static bool Crushes(Unit u) => u.Def.CanCrush || u.ChargeTimer > 0;
+
+        /// <summary>
+        /// Somebody drives this unit. Vehicles and ships have a throttle and a wheel; people on foot walk towards the
+        /// aim point and sideways.
+        /// </summary>
+        void DriveSurface(Unit u, MoveClass mc, int team)
+        {
+            var cell = Int2.Floor(u.Pos);
+            float top = u.DugIn ? 0 : SpeedOf(u) * _w.Map.SpeedMultiplier(cell.X, cell.Y, mc);
+            Vec2 step;
+            if (mc == MoveClass.Foot)
+            {
+                var dir = DriveDirection(u);
+                u.Speed = dir == Vec2.Zero ? 0 : top;
+                step = dir * u.Speed * World.Dt;
+            }
+            else
+            {
+                float turn = u.DugIn ? 0 : u.Def.TurnRate * 0.55f * World.Dt;
+                u.Facing = SMath.WrapAngle(u.Facing - u.DriveSide * turn * (u.DriveForward < 0 ? -1 : 1));
+                float want = u.DriveForward > 0 ? top : u.DriveForward < 0 ? -top * 0.55f : 0;
+                u.Speed = SMath.MoveTowards(u.Speed, want, SpeedOf(u) * (want == 0 ? 3f : 2f) * World.Dt);
+                step = Vec2.FromAngle(u.Facing) * u.Speed * World.Dt;
+            }
+            u.Moving = u.DriveForward != 0 || u.DriveSide != 0;
+            step += Separation(u, mc, team) * World.Dt;
+            if (step.SqrLength > 1e-7f && !TryMove(u, step, mc, team)) u.Speed = 0;
+            if (Crushes(u)) Crush(u);
+        }
+
+        static Vec2 DriveDirection(Unit u)
+        {
+            if (u.DriveForward == 0 && u.DriveSide == 0) return Vec2.Zero;
+            var ahead = (u.DriveAim - u.Pos).Normalized;
+            var right = new Vec2(ahead.Y, -ahead.X);
+            return (ahead * u.DriveForward + right * u.DriveSide).Normalized;
         }
 
         void Arrive(Unit u)
@@ -186,11 +231,13 @@ namespace RTS.Sim
 
         void Crush(Unit u)
         {
-            _w.Spatial.UnitsNear(u.Pos, 0.45f, _near);
+            bool light = u.ChargeTimer > 0 || u.PathDef?.CrushesLight == true;
+            _w.Spatial.UnitsNear(u.Pos, light ? 1.0f : 0.45f, _near);
             for (int i = 0; i < _near.Count; i++)
             {
                 var o = _near[i];
-                if (o.Def.Crushable && _w.IsEnemy(u.Owner, o.Owner) && !o.Dead && u.Speed > 0.3f)
+                bool under = o.Def.Crushable ? u.ChargeTimer > 0 || Vec2.SqrDistance(o.Pos, u.Pos) <= 0.2025f : light && o.Def.Category == UnitCategory.Vehicle && o.Armor == ArmorType.Light;
+                if (under && _w.IsEnemy(u.Owner, o.Owner) && !o.Dead && Math.Abs(u.Speed) > 0.3f)
                 {
                     _w.Emit(new SimEvent { Type = SimEventType.Crushed, Player = o.Owner, EntityId = o.Id, Pos = o.Pos });
                     _w.Kill(o, u.Id);
@@ -207,7 +254,9 @@ namespace RTS.Sim
             {
                 u.Height = SMath.MoveTowards(u.Height, 0, 3f * World.Dt);
                 u.Speed = 0;
-                if (u.Moving) u.AState = AirState.TakingOff;
+                if (_w.Field.Storm) return;
+                if (u.Driven && u.DriveForward == 0 && u.DriveSide == 0) return;
+                if (u.Moving || u.Driven) { if (u.Driven) _w.ReleasePad(u); u.AState = AirState.TakingOff; }
                 return;
             }
             if (u.AState == AirState.TakingOff)
@@ -235,7 +284,13 @@ namespace RTS.Sim
             u.Height = SMath.MoveTowards(u.Height, cruise, 2f * World.Dt);
             if (heli)
             {
-                if (u.Moving)
+                if (u.Driven)
+                {
+                    var dir = DriveDirection(u);
+                    u.Speed = SMath.MoveTowards(u.Speed, dir == Vec2.Zero ? 0 : speed, speed * 2f * World.Dt);
+                    u.Pos += dir * u.Speed * World.Dt;
+                }
+                else if (u.Moving)
                 {
                     var to = u.MoveGoal - u.Pos;
                     float d = to.Length;

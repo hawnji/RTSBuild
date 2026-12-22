@@ -83,6 +83,7 @@ namespace RTS.Sim
             _stamp++;
             Version++;
             foreach (var p in _w.Players) EnsureTeam(p.Team);
+            float groundFactor = _w.Field.SightFactor(false), airFactor = _w.Field.SightFactor(true);
             foreach (var u in _w.Units)
             {
                 if (u.Dead || u.IsInside) continue;
@@ -91,8 +92,10 @@ namespace RTS.Sim
                 var f = _teams[p.Team];
                 float sight = u.Def.Sight * p.Mods.UnitMult(TechEffectKind.SightMult, u.Def);
                 if (u.IsAir && u.AState == AirState.Flying) sight += 1;
+                if (u.PathChoice != 0) sight += u.PathDef.Sight;
+                sight *= u.IsAir ? airFactor : groundFactor;
                 Stamp(f, u.Pos, sight, false);
-                if (u.Def.Has(UnitAbility.Detector)) Stamp(f, u.Pos, sight * 0.8f, true);
+                if (u.Def.Has(UnitAbility.Detector) || u.PathDef?.Detects == true) Stamp(f, u.Pos, sight * 0.8f, true);
             }
             foreach (var b in _w.Buildings)
             {
@@ -100,7 +103,7 @@ namespace RTS.Sim
                 var p = _w.GetPlayer(b.Owner);
                 if (p == null || p.IsNeutral) continue;
                 var f = _teams[p.Team];
-                Stamp(f, b.Center, b.Def.Sight + Math.Max(b.W, b.H) * 0.5f, false);
+                Stamp(f, b.Center, b.Def.Sight * groundFactor + Math.Max(b.W, b.H) * 0.5f, false);
                 if (b.Def.DetectRadius > 0 && b.Operational) Stamp(f, b.Center, b.Def.DetectRadius, true);
                 if (b.Def.RevealRadius > 0 && b.Operational) Stamp(f, b.Center, b.Def.RevealRadius, false);
             }

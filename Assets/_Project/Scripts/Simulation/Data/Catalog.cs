@@ -9,7 +9,7 @@ namespace RTS.Sim
     /// research and support powers. Definitions are plain serializable classes so they can be exported to
     /// ScriptableObjects in the Unity editor (RTS ▸ Export Definition Assets) and overridden from there.
     /// </summary>
-    public static class Catalog
+    public static partial class Catalog
     {
         public static readonly Dictionary<string, WarheadDef> Warheads = new Dictionary<string, WarheadDef>();
         public static readonly Dictionary<string, WeaponDef> Weapons = new Dictionary<string, WeaponDef>();
@@ -31,9 +31,13 @@ namespace RTS.Sim
             BuildDominionUnits();
             BuildBuildings();
             BuildNeutral();
+            BuildSpecialUnits();
             BuildTechs();
             BuildPowers();
+            BuildSpecialPowers();
             BuildFactions();
+            BuildAbilities();
+            BuildCommanders();
         }
 
         public static UnitDef Unit(string id) { EnsureBuilt(); return Units.TryGetValue(id, out var d) ? d : null; }

@@ -10,7 +10,7 @@ namespace RTS.Sim
     /// retreat and repair, support power usage, and 2v2 team coordination via <see cref="TeamBlackboard"/>.
     /// It acts only through <see cref="Commands"/>, exactly like a human player.
     /// </summary>
-    public class SkirmishAI : IAIController
+    public partial class SkirmishAI : IAIController
     {
         enum Role { Rally, Defense, Attack, Harass, Scout, Air, Naval, Retreat, Escort }
 
@@ -98,6 +98,7 @@ namespace RTS.Sim
                 ManageAir();
                 ManageNaval();
                 Retreat();
+                ManageField();
             }
             if (t >= _nextPowers) { _nextPowers = t + 3f; UsePowers(); }
         }
@@ -473,6 +474,7 @@ namespace RTS.Sim
                     else if (u.Has(UnitAbility.HealInfantry)) w = InfantryCount() > 6 ? 0.3f : 0.02f;
                     else if (u.Has(UnitAbility.RepairVehicles) || u.Has(UnitAbility.RepairNaval)) w = 0.15f;
                     else if (u.Has(UnitAbility.Recon)) w = Profile.ScoutInterval > 0 && _w.UnitsOf(PlayerId).Count(x => x.Def.Has(UnitAbility.Recon)) == 0 ? 0.6f : 0.01f;
+                    else if (u.Deposit != DepositKind.None) w = _w.CountUnits(PlayerId, u.Id) == 0 ? 0.8f : 0.03f;
                     else if (u.Has(UnitAbility.Transport)) w = 0.05f;
                     else w = 0.05f;
                     opts.Add((u, w));
@@ -488,6 +490,7 @@ namespace RTS.Sim
                 if (u.Cost > me.Credits) w *= 0.3f;
                 if (u.Model == "inf_rifle") w *= 1.4f;
                 if (u.Model == "tank_mbt") w *= 1.6f;
+                if (u.Has(UnitAbility.Hero)) w *= 2f;
                 opts.Add((u, w));
             }
             return Pick(opts);
@@ -769,7 +772,7 @@ namespace RTS.Sim
             int targetOwner = board.TargetOwner;
             if (targetOwner < 0 || _w.GetPlayer(targetOwner).Defeated || _w.Time - board.TargetSetTime > 300)
             {
-                var enemies = _w.Players.Where(p => !p.IsNeutral && !p.Defeated && _w.IsEnemy(PlayerId, p.Id)).ToList();
+                var enemies = _w.Players.Where(p => !p.IsNeutral && !p.Defeated && !p.Soldier && _w.IsEnemy(PlayerId, p.Id)).ToList();
                 if (enemies.Count == 0) return;
                 targetOwner = enemies.OrderBy(p => Vec2.Distance(p.StartCell.Center, _baseCenter)).First().Id;
                 board.TargetOwner = targetOwner; board.TargetSetTime = _w.Time;
@@ -1038,6 +1041,7 @@ namespace RTS.Sim
                             if (kb != null) _w.Commands.LaunchPower(PlayerId, kind, kb.Pos + (_baseCenter - kb.Pos).Normalized * 4f);
                         }
                         break;
+                    default: UseSpecialPower(kind, def); break;
                 }
             }
         }

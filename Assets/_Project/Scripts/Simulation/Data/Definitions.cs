@@ -33,10 +33,19 @@ namespace RTS.Sim
     public enum UnitAbility
     {
         None, Harvester, DeployToHQ, CaptureRepair, HealInfantry, RepairVehicles, Transport,
-        Stealth, Detector, Demolition, Recon, Submerge, RepairNaval, Paradrop, EmpShot
+        Stealth, Detector, Demolition, Recon, Submerge, RepairNaval, Paradrop, EmpShot, Hero
     }
 
-    public enum SupportPowerKind { OrbitalLance, HammerfallMissile, EmpPulse, Bombardment, SkyeyeReveal, Paradrop }
+    public enum SupportPowerKind
+    {
+        OrbitalLance, HammerfallMissile, EmpPulse, Bombardment, SkyeyeReveal, Paradrop,
+        VoltSurge, EmberStorm, VeilShroud,          // granted by holding a special deposit
+        Airstrike, FieldRepair, ArmorDrop,          // granted by a commander or won in a War Run
+        Count
+    }
+
+    /// <summary>Special aurite. Holding a deposit unlocks a unit and a support power.</summary>
+    public enum DepositKind { None, Volt, Ember, Veil }
 
     public enum TechEffectKind
     {
@@ -83,6 +92,7 @@ namespace RTS.Sim
         public bool RequiresPower;           // structure weapons only
         public bool Turreted = true;         // can aim without turning the chassis
         public int AmmoCost = 0;             // ammunition used per shot (aircraft)
+        public int Chain;                    // lightning: jumps to this many more enemies nearby
     }
 
     [Serializable]
@@ -122,6 +132,8 @@ namespace RTS.Sim
         public string Hotkey;
         public float CruiseHeight;
         public string DeploysInto;
+        public DepositKind Deposit;      // special deposit the owner has to hold to build this unit
+        public List<string> Actives = new List<string>();   // abilities used with a button (AbilityDef ids)
         public string Role => Category.ToString();
 
         public bool Has(UnitAbility a) => Abilities.Contains(a);
@@ -177,6 +189,8 @@ namespace RTS.Sim
         public bool Buildable = true;    // false for civilian/tech structures
         public float AntiSuperweapon;    // countermeasure strength (0..1 damage reduction / intercept)
         public float CountermeasureRadius;
+        public DepositKind Deposit;      // special aurite this structure draws from
+        public int GarrisonSlots;        // infantry that can fire out of this structure
         public string Hotkey;
         public ProductionQueueType Queue => Role == BuildingRole.Defense || Role == BuildingRole.Wall || Role == BuildingRole.Gate
             ? ProductionQueueType.Defenses : ProductionQueueType.Structures;

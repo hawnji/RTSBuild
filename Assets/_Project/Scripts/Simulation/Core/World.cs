@@ -42,6 +42,12 @@ namespace RTS.Sim
         public EconomySystem Economy;
         public ProductionSystem Production;
         public SupportPowerSystem Powers;
+        public AbilitySystem Abilities;
+        public CommanderSystem Commanders;
+        public GarrisonSystem Garrisons;
+        public BattlefieldSystem Field;
+        public HordeSystem Horde;
+        public SoldierSystem Soldiers;
         public VictorySystem Victory;
         public Commands Commands;
         /// <summary>Orders from the person at the keyboard. In an online match they are sent to every PC first.</summary>
@@ -66,6 +72,12 @@ namespace RTS.Sim
             Economy = new EconomySystem(this);
             Production = new ProductionSystem(this);
             Powers = new SupportPowerSystem(this);
+            Abilities = new AbilitySystem(this);
+            Commanders = new CommanderSystem(this);
+            Garrisons = new GarrisonSystem(this);
+            Field = new BattlefieldSystem(this);
+            Horde = new HordeSystem(this);
+            Soldiers = new SoldierSystem(this);
             Victory = new VictorySystem(this);
             Commands = new Commands(this);
             Orders = new PlayerOrders(this);
@@ -190,6 +202,7 @@ namespace RTS.Sim
                 Economy.RecalculatePlayer(newOwner);
                 Powers.OnBuildingAdded(b);
                 Powers.RefreshOwnership(old);
+                if (b.Def.Deposit != DepositKind.None) Emit(new SimEvent { Type = SimEventType.DepositChanged, Player = newOwner, OtherId = old, EntityId = b.Id, Pos = b.Center, Text = b.DefId });
             }
             else if (e is Unit u)
             {
@@ -241,11 +254,13 @@ namespace RTS.Sim
                 {
                     if (e.IsBuilding) kp.Stats.BuildingsKilled++; else kp.Stats.UnitsKilled++;
                     Combat.GrantXp(killer, e);
+                    Commanders.AddXp(kp, e);
                 }
             }
             if (e is Building b)
             {
                 RemoveBuildingFootprint(b);
+                if (b.Garrison.Count > 0) Garrisons.Evacuate(b, 0.5f);
                 if (victimOwner != null) victimOwner.Stats.BuildingsLost++;
                 // Release docked aircraft
                 foreach (var padId in b.Pads)
@@ -300,9 +315,11 @@ namespace RTS.Sim
                 u.Passengers.Clear();
                 if (u.CarrierId != 0)
                 {
-                    var c = GetUnit(u.CarrierId);
-                    if (c != null) c.Passengers.Remove(u.Id);
+                    var c = Get(u.CarrierId);
+                    if (c is Unit cu) cu.Passengers.Remove(u.Id);
+                    else if (c is Building cb) Garrisons.Remove(cb, u);
                 }
+                Field.LeaveWreck(u);
             }
         }
 
@@ -366,6 +383,9 @@ namespace RTS.Sim
             Combat.UpdateProjectiles();
             Combat.UpdateFires();
             Powers.Update();
+            Field.Update();
+            Horde.Update();
+            Soldiers.Update();
             if (Tick % 3 == 0) Fog.Update();
             FlushDead();
             Victory.Update();
