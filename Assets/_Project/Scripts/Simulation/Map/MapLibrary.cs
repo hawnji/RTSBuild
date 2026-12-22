@@ -37,7 +37,7 @@ namespace RTS.Sim
                 {
                     Id = "twin_rivers", Name = "Twin Rivers", MaxPlayers = 2, Width = 96, Height = 96, Theme = MapTheme.Temperate, Seed = 101,
                     Symmetry = Symmetry.Rotational2, ForestDensity = 0.09f, Roughness = 0.03f,
-                    Description = "Two rivers split the valley. Three bridges and a shallow ford decide the flow of battle; a rich crystal field sits in no-man's-land."
+                    Description = "A river splits the valley. Two bridges with shallow fords beside them decide the flow of battle; a rich crystal field sits in no-man's-land."
                 };
                 var river = F(FeatureKind.River, 0, V(0, 30), V(20, 36), V(40, 44), V(56, 52), V(76, 60), V(96, 66));
                 river.Width = 4; river.BridgeAt.AddRange(new[] { 2, 4 });
