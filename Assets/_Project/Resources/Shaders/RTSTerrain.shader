@@ -13,7 +13,6 @@ Shader "RTS/Terrain"
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
-        PackageRequirements { "com.unity.render-pipelines.universal" }
         Pass
         {
             Tags { "LightMode"="UniversalForward" }

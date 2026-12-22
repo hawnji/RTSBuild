@@ -6,7 +6,6 @@ Shader "RTS/Water"
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-50" }
-        PackageRequirements { "com.unity.render-pipelines.universal" }
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
         Pass
