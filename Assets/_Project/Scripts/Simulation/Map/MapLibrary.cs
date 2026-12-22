@@ -111,7 +111,7 @@ namespace RTS.Sim
                     Symmetry = Symmetry.Rotational2, ForestDensity = 0.08f, Roughness = 0.03f,
                     Description = "A wide sea channel separates the coasts. A causeway and a ford offer land routes; navies rule the strait."
                 };
-                var sea = new MapFeature { Kind = FeatureKind.River, Width = 18, Points = { V(-4, 54), V(30, 50), V(56, 48), V(82, 46), V(116, 42) } };
+                var sea = new MapFeature { Kind = FeatureKind.River, Width = 18, Points = { V(-4, 54), V(30, 50), V(82, 46), V(116, 42) } };
                 sea.BridgeAt.Add(2);
                 m.Add(sea);
                 m.Add(new MapFeature { Kind = FeatureKind.Ford, Width = 4, Points = { V(92, 38), V(94, 56) } });

@@ -83,7 +83,7 @@ namespace RTS.Client
                 int i = _mb.V.Count;
                 _mb.V.Add(G(k.A - n)); _mb.V.Add(G(k.A + n)); _mb.V.Add(G(k.B + n)); _mb.V.Add(G(k.B - n));
                 _mb.UV.Add(new Vector2(0, -1)); _mb.UV.Add(new Vector2(0, 1)); _mb.UV.Add(new Vector2(0, 1)); _mb.UV.Add(new Vector2(0, -1));
-                Color32 c = new Color(0.09f, 0.07f, 0.05f, a);
+                Color32 c = _m.Theme == MapTheme.Winter ? new Color(0.42f, 0.46f, 0.54f, a * 0.9f) : new Color(0.09f, 0.07f, 0.05f, a);
                 for (int v = 0; v < 4; v++) { _mb.C.Add(c); _mb.N.Add(Vector3.up); _mb.UV1.Add(Vector2.zero); }
                 _mb.T.Add(i); _mb.T.Add(i + 1); _mb.T.Add(i + 2); _mb.T.Add(i); _mb.T.Add(i + 2); _mb.T.Add(i + 3);
             }

@@ -289,9 +289,15 @@ namespace RTS.Client
                         {
                             float deck = Mathf.Max(_m.LevelAt(x, y) * Conv.LevelHeight + 0.1f, gh + 0.05f);
                             var wood = Palette.TerrainColor(Terrain.Bridge, _m.Theme);
-                            bool horiz = IsBridge(x - 1, y) || IsBridge(x + 1, y) || !(IsBridge(x, y - 1) || IsBridge(x, y + 1));
+                            bool horiz = BridgeAlongX(x, y);
                             if (Piece("bridge_deck", 0, new Vector3(gx, deck + 0.035f, gy), horiz ? 0f : 90f, 1f, wood, wood))
                             {
+                                // railings only where the deck ends over water
+                                for (int s = 0; s < 4; s++)
+                                {
+                                    var nb = _m.Get(x + (s == 1 ? 1 : s == 3 ? -1 : 0), y + (s == 0 ? 1 : s == 2 ? -1 : 0));
+                                    if (nb == Terrain.Water || nb == Terrain.Shallow) Piece("bridge_rail", 0, new Vector3(gx, deck + 0.035f, gy), s * 90f, 1f, wood, wood);
+                                }
                                 if (((horiz ? x : y) & 1) == 0) Piece("bridge_pier", 0, new Vector3(gx, deck - 0.03f, gy), horiz ? 0f : 90f, 1f, wood, wood);
                                 break;
                             }
@@ -370,6 +376,30 @@ namespace RTS.Client
                     if (_m.InBounds(x + dx, y + dy) && IsWet(_m.Get(x + dx, y + dy)) && _m.LevelAt(x + dx, y + dy) <= _m.LevelAt(x, y))
                         return _m.LevelAt(x + dx, y + dy);
             return -1;
+        }
+
+        readonly HashSet<int> _bridgeSeen = new HashSet<int>();
+        readonly Queue<Int2> _bridgeOpen = new Queue<Int2>();
+
+        /// <summary>Which way traffic crosses the whole bridge this cell belongs to: it meets land at its ends and water
+        /// along its sides.</summary>
+        bool BridgeAlongX(int x, int y)
+        {
+            _bridgeSeen.Clear(); _bridgeOpen.Clear();
+            _bridgeOpen.Enqueue(new Int2(x, y)); _bridgeSeen.Add(y * _m.Width + x);
+            int score = 0;
+            while (_bridgeOpen.Count > 0 && _bridgeSeen.Count < 600)
+            {
+                var c = _bridgeOpen.Dequeue();
+                for (int s = 0; s < 4; s++)
+                {
+                    int nx = c.X + (s == 0 ? 1 : s == 1 ? -1 : 0), ny = c.Y + (s == 2 ? 1 : s == 3 ? -1 : 0);
+                    if (!_m.InBounds(nx, ny)) continue;
+                    if (IsBridge(nx, ny)) { if (_bridgeSeen.Add(ny * _m.Width + nx)) _bridgeOpen.Enqueue(new Int2(nx, ny)); }
+                    else score += (s < 2) == !IsWet(_m.Get(nx, ny)) ? 1 : -1;
+                }
+            }
+            return score >= 0;
         }
 
         bool IsBridge(int x, int y) => _m.Get(x, y) == Terrain.Bridge;

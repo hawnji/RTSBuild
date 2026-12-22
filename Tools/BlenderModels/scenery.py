@@ -275,15 +275,20 @@ def ore_vent(seed):
 def bridge_deck(seed):
     plank = mat("plank", (0.45, 0.36, 0.26), 0.9)
     beam = mat("beam", (0.32, 0.25, 0.18), 0.9)
-    steel = mat("bridge_steel", (0.4, 0.42, 0.44), 0.5, 0.6)
-    box((1.02, 0.9, 0.06), (0, 0, -0.03), beam, bevel=0.005, name="deck_base")
+    box((1.02, 1.02, 0.06), (0, 0, -0.03), beam, bevel=0.005, name="deck_base")
     for k in range(8):
-        box((0.12, 0.88, 0.025), (-0.44 + k * 0.126, 0, 0.012), plank, bevel=0, name="plank")
-    for s in (-1, 1):
-        box((1.02, 0.06, 0.08), (0, s * 0.46, -0.04), steel, bevel=0.006, name="girder")
-        box((1.02, 0.03, 0.03), (0, s * 0.46, 0.15), steel, bevel=0.004, name="rail")
-        for x in (-0.38, 0.0, 0.38):
-            box((0.03, 0.03, 0.15), (x, s * 0.46, 0.07), steel, bevel=0.004, name="post")
+        box((0.12, 1.0, 0.025), (-0.44 + k * 0.126, 0, 0.012), plank, bevel=0, name="plank")
+
+
+@scenery("bridge_rail")
+def bridge_rail(seed):
+    """Railing for one open edge of a bridge cell (the +Y side)."""
+    steel = mat("bridge_steel", (0.4, 0.42, 0.44), 0.5, 0.6)
+    box((1.02, 0.06, 0.1), (0, 0.48, -0.04), steel, bevel=0.006, name="girder")
+    for z in (0.09, 0.16):
+        box((1.02, 0.025, 0.025), (0, 0.48, z), steel, bevel=0, name="rail")
+    for x in (-0.38, 0.0, 0.38):
+        box((0.035, 0.035, 0.17), (x, 0.48, 0.08), steel, bevel=0.004, name="post")
 
 
 @scenery("bridge_pier")
@@ -294,4 +299,4 @@ def bridge_pier(seed):
 
 
 VARIANTS = {"tree_broad": 3, "tree_pine": 3, "tree_palm": 2, "tree_dead": 2, "bush": 2, "grass_tuft": 2, "cactus": 2, "rock": 3, "boulder_pile": 2,
-            "mountain": 3, "cliff_rock": 2, "rubble": 2, "ore_gold": 3, "ore_aurite": 3, "ore_vent": 1, "bridge_deck": 1, "bridge_pier": 1}
+            "mountain": 3, "cliff_rock": 2, "rubble": 2, "ore_gold": 3, "ore_aurite": 3, "ore_vent": 1, "bridge_deck": 1, "bridge_rail": 1, "bridge_pier": 1}

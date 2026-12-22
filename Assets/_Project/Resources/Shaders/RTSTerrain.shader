@@ -60,7 +60,10 @@ Shader "RTS/Terrain"
             {
                 float2 uv = i.wpos.xz * _TexScale;
                 float2 dx = ddx(uv), dy = ddy(uv);
-                float2 uvM = uv * 0.17 + 0.37;
+                // second copy of each texture, turned and at another size: averaged with the first it hides the repeat
+                float2 uvM = float2(uv.x * 0.82 - uv.y * 0.57, uv.y * 0.82 + uv.x * 0.57) * 0.61 + 0.37;
+                float2 dxM = float2(dx.x * 0.82 - dx.y * 0.57, dx.y * 0.82 + dx.x * 0.57) * 0.61, dyM = float2(dy.x * 0.82 - dy.y * 0.57, dy.y * 0.82 + dy.x * 0.57) * 0.61;
+                float flatten = saturate((max(length(dx), length(dy)) - 0.006) / 0.012) * 0.6;   // calmer when zoomed out
 
                 // Smooth 3x3 weights, with the lookup position bent by noise, turn cell staircases into natural edges.
                 float4 warp = RtsNoise(i.wpos.xz * 0.11);
@@ -91,8 +94,8 @@ Shader "RTS/Terrain"
                     [branch] if (id[k] >= 0 && wt[k] > 0.02)
                     {
                         float4 t = Layer(id[k], uv, dx, dy);
-                        float3 macro = Layer(id[k], uvM, dx * 0.17, dy * 0.17).rgb * 2.0;
-                        col[k] = t.rgb * 2.0 * lerp(1.0, macro, 0.15) * RtsToLinear(_LayerColors[id[k]].rgb);
+                        float3 t2 = Layer(id[k], uvM, dxM, dyM).rgb;
+                        col[k] = lerp(lerp(t.rgb, t2, 0.5) * 2.0, 0.92, flatten) * RtsToLinear(_LayerColors[id[k]].rgb);
                         hs[k] = wt[k] * 1.6 + t.a * 0.5;
                         if (hs[k] > best) { best = hs[k]; bi = k; }
                     }

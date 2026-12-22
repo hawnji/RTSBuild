@@ -116,7 +116,7 @@ namespace RTS.Client
             {
                 var d = Random.insideUnitSphere; d.y = Mathf.Abs(d.y) * 0.7f + 0.35f;
                 float g = Random.Range(0.10f, 0.22f);
-                Emit(p + d * 0.25f * size, d * (0.7f + size * 0.55f), 1.5f + Random.value * 1.4f + size * 0.25f, 0.26f * size + 0.12f, new Color(g, g * 0.94f, g * 0.88f, 0.85f), new Color(0.32f, 0.31f, 0.30f, 0f), false, size * 0.42f, -0.35f, 1.4f, Puff, 0.05f + Random.value * 0.15f);
+                Emit(p + d * 0.25f * size, d * (0.7f + size * 0.55f), 1.1f + Random.value * 1.1f + Mathf.Min(size, 2f) * 0.2f, 0.2f * Mathf.Min(size, 2f) + 0.12f, new Color(g + 0.05f, g * 0.96f + 0.05f, g * 0.92f + 0.05f, 0.6f), new Color(0.40f, 0.39f, 0.37f, 0f), false, Mathf.Min(size, 1.8f) * 0.3f, -0.35f, 1.4f, Puff, 0.05f + Random.value * 0.15f);
             }
             // sparks
             for (int i = 0; i < N((int)(5 + size * 7)); i++)
@@ -351,6 +351,7 @@ namespace RTS.Client
         static void PushBillboard(MeshBuilder mb, Camera cam, Vector3 p, float s, Color c, byte kind = Plain, float seed = 0, float age = 0)
         {
             s *= SoftBillboard;
+            p -= cam.transform.forward * Mathf.Min(s * 0.8f, 2.5f);      // towards the camera, so the ground does not slice through the glow
             var r = cam.transform.right * s; var u = cam.transform.up * s;
             Color32 cc = c;
             int i = mb.V.Count;
