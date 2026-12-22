@@ -27,10 +27,14 @@ namespace RTS.Client
             float h = m.Level[i] * Conv.LevelHeight;
             var t = m.Cells[i];
             if (t == Terrain.Water) h -= 0.45f;
-            else if (t == Terrain.Shallow) h -= 0.12f;
+            else if (t == Terrain.Shallow) h -= 0.2f;
+            else if (t == Terrain.Bridge) h -= 0.45f;
             else if (t == Terrain.Mountain) h += 0.9f;
             return h;
         }
+
+        static bool Is(MapData m, int x, int y) => m.InBounds(x, y) && m.Get(x, y) == Terrain.Bridge;
+        static bool Dry(MapData m, int x, int y) => m.InBounds(x, y) && !TerrainRenderer.IsWet(m.Get(x, y));
 
         public void Rebuild(MapData m)
         {
@@ -39,7 +43,9 @@ namespace RTS.Client
                 {
                     float a = CellH(m, x - 1, y - 1), b = CellH(m, x, y - 1), c = CellH(m, x - 1, y), d = CellH(m, x, y);
                     float h = (a + b + c + d) * 0.25f;
-                    // Keep plateau tops flat: a vertex touching only same-level land takes that level exactly.
+                    // The banks stay level where a bridge lands, so its deck meets the road.
+                    if ((Is(m, x - 1, y - 1) || Is(m, x, y - 1) || Is(m, x - 1, y) || Is(m, x, y)) && (Dry(m, x - 1, y - 1) || Dry(m, x, y - 1) || Dry(m, x - 1, y) || Dry(m, x, y)))
+                        h = Mathf.Max(h, m.LevelAt(Mathf.Clamp(x, 0, W - 1), Mathf.Clamp(y, 0, H - 1)) * Conv.LevelHeight - 0.02f);
                     _v[y * (W + 1) + x] = h;
                 }
         }
@@ -206,12 +212,13 @@ namespace RTS.Client
             for (int y = c.Y0; y < y1; y++)
                 for (int x = c.X0; x < x1; x++)
                 {
-                    var t = _m.Cells[y * _m.Width + x];
-                    if (t != Terrain.Water && t != Terrain.Shallow && t != Terrain.Bridge) continue;
-                    float wy = _m.LevelAt(x, y) * Conv.LevelHeight - 0.08f;
+                    // The surface reaches one cell under the banks, so the shoreline is where the ground rises through it.
+                    int lvl = WaterLevelAt(x, y);
+                    if (lvl < 0) continue;
+                    float wy = lvl * Conv.LevelHeight - 0.08f;
                     _mb.QuadRaw(new Vector3(x, wy, y), new Vector3(x, wy, y + 1), new Vector3(x + 1, wy, y + 1), new Vector3(x + 1, wy, y),
                         WaterCorner(x, y, wcol), WaterCorner(x, y + 1, wcol), WaterCorner(x + 1, y + 1, wcol), WaterCorner(x + 1, y, wcol));
-                    _mb.UV.Add(new Vector2(Shore(x, y), 0)); _mb.UV.Add(new Vector2(Shore(x, y + 1), 0)); _mb.UV.Add(new Vector2(Shore(x + 1, y + 1), 0)); _mb.UV.Add(new Vector2(Shore(x + 1, y), 0));
+                    _mb.UV.Add(Depth(x, y, wy)); _mb.UV.Add(Depth(x, y + 1, wy)); _mb.UV.Add(Depth(x + 1, y + 1, wy)); _mb.UV.Add(Depth(x + 1, y, wy));
                 }
             Assign(c.Water, "water");
 
@@ -349,20 +356,20 @@ namespace RTS.Client
             return Color.Lerp(deep.WithA(0.9f), shallow.WithA(0.5f), k);
         }
 
-        /// <summary>1 where a cell corner touches land, falling to 0 in open water.</summary>
-        float Shore(int x, int y)
+        /// <summary>Depth of the water at a cell corner, negative under the banks.</summary>
+        Vector2 Depth(int x, int y, float surface) => new Vector2(surface - _h.Vertex(x, y), 0);
+
+        public static bool IsWet(Terrain t) => t == Terrain.Water || t == Terrain.Shallow || t == Terrain.Bridge;
+
+        /// <summary>Elevation level of the water covering or touching a cell, or -1 if there is none.</summary>
+        int WaterLevelAt(int x, int y)
         {
-            float s = 0;
-            for (int dy = -2; dy <= 1; dy++)
-                for (int dx = -2; dx <= 1; dx++)
-                {
-                    int cx = Mathf.Clamp(x + dx, 0, _m.Width - 1), cy = Mathf.Clamp(y + dy, 0, _m.Height - 1);   // the map edge is not a shore
-                    var t = _m.Get(cx, cy);
-                    if (t == Terrain.Water || t == Terrain.Shallow || t == Terrain.Bridge) continue;
-                    bool near = dx >= -1 && dx <= 0 && dy >= -1 && dy <= 0;
-                    s = Mathf.Max(s, near ? 1f : 0.45f);
-                }
-            return s;
+            if (IsWet(_m.Cells[y * _m.Width + x])) return _m.LevelAt(x, y);
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (_m.InBounds(x + dx, y + dy) && IsWet(_m.Get(x + dx, y + dy)) && _m.LevelAt(x + dx, y + dy) <= _m.LevelAt(x, y))
+                        return _m.LevelAt(x + dx, y + dy);
+            return -1;
         }
 
         bool IsBridge(int x, int y) => _m.Get(x, y) == Terrain.Bridge;

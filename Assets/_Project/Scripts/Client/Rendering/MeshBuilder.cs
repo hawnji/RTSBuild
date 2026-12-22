@@ -212,7 +212,7 @@ namespace RTS.Client
         static Material _fxAlpha, _fxAdd;
         /// <summary>Particle versions of the two effect materials: quads fade to a soft round edge.</summary>
         public static Material FxAlpha { get { if (_fxAlpha == null) { _fxAlpha = new Material(Transparent) { name = "RTS FX Alpha" }; _fxAlpha.SetFloat("_Soft", 1f); } return _fxAlpha; } }
-        public static Material FxAdditive { get { if (_fxAdd == null) { _fxAdd = new Material(Additive) { name = "RTS FX Additive" }; _fxAdd.SetFloat("_Soft", 1f); _fxAdd.SetFloat("_Boost", 2.2f); } return _fxAdd; } }
+        public static Material FxAdditive { get { if (_fxAdd == null) { _fxAdd = new Material(Additive) { name = "RTS FX Additive" }; _fxAdd.SetFloat("_Soft", 1f); _fxAdd.SetFloat("_Boost", 1.6f); } return _fxAdd; } }
         public static Material Additive { get { if (_add == null) _add = new Material(Load("RTSAdditive", "RTS/Additive")) { name = "RTS Additive" }; return _add; } }
         public static Material Water { get { if (_water == null) _water = new Material(Load("RTSWater", "RTS/Water")) { name = "RTS Water" }; return _water; } }
 

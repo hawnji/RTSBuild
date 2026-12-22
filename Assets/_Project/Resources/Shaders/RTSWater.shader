@@ -22,18 +22,18 @@ Shader "RTS/Water"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Tint;
             CBUFFER_END
-            // uv.x is 0 in open water and 1 at the shore (TerrainRenderer.BuildWater)
+            // uv.x is the water depth in world units, negative under the banks (TerrainRenderer)
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; float shore : TEXCOORD1; };
+            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float3 wpos : TEXCOORD0; float depth : TEXCOORD1; };
             v2f vert (appdata v)
             {
                 v2f o;
                 float3 wp = TransformObjectToWorld(v.vertex.xyz);
-                wp.y += sin(wp.x * 1.3 + _Time.y * 1.4) * 0.025 + cos(wp.z * 1.1 + _Time.y) * 0.025;
+                wp.y += sin(wp.x * 1.3 + _Time.y * 1.4) * 0.012 + cos(wp.z * 1.1 + _Time.y) * 0.012;
                 o.wpos = wp;
                 o.pos = TransformWorldToHClip(wp);
                 o.color = float4(RtsToLinear(v.color.rgb), v.color.a) * _Tint;
-                o.shore = v.uv.x;
+                o.depth = v.uv.x;
                 return o;
             }
 
@@ -59,11 +59,12 @@ Shader "RTS/Water"
                 c += _RTSSunLin.rgb * pow(saturate(dot(n, normalize(L + V))), 180) * 2.2 * sun;   // sun glitter
                 // foam: a broken line that breathes along the shore, plus thin caps
                 float fn = RtsNoise(p * 0.55 + float2(_Time.y * 0.02, 0)).g * 0.6 + RtsNoise(p * 1.7 - _Time.y * 0.015).b * 0.4;
-                float band = i.shore + sin(_Time.y * 0.9 + p.x * 0.8 + p.y * 0.6) * 0.07;
-                float foam = smoothstep(0.62, 0.86, band * 0.85 + (fn - 0.5) * 0.9) * smoothstep(0.35, 0.6, i.shore + fn * 0.3);
-                foam += smoothstep(0.74, 0.82, h) * 0.18;
-                c = lerp(c, (RtsAmbient(float3(0, 1, 0)) + _RTSSunLin.rgb * 0.6 * sun) * 0.85, saturate(foam) * 0.8);
-                float a = saturate(max(i.color.a * lerp(1, 0.55, i.shore), foam * 0.85) + fres * 0.3);
+                float depth = i.depth + (fn - 0.5) * 0.09;      // noise bends the waterline away from the cell grid
+                float reach = 0.055 + 0.025 * sin(_Time.y * 0.9 + p.x * 0.8 + p.y * 0.6);
+                float foam = (1 - smoothstep(0, reach, depth)) * smoothstep(0.35, 0.65, RtsNoise(p * 0.9 + _Time.y * 0.01).g) * 0.6;
+                foam += smoothstep(0.74, 0.82, h) * 0.12;
+                c = lerp(c, (RtsAmbient(float3(0, 1, 0)) + _RTSSunLin.rgb * 0.6 * sun) * 0.85, saturate(foam) * 0.6);
+                float a = saturate(i.color.a * lerp(0.45, 1, saturate(depth * 4)) + foam * 0.4 + fres * 0.3) * smoothstep(-0.02, 0.05, depth);
                 return float4(c * RtsFog(i.wpos), a);
             }
             ENDHLSL

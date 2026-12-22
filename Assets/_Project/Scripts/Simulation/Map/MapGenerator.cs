@@ -177,7 +177,7 @@ namespace RTS.Sim
                                     int x = (int)p.X, y = (int)p.Y;
                                     if (!m.InBounds(x, y)) continue;
                                     if (m.Get(x, y) == Terrain.Water) Set(m, x, y, Terrain.Bridge);
-                                    else if (Math.Abs(t) < len) Set(m, x, y, Terrain.Road);
+                                    else if (Math.Abs(t) < len && m.Get(x, y) != Terrain.Bridge) Set(m, x, y, Terrain.Road);   // samples overlap: keep bridge cells
                                 }
                         }
                     }

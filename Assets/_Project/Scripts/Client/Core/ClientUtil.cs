@@ -63,7 +63,7 @@ namespace RTS.Client
                         case MapTheme.Desert: return new Color(0.70f, 0.62f, 0.40f);
                         case MapTheme.Winter: return new Color(0.86f, 0.89f, 0.93f);
                         case MapTheme.Wasteland: return new Color(0.42f, 0.40f, 0.30f);
-                        default: return new Color(0.36f, 0.45f, 0.24f);
+                        default: return new Color(0.37f, 0.43f, 0.27f);
                     }
                 case Terrain.Dirt: return theme == MapTheme.Winter ? new Color(0.62f, 0.60f, 0.58f) : new Color(0.50f, 0.40f, 0.27f);
                 case Terrain.Sand: return new Color(0.82f, 0.74f, 0.52f);

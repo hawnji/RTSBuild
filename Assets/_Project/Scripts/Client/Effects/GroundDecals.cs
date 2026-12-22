@@ -15,7 +15,7 @@ namespace RTS.Client
         struct Track { public Vector2 A, B; public float W, Born; }
 
         const int MaxScorch = 160, MaxTracks = 1400;
-        const float TrackLife = 22f;
+        const float TrackLife = 13f;
         readonly List<Scorch> _s = new List<Scorch>();
         readonly Queue<Track> _t = new Queue<Track>();
         readonly MeshBuilder _mb = new MeshBuilder();
@@ -41,8 +41,12 @@ namespace RTS.Client
         public void AddScorch(float x, float z, float radius, float strength = 0.75f, float life = 70f)
         {
             if (Wet(_m.Get(Mathf.FloorToInt(x), Mathf.FloorToInt(z)))) return;
+            radius = Mathf.Min(radius, 1.6f);
+            // repeated hits renew an existing mark instead of stacking into a solid black patch
+            for (int i = 0; i < _s.Count; i++)
+                if ((_s[i].P - new Vector2(x, z)).sqrMagnitude < radius * radius * 0.5f && _s[i].R >= radius * 0.9f) { var o = _s[i]; o.Born = Mathf.Max(o.Born, _time - o.Life * 0.3f); _s[i] = o; return; }
             if (_s.Count >= MaxScorch) _s.RemoveAt(0);
-            _s.Add(new Scorch { P = new Vector2(x, z), R = radius * 1.4f, Born = _time, Life = life, Seed = Random.value, A = strength, C = new Color(0.055f, 0.048f, 0.042f) });
+            _s.Add(new Scorch { P = new Vector2(x, z), R = radius * 1.25f, Born = _time, Life = life, Seed = Random.value, A = strength * 0.62f, C = new Color(0.11f, 0.095f, 0.08f) });
             _dirty = true;
         }
 
@@ -74,7 +78,7 @@ namespace RTS.Client
             _mb.Clear();
             foreach (var k in _t)
             {
-                float a = 0.34f * Mathf.Clamp01((TrackLife - (_time - k.Born)) / TrackLife * 1.5f);
+                float a = 0.2f * Mathf.Clamp01((TrackLife - (_time - k.Born)) / TrackLife * 1.5f);
                 var dir = (k.B - k.A).normalized; var n = new Vector2(-dir.y, dir.x) * k.W;
                 int i = _mb.V.Count;
                 _mb.V.Add(G(k.A - n)); _mb.V.Add(G(k.A + n)); _mb.V.Add(G(k.B + n)); _mb.V.Add(G(k.B - n));

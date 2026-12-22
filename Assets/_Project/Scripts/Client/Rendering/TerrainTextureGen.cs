@@ -110,7 +110,7 @@ namespace RTS.Client
                     float blades = Fbm(u * 1f, v, 64, 2, s + 9);
                     float dry = Clamp01((Fbm(u, v, 3, 3, s + 3) - 0.55f) * 4f);
                     float k = 0.78f + n * 0.3f + (blades - 0.5f) * 0.35f;
-                    r = k * (1 + dry * 0.25f); g = k; b = k * (0.9f - dry * 0.1f);
+                    r = k * (1 + dry * 0.09f); g = k; b = k * (0.9f - dry * 0.1f);
                     h = 0.45f + blades * 0.35f;
                     break;
                 }

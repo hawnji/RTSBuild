@@ -113,10 +113,11 @@ namespace RTS.Client
                         for (int i = 0; i < v.Length; i++) { v[i] = rot * p.V[i]; n[i] = rot * p.N[i]; }
                     }
                     var c = new Color32[p.C.Length];
+                    float wash = s.FootW == 0 && !s.Infantry ? 0.34f : 0.14f;      // units carry more of the owner's colour than buildings
                     for (int i = 0; i < c.Length; i++)
                     {
                         var k = p.C[i];
-                        c[i] = IsTeam(k) ? new Color32((byte)(tc.r * k.r / 255), (byte)(tc.g * k.r / 255), (byte)(tc.b * k.r / 255), 255) : k;
+                        c[i] = IsTeam(k) ? new Color32((byte)(tc.r * k.r / 255), (byte)(tc.g * k.r / 255), (byte)(tc.b * k.r / 255), 255) : Livery(k, tc, wash);
                     }
                     m.vertices = v; m.normals = n; m.colors32 = c; m.triangles = p.T;
                     m.RecalculateBounds();
@@ -146,6 +147,18 @@ namespace RTS.Client
             string n = parent.ToString();
             foreach (var p in s.Parts) if (p.Kind == AnimKind.None && p.Name == n) return p.Pivot;
             return Vector3.zero;
+        }
+
+        /// <summary>Washes painted, light surfaces with the owner's colour at the same brightness, so sides can be told
+        /// apart when zoomed out. Dark metal, glass, strong colours and lights stay as they are.</summary>
+        static Color32 Livery(Color32 k, Color32 team, float amount)
+        {
+            int hi = Mathf.Max(k.r, Mathf.Max(k.g, k.b)), lo = Mathf.Min(k.r, Mathf.Min(k.g, k.b));
+            if (k.a < 255 || hi < 60 || hi - lo > hi * 0.5f) return k;
+            float a = amount * Mathf.Clamp01((hi - 60) / 40f);
+            float lum = 0.3f * k.r + 0.59f * k.g + 0.11f * k.b, tl = Mathf.Max(30f, 0.3f * team.r + 0.59f * team.g + 0.11f * team.b);
+            float f = lum / tl;
+            return new Color32((byte)Mathf.Min(255f, Mathf.Lerp(k.r, team.r * f, a)), (byte)Mathf.Min(255f, Mathf.Lerp(k.g, team.g * f, a)), (byte)Mathf.Min(255f, Mathf.Lerp(k.b, team.b * f, a)), 255);
         }
 
         /// <summary>Magenta (k, 0, k): the owner's colour, darkened by the baked shading k.</summary>

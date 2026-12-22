@@ -460,8 +460,10 @@ namespace RTS.Client
                 var r = new Rect(14, y, 560, 40);
                 float h = style.CalcHeight(new GUIContent(text), 560);
                 r.height = h;
+                float tw = Mathf.Min(560f, style.CalcSize(new GUIContent(text)).x);
+                UIKit.Fill(new Rect(r.x - 6, r.y - 1, tw + 12, h + 2), new Color(0f, 0f, 0f, 0.5f * a));
                 UIKit.Shadowed(r, text, style);
-                y += h + 4;
+                y += h + 5;
             }
         }
 

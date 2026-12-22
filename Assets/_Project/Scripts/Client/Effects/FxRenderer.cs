@@ -93,7 +93,7 @@ namespace RTS.Client
 
         int N(int n) => Mathf.Max(1, Mathf.RoundToInt(n * Quality));
 
-        static readonly Color FireHot = new Color(1f, 0.78f, 0.34f, 1f), FireCool = new Color(0.85f, 0.2f, 0.04f, 0f);
+        static readonly Color FireHot = new Color(1f, 0.66f, 0.24f, 0.8f), FireCool = new Color(0.85f, 0.2f, 0.04f, 0f);
 
         /// <summary>Fireball, rolling smoke, sparks, wreckage, a ground flash and a scorch mark, scaled by size.</summary>
         public void Explosion(Vector3 p, float size, bool debris = true)
@@ -102,9 +102,9 @@ namespace RTS.Client
             float ground = Conv.Ground(_w.Map, p.x, p.z);
             bool low = p.y - ground < 0.8f;
             // flash
-            Emit(p + Vector3.up * 0.15f * size, Vector3.zero, 0.14f, size * 0.9f, new Color(1f, 0.95f, 0.82f, 1f), new Color(1f, 0.7f, 0.3f, 0f), true, size * 5f);
+            Emit(p + Vector3.up * 0.15f * size, Vector3.zero, 0.10f, size * 0.7f, new Color(1f, 0.9f, 0.7f, 0.75f), new Color(1f, 0.6f, 0.2f, 0f), true, size * 3f);
             // glow thrown on the surroundings
-            Emit(p + Vector3.up * 0.1f, Vector3.zero, 0.45f, size * 2.1f, new Color(1f, 0.55f, 0.2f, 0.28f), new Color(1f, 0.3f, 0.1f, 0f), true, size * 0.6f);
+            Emit(p + Vector3.up * 0.1f, Vector3.zero, 0.45f, size * 2.1f, new Color(1f, 0.5f, 0.18f, 0.13f), new Color(1f, 0.3f, 0.1f, 0f), true, size * 0.6f);
             // fireball
             for (int i = 0; i < N((int)(5 + size * 6)); i++)
             {

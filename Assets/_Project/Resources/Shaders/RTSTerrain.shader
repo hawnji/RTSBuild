@@ -92,7 +92,7 @@ Shader "RTS/Terrain"
                     {
                         float4 t = Layer(id[k], uv, dx, dy);
                         float3 macro = Layer(id[k], uvM, dx * 0.17, dy * 0.17).rgb * 2.0;
-                        col[k] = t.rgb * 2.0 * lerp(1.0, macro, 0.4) * RtsToLinear(_LayerColors[id[k]].rgb);
+                        col[k] = t.rgb * 2.0 * lerp(1.0, macro, 0.15) * RtsToLinear(_LayerColors[id[k]].rgb);
                         hs[k] = wt[k] * 1.6 + t.a * 0.5;
                         if (hs[k] > best) { best = hs[k]; bi = k; }
                     }
@@ -113,8 +113,12 @@ Shader "RTS/Terrain"
                 float3 n = normalize(normalize(i.n) - float3(hx - h0, 0, hz - h0) * 1.1);
 
                 // large patches of lusher and drier ground so big fields do not look like one repeated tile
-                float patch1 = RtsNoise(i.wpos.xz * 0.021 + 0.7).r, patch2 = RtsNoise(i.wpos.xz * 0.063).g;
-                albedo *= lerp(float3(0.78, 0.86, 0.80), float3(1.22, 1.10, 0.94), saturate(patch1 * 0.75 + patch2 * 0.45 - 0.1));
+                // two rotated samples with unrelated periods, so the pattern never lines up with itself
+                float2 r1 = float2(i.wpos.x * 0.80 + i.wpos.z * 0.60, i.wpos.z * 0.80 - i.wpos.x * 0.60) * 0.0127;
+                float2 r2 = float2(i.wpos.x * 0.34 - i.wpos.z * 0.94, i.wpos.z * 0.34 + i.wpos.x * 0.94) * 0.0311;
+                float patches = saturate(RtsNoise(r1 + 0.7).r * 0.6 + RtsNoise(r2).r * 0.55 - 0.08);
+                albedo *= lerp(float3(0.84, 0.90, 0.86), float3(1.12, 1.05, 0.97), patches);
+                albedo *= 1 + (warp2.b - 0.5) * 0.16 + (RtsNoise(i.wpos.xz * 1.3).g - 0.5) * 0.14;   // close-up grain
                 albedo *= i.color.rgb * 2.0;   // per-vertex brightness variation (0.5 = none)
                 // steep slopes show bare earth
                 float slope = saturate((0.86 - normalize(i.n).y) * 4);

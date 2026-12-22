@@ -10,7 +10,7 @@ Shader "RTS/Additive"
     SubShader
     {
         Tags { "RenderType"="Transparent" "Queue"="Transparent+10" "IgnoreProjector"="True" }
-        Blend SrcAlpha One
+        Blend One OneMinusSrcAlpha   // colour is multiplied by alpha below; flames also cover what is behind them
         ZWrite Off
         Cull Off
         Pass
@@ -42,6 +42,7 @@ Shader "RTS/Additive"
                 float m = saturate(1 - dot(i.uv, i.uv));
                 // fx.x = random seed, fx.y = kind + age: 0 plain glow, 2 = flame, eaten away by noise as it ages.
                 float kind = floor(i.fx.y), age = frac(i.fx.y);
+                float cover = 0;
                 if (_Soft > 0.5 && kind > 1.5)
                 {
                     float2 q = i.uv * 0.16 + i.fx.x * float2(7.31, 3.17);
@@ -50,10 +51,11 @@ Shader "RTS/Additive"
                     float hot = saturate(body * 1.5 - 0.35);
                     c.rgb = lerp(c.rgb * float3(0.75, 0.42, 0.3), c.rgb + float3(0.35, 0.28, 0.12), hot);
                     c.a *= smoothstep(0.05, 0.45, body) * (m > 0 ? 1 : 0);
+                    cover = 0.85;
                 }
                 else c.a *= lerp(1, m * m, _Soft);
-                c.rgb *= _Boost;
-                return c;
+                c.a = saturate(c.a);
+                return float4(c.rgb * _Boost * c.a, c.a * cover);
             }
             ENDCG
         }

@@ -60,7 +60,7 @@ Shader "RTS/Transparent"
                 {
                     float2 q = i.uv * (kind > 2.5 ? 0.22 : 0.13) + i.fx.x * float2(5.71, 9.13);
                     float n = tex2D(_RTSNoiseTex, q).r * 0.6 + tex2D(_RTSNoiseTex, q * 2.9 + i.fx.x).g * 0.4;
-                    if (kind > 2.5) c.a *= smoothstep(0.1, 0.6, m * 1.1 + (n - 0.5) * 1.1) * saturate(m * 4);
+                    if (kind > 2.5) c.a *= smoothstep(0.1, 1.05, m * 1.1 + (n - 0.5) * 1.0) * saturate(m * 3);
                     else
                     {
                         float body = saturate(m * 1.35 + (n - 0.5) * 1.2 - age * 0.35);

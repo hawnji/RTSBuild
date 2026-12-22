@@ -262,7 +262,7 @@ def ore_aurite(seed):
 def ore_vent(seed):
     m = mat("vent_rock", (0.3, 0.28, 0.26), 0.9)
     cyl(0.35, 0.18, (0, 0, 0.09), m, seg=14, r2=0.24, name="vent_cone")
-    cyl(0.2, 0.05, (0, 0, 0.17), mat("vent_glow", (0.95, 0.7, 0.25), 0.4, 0.0, emit=1.5), seg=14, bevel=0, name="vent_core")
+    cyl(0.2, 0.05, (0, 0, 0.17), mat("vent_glow", (0.55, 0.3, 0.1), 0.6, 0.0), seg=14, bevel=0, name="vent_core")
     for k in range(5):
         a = k * math.tau / 5
         o = rock_shape(seed + k, 0.07, (1, 1, 0.8), 0.7)
