@@ -183,6 +183,8 @@ namespace RTS.Client
         /// <summary>Called once per rendered frame. alpha = fraction of the way to the next simulation tick.</summary>
         public void Sync(float alpha, float dt, float time)
         {
+            foreach (var v in _hiddenDying) if (v.Go != null) v.SetVisible(true);
+            _hiddenDying.Clear();
             _alive.Clear();
             foreach (var u in _w.Units) { if (!u.Dead) { _alive.Add(u.Id); SyncEntity(u, alpha, dt, time); } }
             foreach (var b in _w.Buildings) { if (!b.Dead) { _alive.Add(b.Id); SyncEntity(b, alpha, dt, time); } }
@@ -204,6 +206,32 @@ namespace RTS.Client
                 UpdateDeath(v, dt);
                 if (v.Dying <= 0) { Object.Destroy(v.Go); _dying.RemoveAt(i); }
             }
+        }
+
+        /// <summary>
+        /// Hides units and wrecks that stand between the camera and the unit it follows. Call every frame after
+        /// <see cref="Sync"/>, which shows them again.
+        /// </summary>
+        public void ClearView(Vector3 camera, Vector3 unit, int except)
+        {
+            foreach (var kv in Views)
+                if (kv.Key != except && !kv.Value.IsBuilding && InTheWay(kv.Value, camera, unit)) kv.Value.SetVisible(false);
+            foreach (var v in _dying)
+                if (v.Go.activeSelf && !v.IsBuilding && InTheWay(v, camera, unit)) { v.SetVisible(false); _hiddenDying.Add(v); }
+        }
+
+        readonly List<EntityView> _hiddenDying = new List<EntityView>();
+
+        static bool InTheWay(EntityView v, Vector3 camera, Vector3 unit)
+        {
+            if (!v.Visible) return false;
+            float h = v.Parts.Height * 0.5f;
+            var c = v.Go.transform.position + Vector3.up * h;
+            var line = unit - camera;
+            float t = Mathf.Clamp(Vector3.Dot(c - camera, line) / Mathf.Max(0.01f, line.sqrMagnitude), 0f, 0.85f);
+            var ud = Catalog.Unit(v.DefId);
+            float r = Mathf.Max(h, ud != null && ud.Category == UnitCategory.Infantry ? 0.15f : 0.5f) + 0.12f;
+            return (camera + line * t - c).sqrMagnitude < r * r;
         }
 
         // ---------------------------------------------------------------- wrecks

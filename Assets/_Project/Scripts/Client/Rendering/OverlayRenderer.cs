@@ -47,7 +47,7 @@ namespace RTS.Client
             var sel = new HashSet<int>(_pc.Selection);
             _driven = null;
             foreach (var u in _w.UnitsOf(_pc.Player)) if (u.Driven) _driven = u;
-            var right = cam.transform.right; var up = cam.transform.up;
+            var camRight = cam.transform.right; var camUp = cam.transform.up;
 
             // ---- selection rings and bars
             foreach (var kv in _views.Views)
@@ -56,13 +56,16 @@ namespace RTS.Client
                 if (!v.Visible) continue;
                 var e = _w.Get(kv.Key);
                 if (e == null) continue;
-                bool selected = sel.Contains(e.Id);
-                bool hovered = _pc.Hover == e;
+                bool selected = _driven == null && sel.Contains(e.Id);
+                bool hovered = _driven == null && _pc.Hover == e;
                 bool damaged = _w.Time - e.LastDamagedTime < 3f;
                 if (_driven != null && e.Id == _driven.Id) continue;      // the HUD shows its health
                 bool showBar = selected || hovered || _pc.ShowAllHealth || ClientSettings.Current.AlwaysShowHealth || (damaged && e.Owner == _pc.Player);
                 Color ringCol = e.Owner == _pc.Player ? new Color(0.35f, 1f, 0.35f, 0.9f) : _w.IsEnemy(_pc.Player, e.Owner) ? new Color(1f, 0.3f, 0.25f, 0.9f) : new Color(1f, 0.9f, 0.3f, 0.9f);
                 var pos = v.Go.transform.position;
+                // From behind a unit things are close and far at once, so bars keep one size on the screen there.
+                float size = _driven == null ? 1f : Mathf.Clamp(Vector3.Distance(cam.transform.position, pos) * 0.045f * cam.fieldOfView / 58f, 0.05f, 1.6f);
+                var right = camRight * size; var up = camUp * size;
                 if (e is Building b)
                 {
                     if (selected || hovered)
@@ -73,14 +76,14 @@ namespace RTS.Client
                     }
                     if (showBar && b.Def.Selectable)
                     {
-                        var top = pos + Vector3.up * (v.Parts.Height + 0.4f);
+                        var top = pos + Vector3.up * (v.Parts.Height + 0.4f * size);
                         Bar(top, right, up, b.W * 0.45f, e.HpRatio, 0.09f);
                         if (b.Repairing) Billboard(_top, top + up * 0.25f + right * (b.W * 0.45f + 0.2f), right, up, 0.1f, new Color(1f, 0.9f, 0.2f, Mathf.PingPong(time * 2, 1)));
                     }
                     if (b.Garrison.Count > 0 && (showBar || b.Owner == _pc.Player))
                     {
                         // one block for each soldier inside
-                        var at = pos + Vector3.up * (v.Parts.Height + 0.62f) - right * (b.Garrison.Count - 1) * 0.09f;
+                        var at = pos + Vector3.up * (v.Parts.Height + 0.62f * size) - right * (b.Garrison.Count - 1) * 0.09f;
                         for (int i = 0; i < b.Garrison.Count; i++) Billboard(_top, at + right * i * 0.18f, right, up, 0.065f, b.Owner == _pc.Player ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.3f));
                     }
                     if (b.Def.Deposit != DepositKind.None) RingAt(new Vector3(b.Center.X, G(b.Center.X, b.Center.Y), b.Center.Y), 1.55f, 1.65f, GameSession.DepositColor(b.Def.Deposit).WithA(0.45f + 0.2f * Mathf.Sin(time * 2f)));
@@ -100,7 +103,7 @@ namespace RTS.Client
                     }
                     if (showBar)
                     {
-                        var top = pos + Vector3.up * (v.Parts.Height + 0.25f);
+                        var top = pos + Vector3.up * (v.Parts.Height + 0.25f * size);
                         float w = Mathf.Max(0.3f, r * 1.4f);
                         Bar(top, right, up, w, e.HpRatio, 0.06f);
                         // veterancy chevrons
@@ -109,7 +112,7 @@ namespace RTS.Client
                         if (u.Def.Has(UnitAbility.Harvester)) SubBar(top - up * 0.09f, right, up, w, u.Cargo / Mathf.Max(1f, u.Def.HarvestCapacity), new Color(0.95f, 0.75f, 0.2f));
                         if (u.Passengers.Count > 0 && u.Def.TransportCapacity > 0) SubBar(top - up * 0.09f, right, up, w, u.Passengers.Count / (float)u.Def.TransportCapacity, new Color(0.5f, 0.8f, 1f));
                     }
-                    var over = pos + Vector3.up * (v.Parts.Height + 0.42f);
+                    var over = pos + Vector3.up * (v.Parts.Height + 0.42f * size);
                     if (u.Owner == _pc.Player && u.NeedsPath) Diamond(over + up * (0.05f + 0.04f * Mathf.Sin(time * 5f)), right, up, 0.11f, new Color(1f, 0.82f, 0.25f));
                     else if (u.Def.Has(UnitAbility.Hero)) { Diamond(over, right, up, 0.12f, new Color(1f, 0.85f, 0.3f)); Diamond(over, right, up, 0.06f, ringCol); }
                     if (showBar) for (int i = 0; i < u.Salvage; i++) Billboard(_top, over - up * 0.1f - right * (0.1f * (u.Salvage - 1) * 0.5f - 0.1f * i), right, up, 0.032f, new Color(0.95f, 0.55f, 0.25f));

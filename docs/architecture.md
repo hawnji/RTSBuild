@@ -50,7 +50,7 @@ time.
 | AI | `AI/SkirmishAI.cs`, `AI/AIIntel.cs`, `AI/AIProfile.cs` | See below. |
 | Campaign | `Missions/*.cs` | `MissionRunner` offers a scripting vocabulary: players, zones, objectives, triggers (`When`, `At`, `Every`), countdowns, spawns, base presets, reinforcements, attacks, dialogue, camera moves, reveals and cinematic mode. |
 | Special content | `Data/SpecialCatalog.cs` | Paths, abilities, heroes, deposits, commanders and War Run rewards. |
-| Abilities, garrisons | `Entities/*System.cs` | `AbilitySystem` (targeting, cooldowns, automatic use), `GarrisonSystem`, and `SoldierSystem`, which keeps a soldier in a unit of a teammate's army. |
+| Abilities, garrisons | `AbilitySystem.cs`, `GarrisonSystem.cs`, `SoldierSystem.cs` | `AbilitySystem` (targeting, cooldowns, automatic use), `GarrisonSystem`, and `SoldierSystem`, which keeps a soldier in a unit of a teammate's army. |
 | Battlefield | `Core/BattlefieldSystem.cs` | Wrecks and salvage, storms, living aurite. `HordeSystem` runs the waves of Last Stand. |
 | War Run | `Skirmish/WarRun.cs` | Pure data plus rules: `NextBattle`, `Finish`, `Take`. The client stores it in `warrun.json`. |
 | Generated maps | `Map/RandomMap.cs` | Turns a few options and a seed into a `MapSpec`. The map id holds the share code, so saves and online play need nothing else. |

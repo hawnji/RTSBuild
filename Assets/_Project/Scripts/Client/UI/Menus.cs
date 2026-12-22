@@ -132,8 +132,8 @@ namespace RTS.Client
                     px[i] = c;
                 }
                 foreach (var s in map.StartPositions)
-                    for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++)
-                        if (map.InBounds(s.X + dx, s.Y + dy)) px[(s.Y + dy) * map.Width + s.X + dx] = new Color32(255, 255, 255, 255);
+                    for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++)     // white with a dark edge, for the snow maps
+                        if (map.InBounds(s.X + dx, s.Y + dy)) px[(s.Y + dy) * map.Width + s.X + dx] = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) == 3 ? new Color32(20, 20, 24, 255) : new Color32(255, 255, 255, 255);
                 foreach (var n in spec.Neutrals)
                 {
                     var b = Catalog.Building(n.DefId);

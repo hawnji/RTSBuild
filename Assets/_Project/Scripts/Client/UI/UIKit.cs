@@ -261,6 +261,7 @@ namespace RTS.Client
             tex.Apply();
             RenderTexture.active = prev;
             _cam.targetTexture = null;
+            root.SetActive(false);      // Destroy waits for the end of the frame, and the next icon may be made before that
             Object.Destroy(root);
             return tex;
         }

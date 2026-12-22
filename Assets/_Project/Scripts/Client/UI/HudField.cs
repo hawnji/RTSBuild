@@ -181,6 +181,7 @@ namespace RTS.Client
                 if (f < 0.99f) UIKit.ProgressBar(new Rect(c.x - 34, c.y + 50, 68, 5), f, new Color(1f, 0.8f, 0.35f));
                 float dist = Vec2.Distance(u.Pos, Conv.ToSim(pilot.AimPoint)), range = W.Combat.RangeOf(u, main.Def);
                 var small = new GUIStyle(UIKit.CenterLabel) { fontSize = 13, normal = { textColor = dist > range ? new Color(1f, 0.65f, 0.45f) : col } };
+                UIKit.Fill(new Rect(c.x + 44, c.y - 11, 92, 22), new Color(0, 0, 0, 0.4f));
                 UIKit.Shadowed(new Rect(c.x + 48, c.y - 11, 130, 22), dist > range ? "out of range" : dist.ToString("0.0") + " / " + range.ToString("0.0"), new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
             }
             if (enemy)

@@ -17,7 +17,7 @@ namespace RTS.Client
         readonly World _w;
         readonly GameSession _s;
         int _id;
-        float _yaw, _pitch, _zoom;
+        float _yaw, _pitch, _zoom, _lift;
         bool _placed;               // the camera has been behind the unit at least once
         int _sentTick = -10, _sentForward, _sentSide;
         bool _sentFire;
@@ -177,17 +177,36 @@ namespace RTS.Client
             // On foot the camera looks over the shoulder, otherwise the body would cover the target.
             var pivot = v.SmoothPos + Vector3.up * (height * (foot ? 1.15f : 1.35f) + 0.14f) + rot * Vector3.right * (foot ? 0.24f : 0f);
             float reach = (foot ? 1.5f : 1.3f + size * 3.2f) * Mathf.Lerp(1f, 0.5f, _zoom);
-            var back = rot * Vector3.back;
-            float free = 0.25f;
-            for (float d = 0.25f; d <= reach; d += 0.1f)
+            // With a wall or a slope behind the unit the camera climbs over it instead of moving into the unit.
+            float lift = 0f, free = 0f;
+            for (float l = 0f; l <= 60f; l += 10f)
             {
-                if (Blocked(pivot + back * d, 0.18f)) break;
-                free = d;
+                float f = Reach(pivot, Back(l), reach);
+                if (f > free + 0.05f) { free = f; lift = l; }
+                if (free >= reach * 0.8f) break;
             }
-            var pos = pivot + back * Mathf.Min(free, reach);
+            _lift = _placed ? Mathf.MoveTowards(_lift, lift, Time.unscaledDeltaTime * 90f) : lift;
+            var pos = pivot + Back(_lift) * Mathf.Max(0.25f, Reach(pivot, Back(_lift), reach));
+            // It still looks at what is ahead of the unit.
+            if (_lift > 0.1f) rot = Quaternion.LookRotation(pivot + rot * Vector3.forward * 7f - pos);
+            _s.Views.ClearView(pos, pivot, Unit.Id);
             _s.Cam.Chase(v.SmoothPos, pos, rot, Mathf.Lerp(58f, 30f, _zoom));
             _placed = true;
             Aim(pos, rot * Vector3.forward, Vector3.Dot(pivot - pos, rot * Vector3.forward) + size);
+        }
+
+        Vector3 Back(float lift) => Quaternion.Euler(Mathf.Min(_pitch + lift, 80f), _yaw, 0) * Vector3.back;
+
+        /// <summary>How far the camera can move from the pivot before something is in the way.</summary>
+        float Reach(Vector3 pivot, Vector3 dir, float max)
+        {
+            float free = 0f;
+            for (float d = 0.25f; d <= max; d += 0.1f)
+            {
+                if (Blocked(pivot + dir * d, 0.18f)) return free;
+                free = d;
+            }
+            return max;
         }
 
         bool Blocked(Vector3 p, float margin)

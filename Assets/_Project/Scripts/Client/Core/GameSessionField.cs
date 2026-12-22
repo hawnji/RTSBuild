@@ -72,7 +72,7 @@ namespace RTS.Client
                     break;
                 case SimEventType.WaveCleared: Notify("Wave " + (int)e.Value + " beaten.", Good, 5f); AudioManager.Play2D("promote", AudioBus.Voice, 0.6f); break;
                 case SimEventType.CommanderPoint:
-                    if (mine) { Notify("Commander point earned. Choose an upgrade on the left.", new Color(1f, 0.85f, 0.4f), 6f); AudioManager.Play2D("promote", AudioBus.Voice, 0.7f); }
+                    if (mine) { Notify(Pilot.Engaged ? "Commander point earned. Choose an upgrade once you are back in command." : "Commander point earned. Choose an upgrade on the left.", new Color(1f, 0.85f, 0.4f), 6f); AudioManager.Play2D("promote", AudioBus.Voice, 0.7f); }
                     break;
                 case SimEventType.DepositChanged:
                 {

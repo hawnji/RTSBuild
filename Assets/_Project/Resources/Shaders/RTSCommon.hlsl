@@ -49,12 +49,14 @@ float3 RtsViewDir(float3 wpos)
     return normalize(_WorldSpaceCameraPos.xyz - wpos);
 }
 
-/// Air between the camera and a point, so that the ground fades into the sky when a unit is driven.
+/// Air between the camera and a point, so that the ground fades into the sky when a unit is driven. Unexplored ground is
+/// mist here instead of black, which would stand in front of the horizon like a wall.
 float3 RtsHaze(float3 lit, float3 wpos)
 {
     if (_RTSHaze.w <= 0) return lit;
     float d = distance(_WorldSpaceCameraPos.xyz, wpos) * _RTSHaze.w;
-    return lerp(_RTSHaze.rgb, lit, exp(-d * d));
+    float known = saturate(RtsFog(wpos) * 3);
+    return lerp(_RTSHaze.rgb * (1 - 0.35 * (1 - known) * exp(-d * d)), lit, exp(-d * d) * known);
 }
 
 // ---------------------------------------------------------------------------------------------- shadow caster helper
