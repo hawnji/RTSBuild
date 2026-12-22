@@ -134,7 +134,7 @@ namespace RTS.Sim
         InsufficientFunds, LowPower, PowerRestored, UnderAttack, HarvesterUnderAttack, SupportPowerReady, SupportPowerLaunched, SupportPowerImpact,
         Captured, Sold, Promoted, OreDelivered, SilosNeeded, MissionMessage, ObjectiveUpdated, Reinforcements, PlayerDefeated,
         GameOver, CannotPlace, UnitLost, BuildingLost, SuperweaponDetected, Healed, Repairing, Paradrop, EmpHit, Crushed, Deployed,
-        CameraPan, CinematicStart, CinematicEnd, TimerStarted, Unloaded, Loaded, BridgeDestroyed, TreeDestroyed, Intercepted, Hint
+        CameraPan, CinematicStart, CinematicEnd, TimerStarted, Unloaded, Loaded, BridgeDestroyed, TreeDestroyed, Intercepted, Hint, PlayerLeft
     }
 
     [Serializable]

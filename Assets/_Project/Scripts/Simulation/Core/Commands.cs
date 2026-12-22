@@ -135,6 +135,19 @@ namespace RTS.Sim
             foreach (var u in Owned(ids, player)) { _w.Behavior.SetOrder(u, new Order(OrderType.Stop, u.Pos), false); u.TargetId = 0; }
         }
 
+        /// <summary>Sends each unit a short way off in its own direction.</summary>
+        public void Scatter(IEnumerable<int> ids, int player)
+        {
+            foreach (var u in Owned(ids, player))
+                Move(new[] { u.Id }, player, u.Pos + _w.Rng.InsideCircle(1f).Normalized * 2.5f, false, false);
+        }
+
+        /// <summary>Every unit guards the spot it stands on.</summary>
+        public void GuardHere(IEnumerable<int> ids, int player)
+        {
+            foreach (var u in Owned(ids, player)) _w.Behavior.SetOrder(u, new Order(OrderType.Guard, u.Pos), false);
+        }
+
         public void SetStance(IEnumerable<int> ids, int player, Stance s)
         {
             foreach (var u in Owned(ids, player))
@@ -191,10 +204,16 @@ namespace RTS.Sim
                 if (u.Def.Has(UnitAbility.Harvester)) _w.Behavior.SetOrder(u, new Order(OrderType.Harvest, pos), false);
         }
 
-        public void ReturnCargo(IEnumerable<int> ids, int player)
+        /// <summary>Sends harvesters home, to a refinery of the player's choice if one is given.</summary>
+        public void ReturnCargo(IEnumerable<int> ids, int player, int refineryId = 0)
         {
+            var dock = _w.GetBuilding(refineryId);
             foreach (var u in Owned(ids, player))
-                if (u.Def.Has(UnitAbility.Harvester)) _w.Behavior.SetOrder(u, new Order(OrderType.ReturnCargo, u.Pos), false);
+            {
+                if (!u.Def.Has(UnitAbility.Harvester)) continue;
+                if (dock != null && dock.Owner == player) u.DockId = dock.Id;
+                _w.Behavior.SetOrder(u, new Order(OrderType.ReturnCargo, u.Pos), false);
+            }
         }
 
         public void RepairAtDepot(IEnumerable<int> ids, int player, int depotId)

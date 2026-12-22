@@ -96,7 +96,7 @@ namespace RTS.Sim
             float turn = u.Def.TurnRate * World.Dt;
             u.Facing = SMath.RotateTowards(u.Facing, desiredAngle, turn);
             float angleDiff = SMath.Abs(SMath.WrapAngle(desiredAngle - u.Facing));
-            float speedFactor = u.Def.Category == UnitCategory.Infantry ? 1f : SMath.Clamp01((float)Math.Cos(angleDiff) * 1.2f);
+            float speedFactor = u.Def.Category == UnitCategory.Infantry ? 1f : SMath.Clamp01(SMath.Cos(angleDiff) * 1.2f);
             if (angleDiff > 1.2f && u.Def.Category != UnitCategory.Infantry) speedFactor = 0f;
             var cell = Int2.Floor(u.Pos);
             float speed = SpeedOf(u) * _w.Map.SpeedMultiplier(cell.X, cell.Y, mc) * speedFactor;

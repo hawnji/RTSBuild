@@ -85,9 +85,9 @@ namespace RTS.Client
             if (_s.Mission == null && !_s.Demo)
             {
                 GUI.Label(new Rect(vw - 340, 9, 70, 24), "<size=12>Speed</size>", UIKit.RightLabel);
-                if (UIKit.Btn(new Rect(vw - 264, 7, 24, 26), "-", UIKit.ButtonSmall)) _s.StepSpeed(-1);
+                if (UIKit.Btn(new Rect(vw - 264, 7, 24, 26), "-", UIKit.ButtonSmall, _s.Net == null)) _s.StepSpeed(-1);
                 GUI.Label(new Rect(vw - 240, 9, 40, 24), "<size=12>" + _s.Speed.ToString("0.##") + "x</size>", UIKit.CenterLabel);
-                if (UIKit.Btn(new Rect(vw - 200, 7, 24, 26), "+", UIKit.ButtonSmall)) _s.StepSpeed(1);
+                if (UIKit.Btn(new Rect(vw - 200, 7, 24, 26), "+", UIKit.ButtonSmall, _s.Net == null)) _s.StepSpeed(1);
             }
             if (ClientSettings.Current.ShowFps) GUI.Label(new Rect(vw * 0.5f + 210, 9, 120, 24), "<size=12>" + Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)) + " fps</size>", UIKit.LabelSmall);
         }
@@ -226,9 +226,9 @@ namespace RTS.Client
                     if (e.button == 0) LeftClickItem(id, tech, ready, me);
                     else if (e.button == 1)
                     {
-                        if (ready) W.Commands.Cancel(me.Id, _tab, id);
-                        else if (isFirst && active != null && !active.OnHold && active.Count <= 1) W.Commands.Hold(me.Id, _tab);
-                        else W.Commands.Cancel(me.Id, _tab, id);
+                        if (ready) W.Orders.Cancel(me.Id, _tab, id);
+                        else if (isFirst && active != null && !active.OnHold && active.Count <= 1) W.Orders.Hold(me.Id, _tab);
+                        else W.Orders.Cancel(me.Id, _tab, id);
                         AudioManager.Play2D("click", AudioBus.Ui, 0.6f);
                     }
                     e.Use();
@@ -240,12 +240,12 @@ namespace RTS.Client
         {
             if (ready) { _s.Controller.BeginPlacement(_tab); AudioManager.Play2D("click", AudioBus.Ui); return; }
             var q = me.Queues[(int)_tab];
-            if (q.Count > 0 && q[0].DefId == id && q[0].OnHold) { W.Commands.Hold(me.Id, _tab); return; }
+            if (q.Count > 0 && q[0].DefId == id && q[0].OnHold) { W.Orders.Hold(me.Id, _tab); return; }
             bool structure = _tab == ProductionQueueType.Structures || _tab == ProductionQueueType.Defenses;
             if (structure && (q.Count > 0 || me.Ready[(int)_tab] != null)) { AudioManager.Play2D("denied", AudioBus.Ui); _s.Notify("Construction already in progress.", new Color(1f, 0.8f, 0.4f), 2f); return; }
             int n = InputState.Shift && !structure && !tech ? 5 : 1;
             bool ok = false;
-            for (int i = 0; i < n; i++) ok |= W.Commands.Enqueue(me.Id, id, tech);
+            for (int i = 0; i < n; i++) ok |= W.Orders.Enqueue(me.Id, id, tech);
             AudioManager.Play2D(ok ? "build_start" : "denied", AudioBus.Ui, 0.7f);
         }
 
@@ -342,9 +342,9 @@ namespace RTS.Client
                 if (b.Owner == me.Id)
                 {
                     var cr = new Rect(r.xMax - 200, r.y + 10, 192, 30);
-                    if (UIKit.Btn(cr, b.Repairing ? "<color=#ffd040>Repairing</color>" : "Repair", UIKit.ButtonSmall, b.Hp < b.MaxHp || b.Repairing)) W.Commands.ToggleRepair(b.Id, me.Id);
+                    if (UIKit.Btn(cr, b.Repairing ? "<color=#ffd040>Repairing</color>" : "Repair", UIKit.ButtonSmall, b.Hp < b.MaxHp || b.Repairing)) W.Orders.ToggleRepair(b.Id, me.Id);
                     cr.y += 34;
-                    if (UIKit.Btn(cr, "Sell (+" + UIKit.Money(b.Def.Cost * 0.5f * b.HpRatio) + ")", UIKit.ButtonSmall)) W.Commands.Sell(b.Id, me.Id);
+                    if (UIKit.Btn(cr, "Sell (+" + UIKit.Money(b.Def.Cost * 0.5f * b.HpRatio) + ")", UIKit.ButtonSmall)) W.Orders.Sell(b.Id, me.Id);
                     cr.y += 34;
                     if (b.HasRally) GUI.Label(cr, "<size=11>Right-click the map to move the rally point</size>", UIKit.LabelSmall);
                     else if (b.Def.Role == BuildingRole.Barracks || b.Def.Role == BuildingRole.Factory || b.Def.Role == BuildingRole.Hangar || b.Def.Role == BuildingRole.Shipyard) GUI.Label(cr, "<size=11>Right-click the map to set a rally point</size>", UIKit.LabelSmall);
@@ -361,14 +361,14 @@ namespace RTS.Client
             Rect Cell() { var c = new Rect(r.x + (i % 2) * (bw + 4), r.y + (i / 2) * (bh + 4), bw, bh); i++; return c; }
             var keys = ClientSettings.Current.Keys;
             string K(GameAction a) => " <size=10>(" + Keybinds.KeyName(keys.Get(a)) + ")</size>";
-            if (UIKit.Btn(Cell(), "Stop" + K(GameAction.Stop), UIKit.ButtonSmall)) W.Commands.Stop(ids, me.Id);
-            if (UIKit.Btn(Cell(), "Guard" + K(GameAction.Guard), UIKit.ButtonSmall)) foreach (var u in units) W.Commands.Guard(new[] { u.Id }, me.Id, u.Pos);
+            if (UIKit.Btn(Cell(), "Stop" + K(GameAction.Stop), UIKit.ButtonSmall)) W.Orders.Stop(ids, me.Id);
+            if (UIKit.Btn(Cell(), "Guard" + K(GameAction.Guard), UIKit.ButtonSmall)) W.Orders.GuardHere(ids, me.Id);
             if (UIKit.Btn(Cell(), "Attack-Move" + K(GameAction.AttackMove), UIKit.ButtonSmall)) _s.Controller.Mode = CursorMode.AttackMove;
             if (UIKit.Btn(Cell(), "Patrol" + K(GameAction.Patrol), UIKit.ButtonSmall)) _s.Controller.Mode = CursorMode.Patrol;
             bool canDeploy = units.Exists(u => u.Def.Has(UnitAbility.DeployToHQ) || u.Passengers.Count > 0 || u.Def.Locomotor == Locomotor.Submarine);
             string deployLabel = units.Exists(u => u.Def.Has(UnitAbility.DeployToHQ)) ? "Deploy" : units.Exists(u => u.Passengers.Count > 0) ? "Unload" : units.Exists(u => u.Def.Locomotor == Locomotor.Submarine) ? "Dive/Surface" : "Deploy";
-            if (UIKit.Btn(Cell(), deployLabel + K(GameAction.Deploy), UIKit.ButtonSmall, canDeploy)) W.Commands.Deploy(ids, me.Id);
-            if (UIKit.Btn(Cell(), "Scatter" + K(GameAction.Scatter), UIKit.ButtonSmall)) foreach (var u in units) W.Commands.Move(new[] { u.Id }, me.Id, u.Pos + W.Rng.InsideCircle(1f).Normalized * 2.5f, false, false);
+            if (UIKit.Btn(Cell(), deployLabel + K(GameAction.Deploy), UIKit.ButtonSmall, canDeploy)) W.Orders.Deploy(ids, me.Id);
+            if (UIKit.Btn(Cell(), "Scatter" + K(GameAction.Scatter), UIKit.ButtonSmall)) W.Orders.Scatter(ids, me.Id);
             // stances
             var st = units[0].Stance;
             string[] names = { "Aggr", "Guard", "Hold", "Cease" };
@@ -377,7 +377,7 @@ namespace RTS.Client
             for (int s = 0; s < 4; s++)
             {
                 var sr = new Rect(r.x + s * (sw + 2), sy, sw, bh);
-                if (UIKit.Btn(sr, (st == (Stance)s ? "<color=#ffd040>" : "") + names[s] + (st == (Stance)s ? "</color>" : ""), UIKit.ButtonSmall)) W.Commands.SetStance(ids, me.Id, (Stance)s);
+                if (UIKit.Btn(sr, (st == (Stance)s ? "<color=#ffd040>" : "") + names[s] + (st == (Stance)s ? "</color>" : ""), UIKit.ButtonSmall)) W.Orders.SetStance(ids, me.Id, (Stance)s);
                 if (sr.Contains(Event.current.mousePosition)) _tooltip = s == 0 ? "Aggressive: pursue targets freely." : s == 1 ? "Guard: engage nearby targets, then return." : s == 2 ? "Hold Position: fire without moving." : "Hold Fire: never fire unless ordered.";
             }
         }

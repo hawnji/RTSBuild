@@ -32,7 +32,10 @@ namespace RTS.Client
         public bool FollowAction;
         float _followTimer; Vec2 _followTarget;
         public float MaxSpeed => Spectator ? 8f : 2f;
-        public void StepSpeed(int dir) => Speed = Mathf.Clamp(Speed + dir * (Speed + dir * 0.01f >= 2f ? 1f : 0.25f), 0.5f, MaxSpeed);
+        public void StepSpeed(int dir)
+        {
+            if (Net == null) Speed = Mathf.Clamp(Speed + dir * (Speed + dir * 0.01f >= 2f ? 1f : 0.25f), 0.5f, MaxSpeed);      // online the lobby sets it
+        }
 
         public readonly GameObject Root;
         public readonly TerrainRenderer TerrainView;
@@ -43,6 +46,9 @@ namespace RTS.Client
         public readonly RTSCamera Cam;
         public readonly PlayerController Controller;
         public readonly Minimap Minimap;
+
+        /// <summary>The online game this match belongs to, or null. It then decides when the battle moves on.</summary>
+        public NetGame Net;
 
         public bool Paused;
         public float Speed = 1f;
@@ -107,6 +113,7 @@ namespace RTS.Client
         public void Update(float dt, bool allowInput)
         {
             SessionTime += dt;
+            if (Net != null) Paused = Net.Paused;
             bool cinematic = W.Cinematic;
             Cam.Locked = cinematic || _camPanDur > 0;
             if (_camPanDur > 0)
@@ -123,7 +130,16 @@ namespace RTS.Client
             Cam.Update(dt, ClientSettings.Current.Keys, allowInput);
             if (FollowAction && allowInput && Vec2.Distance(focus, Cam.FocusSim) > 0.01f) FollowAction = false;
 
-            if (!Paused)
+            if (Net != null)
+            {
+                for (int n = Net.Advance(dt); n > 0 && Net.Phase == NetPhase.Playing; n--)
+                {
+                    Net.Step();
+                    ProcessEvents();
+                }
+                _acc = Net.Alpha * World.Dt;
+            }
+            else if (!Paused)
             {
                 _acc += dt * Speed;
                 int steps = 0;
@@ -591,6 +607,9 @@ namespace RTS.Client
                     break;
                 case SimEventType.PlayerDefeated:
                     if (!Demo) Notify(e.Text + " has been defeated.", new Color(1f, 0.85f, 0.5f), 6f);
+                    break;
+                case SimEventType.PlayerLeft:
+                    Notify(e.Text + (e.Value > 0 ? " is gone. The computer takes over." : " has left the battle."), new Color(1f, 0.85f, 0.5f), 8f);
                     break;
                 case SimEventType.BridgeDestroyed:
                     if (Seen(e.Pos)) { Fx.Explosion(WP(e.Pos), 1.5f); Notify("A bridge has been destroyed.", new Color(1f, 0.8f, 0.5f)); }

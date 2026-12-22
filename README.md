@@ -18,6 +18,7 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 |---|---|
 | Factions | 2, each with 37 units (infantry, vehicles, aircraft, naval) and 28 structures |
 | Skirmish maps | 7: four 1v1 maps and three 4-player maps (2v2 or free-for-all) |
+| Multiplayer | 1v1, 2v2 and free for all for up to 4 people, with computers in empty seats: over the internet with a join code, or directly on one network |
 | Campaign | Prologue cinematic, 12 Alliance missions and 12 Dominion missions with briefings, debriefings and scripting |
 | AI | Layered skirmish AI with 4 difficulties (Easy, Normal, Hard, Brutal) and team coordination for 2v2 |
 | Superweapons | Helios Orbital Lance, Hammerfall Missile, Pulse Array (EMP), Grand Battery, Skyeye Reveal, Paradrop; each faction has a countermeasure structure |
@@ -61,12 +62,15 @@ Add `-development` for a development build. The method exits with code 0 on succ
 
 ## Playing
 
-* **Main menu:** Campaign, Skirmish, Load Game, Options, Field Manual (encyclopedia of every unit and structure), Credits.
+* **Main menu:** Campaign, Skirmish, Multiplayer, Watch AI Battle, Load Game, Options, Field Manual (encyclopedia of every unit and structure), Credits.
 * **Campaign:** choose a faction. Missions unlock in order; the first launch plays the prologue cinematic.
 * **Skirmish:** pick a map, up to 4 slots (human, AI of any difficulty, or closed), faction, team, colour and start
   position; starting credits, base and units, fog mode, superweapons, victory condition, ore regrowth and game speed.
   **Watch AI Battle** on the main menu runs AI-only matches (1v1, 2v2, free for all) at up to 8x speed. Each AI has two
   levels: Intelligence (scouting and fighting) and Building (economy and base).
+* **Multiplayer:** one player hosts and picks the map and rules, the others join with the code (Internet) or address (Same
+  network) on the host's screen. Everyone needs the same build. Internet play needs a project linked to Unity Cloud; see
+  [docs/multiplayer.md](docs/multiplayer.md).
 
 Controls are listed in [docs/controls.md](docs/controls.md); all keys can be rebound in Options → Controls.
 

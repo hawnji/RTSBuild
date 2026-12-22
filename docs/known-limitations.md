@@ -21,7 +21,9 @@ frame rate in large battles.
   procedural), and generated terrain textures. Parts are animated in code; there is no skeletal animation or LOD.
 * **UI** uses Unity IMGUI (scaled to resolution) rather than UI Toolkit or uGUI, so that it can be generated
   entirely in code.
-* **No multiplayer.** Skirmish is single player against AI, or AI only.
+* **Multiplayer** ends for everyone when the host leaves (the others can play on against the computer). Nobody can rejoin
+  a running match, online matches cannot be saved, and there is no chat. Every PC holds the whole battle, so a modified
+  game could reveal the map to its player.
 * **Mission scripting** is C# code in the simulation assembly rather than ScriptableObject assets. Unit, building and
   weapon stats can be overridden by a `DefinitionDatabase` ScriptableObject, but missions and maps are code.
 * **Balance** has been tuned against AI-vs-AI results only, with no human playtesting.

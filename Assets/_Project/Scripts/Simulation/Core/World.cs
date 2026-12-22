@@ -44,6 +44,8 @@ namespace RTS.Sim
         public SupportPowerSystem Powers;
         public VictorySystem Victory;
         public Commands Commands;
+        /// <summary>Orders from the person at the keyboard. In an online match they are sent to every PC first.</summary>
+        public PlayerOrders Orders;
         public readonly List<IAIController> AIs = new List<IAIController>();
         public readonly Dictionary<int, TeamBlackboard> TeamBoards = new Dictionary<int, TeamBlackboard>();    // AI teammates' shared plans
         public MissionRunner Mission;
@@ -66,6 +68,7 @@ namespace RTS.Sim
             Powers = new SupportPowerSystem(this);
             Victory = new VictorySystem(this);
             Commands = new Commands(this);
+            Orders = new PlayerOrders(this);
         }
 
         // ------------------------------------------------------------------ Players

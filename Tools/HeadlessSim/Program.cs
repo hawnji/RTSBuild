@@ -15,10 +15,11 @@ namespace RTS.Headless
     ///   missions   smoke run of every campaign mission (+ intro), optionally with an autopilot AI for the player
     ///   save       save/load round trip at several points of a match
     ///   determinism  same seed twice must produce identical state
+    ///   net        online matches between simulated PCs with lag, lost players, pauses, cheats and a rematch
     ///   all        everything above
     /// Exit code is the number of failed checks.
     /// </summary>
-    public static class Program
+    public static partial class Program
     {
         static int _failures;
         static readonly StringBuilder Report = new StringBuilder();
@@ -42,6 +43,7 @@ namespace RTS.Headless
                 if (mode == "autopilot" || mode == "all") RunMissions(filter, true);
                 if (mode == "save" || mode == "all") RunSaveLoad();
                 if (mode == "determinism" || mode == "all") RunDeterminism();
+                if (mode == "net" || mode == "all") RunNet(filter);
                 if (mode == "data" || mode == "all") RunDataChecks();
                 if (mode == "maps" || mode == "all") { RunMapChecks(); RunRoadChecks(); }
                 if (mode == "balance") RunBalance();

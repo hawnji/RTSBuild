@@ -27,6 +27,7 @@ namespace RTS.Client
         Action _pendingLoad; string _loadingText; int _loadingFrames;
         bool _viewingBattlefield;
         bool _isIntro;
+        bool Online => _session != null && _session.Net != null;
         float _demoTimer, _demoCamTimer;
         Vec2 _demoCamTarget;
         MissionDef _lastMission; AIDifficulty _lastDifficulty; SkirmishConfig _lastSkirmish;
@@ -71,6 +72,7 @@ namespace RTS.Client
 
         // ------------------------------------------------------------------ navigation
         public void OpenSkirmish(bool watch) => _menus.OpenSkirmish(watch);
+        public void HostNet(INetLink link) => _menus.HostNet(link);
         public void SkirmishPreset(int players, bool freeForAll) => _menus.Preset(players, freeForAll);
 
         public void Go(UiScreen s)
@@ -78,7 +80,7 @@ namespace RTS.Client
             _prevScreen = Screen;
             Screen = s;
             if (s == UiScreen.Campaign && !CampaignProgress.Current.IntroSeen) { StartIntro(); return; }
-            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish) && (_session == null || !_session.Demo)) StartDemo();
+            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Multiplayer) && (_session == null || !_session.Demo)) StartDemo();
             if (s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Credits || s == UiScreen.Encyclopedia) AudioManager.PlayMusic("menu");
         }
 
@@ -94,6 +96,88 @@ namespace RTS.Client
             _hud = null;
             AudioManager.StopAllSfx();
         }
+
+        // ------------------------------------------------------------------ online
+        /// <summary>The online game this PC is in, from opening the lobby until leaving, or null.</summary>
+        public NetGame Net { get; private set; }
+        /// <summary>Why the last online game ended, for the multiplayer screen.</summary>
+        public string NetMessage;
+        NetPhase _netPhase;
+
+        /// <summary>Two PCs can only play together with the very same build.</summary>
+        static string BuildId => Application.version + "/" + Application.buildGUID;
+
+        public void OpenNet(INetLink link, SkirmishConfig hostRules)
+        {
+            CloseNet();
+            NetMessage = null;
+            Net = new NetGame(link, BuildId, ClientSettings.Current.PlayerName);
+            if (hostRules != null) Net.HostSetup(hostRules);
+            Net.Notice += t => { if (Online) _session.Notify(t, new Color(1f, 0.85f, 0.5f), 6f); else _menus.ShowStatus(t); };
+            _netPhase = Net.Phase;
+            Application.runInBackground = true;     // the others must not wait while this window is behind another one
+        }
+
+        public void CloseNet()
+        {
+            if (Net == null) return;
+            Net.Leave();
+            Net = null;
+            Application.runInBackground = PhotoTour.Running || NetSelfTest.Running;
+        }
+
+        void UpdateNet(float dt)
+        {
+            if (Net == null) return;
+            Net.Update(dt);
+            var phase = Net.Phase;
+            if (phase == _netPhase) return;
+            var before = _netPhase; _netPhase = phase;
+            switch (phase)
+            {
+                case NetPhase.Loading: StartOnline(); break;
+                case NetPhase.Lobby:
+                    if (before == NetPhase.Playing || before == NetPhase.Loading) { _pendingLoad = null; StartDemo(); Screen = UiScreen.Multiplayer; AudioManager.PlayMusic("menu"); }
+                    break;
+                case NetPhase.Closed:
+                    // In a battle the menus tell the player and offer to go on alone. Anywhere else, go back to the start.
+                    if (Online) break;
+                    NetMessage = Net.CloseReason; _pendingLoad = null;
+                    Net = null; Application.runInBackground = PhotoTour.Running || NetSelfTest.Running;
+                    if (Screen == UiScreen.Loading) StartDemo();
+                    Screen = UiScreen.Multiplayer;
+                    break;
+            }
+        }
+
+        void StartOnline()
+        {
+            var net = Net; var c = net.Match;
+            _lastSkirmish = null; _lastMission = null;
+            BeginLoad("Online battle: " + (MapLibrary.Find(c.MapId)?.Name ?? c.MapId), () =>
+            {
+                // The connection is looked after between the long steps, so nobody takes this PC for gone.
+                EndSession(); net.Update(0);
+                var w = GameSetup.CreateSkirmish(c); net.Update(0);
+                if (net.Phase != NetPhase.Loading) { StartDemo(); Screen = UiScreen.Multiplayer; return; }
+                _session = new GameSession(w, net.LocalPlayer, false, null, AIDifficulty.Normal, c, false, _cam) { Net = net };
+                _hud = new Hud(_session) { OnMenu = Pause };
+                _isIntro = false; _viewingBattlefield = false;
+                Screen = UiScreen.InGame;
+                AudioManager.PlayMusic(w.GetPlayer(net.LocalPlayer).Faction == FactionId.Dominion ? "dominion" : "alliance");
+                net.WorldReady(w);
+            });
+        }
+
+        /// <summary>After the connection is lost: finish the battle against the computer.</summary>
+        public void ContinueOffline()
+        {
+            if (!Online) return;
+            Net.ContinueOffline();
+            _session.Net = null; _session.Paused = false;
+            Net = null; Application.runInBackground = PhotoTour.Running || NetSelfTest.Running;
+        }
+
 
         void StartDemo()
         {
@@ -163,6 +247,8 @@ namespace RTS.Client
             });
         }
 
+        public bool CanRestart => _lastMission != null || _lastSkirmish != null;
+
         public void Restart()
         {
             if (_lastMission != null) StartMission(_lastMission, _lastDifficulty);
@@ -173,19 +259,20 @@ namespace RTS.Client
         public void Pause()
         {
             if (_session == null || _session.Demo) return;
-            _session.Paused = true;
+            if (!Online) _session.Paused = true;      // online the menu opens over a running battle; pausing is a separate button
             Screen = UiScreen.Paused;
         }
 
         public void Resume()
         {
             if (_session == null) { Go(UiScreen.MainMenu); return; }
-            _session.Paused = false;
+            if (!Online) _session.Paused = false;
             Screen = UiScreen.InGame;
         }
 
         public void QuitToMenu(bool toMain = true)
         {
+            CloseNet();
             EndSession();
             _isIntro = false;
             StartDemo();
@@ -197,6 +284,7 @@ namespace RTS.Client
 
         public void Quit()
         {
+            CloseNet();
             ClientSettings.Save();
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -255,6 +343,7 @@ namespace RTS.Client
             InputState.BeginFrame();
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             AudioManager.Update(dt);
+            UpdateNet(Mathf.Min(Time.unscaledDeltaTime, 1f));
             IconCache.Process(Screen == UiScreen.Loading ? 0 : 4);
 
             if (Screen == UiScreen.Loading)
@@ -290,10 +379,10 @@ namespace RTS.Client
                     else if (_viewingBattlefield) Screen = UiScreen.Results;
                     else Pause();
                 }
-                if (keys.Pressed(GameAction.QuickSave) && !_session.W.Cinematic && !_session.Ended) SaveTo("quicksave", "Quick save");
-                if (keys.Pressed(GameAction.QuickLoad) && SaveManager.Exists("quicksave")) { LoadSlot("quicksave"); return; }
+                if (!Online && keys.Pressed(GameAction.QuickSave) && !_session.W.Cinematic && !_session.Ended) SaveTo("quicksave", "Quick save");
+                if (!Online && keys.Pressed(GameAction.QuickLoad) && SaveManager.Exists("quicksave")) { LoadSlot("quicksave"); return; }
                 if (keys.Pressed(GameAction.ToggleObjectives)) _session.ShowObjectives = !_session.ShowObjectives;
-                if (_session.Mission == null)
+                if (_session.Mission == null && !Online)
                 {
                     if (keys.Pressed(GameAction.SpeedUp)) _session.StepSpeed(1);
                     if (keys.Pressed(GameAction.SpeedDown)) _session.StepSpeed(-1);
@@ -301,7 +390,7 @@ namespace RTS.Client
             }
             else if (Screen == UiScreen.Paused && keys.Pressed(GameAction.Pause)) { InputState.EatKey(keys.Get(GameAction.Pause).Key); Resume(); }
 
-            bool allowInput = inGame && !_session.Demo;
+            bool allowInput = inGame && !_session.Demo && !(Online && Net.Phase == NetPhase.Closed);
             try { _session.Update(dt, allowInput); }
             catch (Exception ex) { Debug.LogError("Session update error: " + ex); }
 
@@ -309,7 +398,7 @@ namespace RTS.Client
             {
                 if (_isIntro) { FinishIntro(); return; }
                 if (_session.Mission != null && _session.Result > 0) CampaignProgress.Current.MarkComplete(_session.Mission, _session.Difficulty);
-                _session.Paused = false;
+                if (!Online) _session.Paused = false;
                 Screen = UiScreen.Results;
             }
         }
@@ -358,6 +447,7 @@ namespace RTS.Client
                     case UiScreen.Campaign: _menus.Campaign(); break;
                     case UiScreen.Briefing: _menus.Briefing(); break;
                     case UiScreen.Skirmish: _menus.SkirmishSetup(); break;
+                    case UiScreen.Multiplayer: _menus.Multiplayer(); break;
                     case UiScreen.Load: _menus.LoadScreen(); break;
                     case UiScreen.Save: _menus.SaveScreen(); break;
                     case UiScreen.Options: _menus.Options(); break;
@@ -366,6 +456,7 @@ namespace RTS.Client
                     case UiScreen.Loading: _menus.Loading(_loadingText); break;
                     case UiScreen.InGame:
                         _hud?.Draw();
+                        if (Online) _menus.NetOverlay(_session);
                         if (_viewingBattlefield)
                         {
                             var r = new Rect(UIKit.VW * 0.5f - 140, 50, 280, 40);
@@ -385,6 +476,6 @@ namespace RTS.Client
             finally { GUI.matrix = Matrix4x4.identity; }
         }
 
-        void OnApplicationQuit() => ClientSettings.Save();
+        void OnApplicationQuit() { CloseNet(); ClientSettings.Save(); }
     }
 }

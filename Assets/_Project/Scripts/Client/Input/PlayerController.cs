@@ -11,7 +11,7 @@ namespace RTS.Client
     /// <summary>
     /// Translates mouse and keyboard input into simulation commands for the local player: selection (click, box,
     /// shift-add, double-click same type), control groups, context orders, attack-move, patrol, guard, stances,
-    /// building placement, repair/sell modes and support power targeting. All orders go through World.Commands.
+    /// building placement, repair/sell modes and support power targeting. All orders go through World.Orders.
     /// </summary>
     public class PlayerController
     {
@@ -114,9 +114,9 @@ namespace RTS.Client
 
             // ----- keyboard
             HandleControlGroups();
-            if (k.Pressed(GameAction.Stop)) { _w.Commands.Stop(Selection, Player); Ack("ack"); }
-            if (k.Pressed(GameAction.Deploy)) _w.Commands.Deploy(Selection, Player);
-            if (k.Pressed(GameAction.Guard)) { foreach (var u in SelectedUnits()) _w.Commands.Guard(new[] { u.Id }, Player, u.Pos); Ack("ack"); }
+            if (k.Pressed(GameAction.Stop)) { _w.Orders.Stop(Selection, Player); Ack("ack"); }
+            if (k.Pressed(GameAction.Deploy)) _w.Orders.Deploy(Selection, Player);
+            if (k.Pressed(GameAction.Guard)) { _w.Orders.GuardHere(Selection, Player); Ack("ack"); }
             if (k.Pressed(GameAction.Scatter)) Scatter();
             if (k.Pressed(GameAction.CycleStance)) CycleStance();
             if (k.Pressed(GameAction.AttackMove) && SelectedUnits().Count > 0) Mode = CursorMode.AttackMove;
@@ -191,22 +191,14 @@ namespace RTS.Client
             foreach (var u in _w.UnitsOf(Player)) { _cam.LookAt(u.Pos); return; }
         }
 
-        void Scatter()
-        {
-            foreach (var u in SelectedUnits())
-            {
-                var d = _w.Rng.InsideCircle(1f);
-                var p = u.Pos + d.Normalized * 2.5f;
-                _w.Commands.Move(new[] { u.Id }, Player, p, false, false);
-            }
-        }
+        void Scatter() => _w.Orders.Scatter(Selection, Player);
 
         void CycleStance()
         {
             var units = SelectedUnits();
             if (units.Count == 0) return;
             var next = (Stance)(((int)units[0].Stance + 1) % 4);
-            _w.Commands.SetStance(Selection, Player, next);
+            _w.Orders.SetStance(Selection, Player, next);
             _w.Message("", "Stance: " + next, Player);
         }
 
@@ -257,8 +249,8 @@ namespace RTS.Client
                     if (HoverGround.HasValue)
                     {
                         var p = Conv.ToSim(HoverGround.Value);
-                        if (Mode == CursorMode.AttackMove) { _w.Commands.AttackMove(Selection, Player, p, InputState.Shift); Ack("ack"); }
-                        else { _w.Commands.Patrol(Selection, Player, p); Ack("ack"); }
+                        if (Mode == CursorMode.AttackMove) { _w.Orders.AttackMove(Selection, Player, p, InputState.Shift); Ack("ack"); }
+                        else { _w.Orders.Patrol(Selection, Player, p); Ack("ack"); }
                     }
                     if (!InputState.Shift) Mode = CursorMode.Normal;
                     InputState.EatMouse(0);
@@ -279,7 +271,7 @@ namespace RTS.Client
             {
                 if (Mode != CursorMode.Normal) { Mode = CursorMode.Normal; return; }
                 if (units.Count > 0) IssueContextOrder(units);
-                else if (ownBuilding && HoverGround.HasValue && IsProducer(bsel)) { _w.Commands.SetRally(bsel.Id, Player, Conv.ToSim(HoverGround.Value)); Ack("click_soft"); }
+                else if (ownBuilding && HoverGround.HasValue && IsProducer(bsel)) { _w.Orders.SetRally(bsel.Id, Player, Conv.ToSim(HoverGround.Value)); Ack("click_soft"); }
                 else Selection.Clear();
             }
         }
@@ -393,8 +385,8 @@ namespace RTS.Client
             var t = Hover;
             if (InputState.Ctrl)
             {
-                if (t != null) _w.Commands.Attack(ids, Player, t.Id, queue);
-                else if (HoverGround.HasValue) _w.Commands.ForceFire(ids, Player, Conv.ToSim(HoverGround.Value));
+                if (t != null) _w.Orders.Attack(ids, Player, t.Id, queue);
+                else if (HoverGround.HasValue) _w.Orders.ForceFire(ids, Player, Conv.ToSim(HoverGround.Value));
                 Ack("ack_attack");
                 return;
             }
@@ -408,9 +400,9 @@ namespace RTS.Client
                     var engineers = units.FindAll(u => u.Def.Has(UnitAbility.CaptureRepair));
                     if ((enemy || neutral) && b.Def.Capturable && engineers.Count > 0)
                     {
-                        _w.Commands.Capture(engineers.ConvertAll(u => u.Id), Player, b.Id);
+                        _w.Orders.Capture(engineers.ConvertAll(u => u.Id), Player, b.Id);
                         var rest = units.FindAll(u => !u.Def.Has(UnitAbility.CaptureRepair));
-                        if (rest.Count > 0 && enemy) _w.Commands.Attack(rest.ConvertAll(u => u.Id), Player, b.Id, queue);
+                        if (rest.Count > 0 && enemy) _w.Orders.Attack(rest.ConvertAll(u => u.Id), Player, b.Id, queue);
                         Ack("ack"); return;
                     }
                     if (b.Owner == Player)
@@ -418,32 +410,32 @@ namespace RTS.Client
                         if (b.Def.Role == BuildingRole.Refinery)
                         {
                             var hv = units.FindAll(u => u.Def.Has(UnitAbility.Harvester));
-                            if (hv.Count > 0) { foreach (var h in hv) h.DockId = b.Id; _w.Commands.ReturnCargo(hv.ConvertAll(u => u.Id), Player); Ack("ack"); return; }
+                            if (hv.Count > 0) { _w.Orders.ReturnCargo(hv.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
                         }
                         if (b.Def.Role == BuildingRole.RepairDepot)
                         {
                             var veh = units.FindAll(u => u.Def.Category == UnitCategory.Vehicle);
-                            if (veh.Count > 0) { _w.Commands.RepairAtDepot(veh.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
+                            if (veh.Count > 0) { _w.Orders.RepairAtDepot(veh.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
                         }
                         if (b.Def.Role == BuildingRole.Hangar || b.Def.Role == BuildingRole.AdvancedHangar)
                         {
                             var air = units.FindAll(u => u.IsAir);
-                            if (air.Count > 0) { _w.Commands.ReturnToBase(air.ConvertAll(u => u.Id), Player); Ack("ack"); return; }
+                            if (air.Count > 0) { _w.Orders.ReturnToBase(air.ConvertAll(u => u.Id), Player); Ack("ack"); return; }
                         }
-                        if (b.Hp < b.MaxHp && engineers.Count > 0) { _w.Commands.Capture(engineers.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
+                        if (b.Hp < b.MaxHp && engineers.Count > 0) { _w.Orders.Capture(engineers.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
                     }
-                    if (enemy) { _w.Commands.Attack(ids, Player, b.Id, queue); Ack("ack_attack"); return; }
+                    if (enemy) { _w.Orders.Attack(ids, Player, b.Id, queue); Ack("ack_attack"); return; }
                 }
                 else if (t is Unit tu)
                 {
-                    if (enemy || (neutral && _w.NeutralHostile)) { _w.Commands.Attack(ids, Player, tu.Id, queue); Ack("ack_attack"); return; }
+                    if (enemy || (neutral && _w.NeutralHostile)) { _w.Orders.Attack(ids, Player, tu.Id, queue); Ack("ack_attack"); return; }
                     if (tu.Owner == Player)
                     {
                         var boarders = units.FindAll(u => _w.Behavior.CanBoard(tu, u));
-                        if (boarders.Count > 0) { _w.Commands.Enter(boarders.ConvertAll(u => u.Id), Player, tu.Id); Ack("ack"); return; }
-                        if (units.Count == 1 && units[0].Id == tu.Id) { _w.Commands.Deploy(ids, Player); return; }
+                        if (boarders.Count > 0) { _w.Orders.Enter(boarders.ConvertAll(u => u.Id), Player, tu.Id); Ack("ack"); return; }
+                        if (units.Count == 1 && units[0].Id == tu.Id) { _w.Orders.Deploy(ids, Player); return; }
                         var guards = units.FindAll(u => u.Id != tu.Id);
-                        _w.Commands.Guard(guards.ConvertAll(u => u.Id), Player, tu.Pos, tu.Id);
+                        _w.Orders.Guard(guards.ConvertAll(u => u.Id), Player, tu.Pos, tu.Id);
                         Ack("ack"); return;
                     }
                 }
@@ -456,14 +448,14 @@ namespace RTS.Client
                 var hv = units.FindAll(u => u.Def.Has(UnitAbility.Harvester));
                 if (hv.Count > 0)
                 {
-                    _w.Commands.Harvest(hv.ConvertAll(u => u.Id), Player, p);
+                    _w.Orders.Harvest(hv.ConvertAll(u => u.Id), Player, p);
                     var rest = units.FindAll(u => !u.Def.Has(UnitAbility.Harvester));
-                    if (rest.Count > 0) _w.Commands.Move(rest.ConvertAll(u => u.Id), Player, p, queue);
+                    if (rest.Count > 0) _w.Orders.Move(rest.ConvertAll(u => u.Id), Player, p, queue);
                     Ack("ack"); return;
                 }
             }
             // Transports with passengers unload when ordered onto their own position.
-            _w.Commands.Move(ids, Player, p, queue, !InputState.Alt);
+            _w.Orders.Move(ids, Player, p, queue, !InputState.Alt);
             OnOrderSound?.Invoke("ack", null);
             OnMoveMarker?.Invoke(HoverGround.Value);
         }
@@ -496,10 +488,10 @@ namespace RTS.Client
             CursorColor = ok ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.4f);
             if (InputState.MouseDown(0))
             {
-                var b = _w.Commands.Place(Player, PlaceQueue, o, PlaceRotated && def.Rotatable);
-                if (b != null)
+                bool turned = PlaceRotated && def.Rotatable;
+                if (_w.Orders.Place(Player, PlaceQueue, o, turned))
                 {
-                    OnOrderSound?.Invoke("place", Conv.ToWorld(b.Center));
+                    OnOrderSound?.Invoke("place", Conv.ToWorld(new Vec2(o.X + (turned ? def.Height : def.Width) * 0.5f, o.Y + (turned ? def.Width : def.Height) * 0.5f)));
                     // walls: keep placing while more are ready (shift)
                     if (!(InputState.Shift && (def.Role == BuildingRole.Wall))) Mode = CursorMode.Normal;
                 }
@@ -517,7 +509,7 @@ namespace RTS.Client
             CursorLabel = def.Name; CursorColor = new Color(1f, 0.6f, 0.2f);
             if (InputState.MouseDown(0) && HoverGround.HasValue)
             {
-                if (_w.Commands.LaunchPower(Player, PowerKind, Conv.ToSim(HoverGround.Value))) Mode = CursorMode.Normal;
+                if (_w.Orders.LaunchPower(Player, PowerKind, Conv.ToSim(HoverGround.Value))) Mode = CursorMode.Normal;
                 else OnOrderSound?.Invoke("denied", null);
                 InputState.EatMouse(0);
             }
@@ -534,8 +526,8 @@ namespace RTS.Client
             {
                 if (valid)
                 {
-                    if (Mode == CursorMode.Repair) { _w.Commands.ToggleRepair(b.Id, Player); OnOrderSound?.Invoke("click", null); }
-                    else { _w.Commands.Sell(b.Id, Player); OnOrderSound?.Invoke("sell", null); }
+                    if (Mode == CursorMode.Repair) { _w.Orders.ToggleRepair(b.Id, Player); OnOrderSound?.Invoke("click", null); }
+                    else { _w.Orders.Sell(b.Id, Player); OnOrderSound?.Invoke("sell", null); }
                 }
                 if (!InputState.Shift && Mode == CursorMode.Sell) Mode = CursorMode.Normal;
                 InputState.EatMouse(0);
@@ -548,8 +540,8 @@ namespace RTS.Client
         {
             var units = SelectedUnits();
             if (units.Count == 0) return;
-            if (attackMove || Mode == CursorMode.AttackMove) _w.Commands.AttackMove(Selection, Player, p, InputState.Shift);
-            else _w.Commands.Move(Selection, Player, p, InputState.Shift);
+            if (attackMove || Mode == CursorMode.AttackMove) _w.Orders.AttackMove(Selection, Player, p, InputState.Shift);
+            else _w.Orders.Move(Selection, Player, p, InputState.Shift);
             Mode = CursorMode.Normal;
             Ack("ack");
         }

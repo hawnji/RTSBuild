@@ -387,7 +387,7 @@ namespace RTS.Sim
                 p.Travelled += step;
                 float t01 = SMath.Clamp01(p.Travelled / p.TotalDist);
                 p.Pos = Vec2.Lerp(p.Start, p.Target, t01);
-                if (p.Kind == ProjectileKind.Ballistic) p.Height = SMath.Lerp(p.StartHeight, 0.2f, t01) + (float)Math.Sin(t01 * Math.PI) * Math.Max(2f, p.TotalDist * 0.35f);
+                if (p.Kind == ProjectileKind.Ballistic) p.Height = SMath.Lerp(p.StartHeight, 0.2f, t01) + SMath.Sin(t01 * SMath.PI) * Math.Max(2f, p.TotalDist * 0.35f);
                 else p.Height = SMath.Lerp(p.StartHeight, p.TargetHeight, t01);
                 if (t01 >= 1f) { Impact(p); list.RemoveAt(i); }
             }

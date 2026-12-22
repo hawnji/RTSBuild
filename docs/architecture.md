@@ -8,7 +8,9 @@ The game has two layers with a hard boundary between them:
 * **Client** (`Assets/_Project/Scripts/Client`, assembly `RTS.Client`, namespace `RTS.Client`). It renders the
   simulation, turns player input into simulation commands, and holds the UI, audio, settings and save files.
 
-The client reads simulation state every frame, but it only changes that state by calling `World.Commands`. The one
+The client reads simulation state every frame, but it only changes that state by calling `World.Orders`, which turns each order into
+data (`PlayerCommand`) and carries it out through `World.Commands`, or in an online match sends it to every PC first
+(see [multiplayer.md](multiplayer.md)). The one
 exception is the camera position stored in save files.
 
 ## Simulation

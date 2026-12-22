@@ -113,7 +113,7 @@ namespace RTS.Sim
         }
 
         // ------------------------------------------------------------------ Queue manipulation
-        public bool Enqueue(int playerId, string defId, bool tech = false, int count = 1)
+        public bool CanEnqueue(int playerId, string defId, bool tech = false)
         {
             var p = _w.GetPlayer(playerId);
             if (p == null || p.Defeated) return false;
@@ -122,9 +122,15 @@ namespace RTS.Sim
             else if (Catalog.Unit(defId) != null) ok = CanBuildUnit(p, Catalog.Unit(defId));
             else ok = CanBuildStructure(p, Catalog.Building(defId));
             if (!ok) return false;
+            int total = 0; foreach (var it in p.Queues[(int)QueueFor(defId, tech)]) total += it.Count;
+            return total < MaxQueue;
+        }
+
+        public bool Enqueue(int playerId, string defId, bool tech = false, int count = 1)
+        {
+            if (!CanEnqueue(playerId, defId, tech)) return false;
+            var p = _w.GetPlayer(playerId);
             var q = p.Queues[(int)QueueFor(defId, tech)];
-            int total = 0; foreach (var it in q) total += it.Count;
-            if (total >= MaxQueue) return false;
             var last = q.Count > 0 ? q[q.Count - 1] : null;
             if (!tech && last != null && last.DefId == defId && Catalog.Unit(defId) != null && q.Count > 1)
             {

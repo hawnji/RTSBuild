@@ -41,13 +41,13 @@ namespace RTS.Sim
         public static float Distance(Vec2 a, Vec2 b) => (a - b).Length;
         public static float SqrDistance(Vec2 a, Vec2 b) => (a - b).SqrLength;
         public static Vec2 Lerp(Vec2 a, Vec2 b, float t) => new Vec2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
-        public static Vec2 FromAngle(float radians) => new Vec2((float)Math.Cos(radians), (float)Math.Sin(radians));
-        public float Angle => (float)Math.Atan2(Y, X);
+        public static Vec2 FromAngle(float radians) => new Vec2(SMath.Cos(radians), SMath.Sin(radians));
+        public float Angle => SMath.Atan2(Y, X);
         public Vec2 Perp => new Vec2(-Y, X);
 
         public Vec2 Rotate(float radians)
         {
-            float c = (float)Math.Cos(radians), s = (float)Math.Sin(radians);
+            float c = SMath.Cos(radians), s = SMath.Sin(radians);
             return new Vec2(X * c - Y * s, X * s + Y * c);
         }
 
@@ -93,6 +93,37 @@ namespace RTS.Sim
         public static float Min(float a, float b) => a < b ? a : b;
         public static float Max(float a, float b) => a > b ? a : b;
         public static float Sqrt(float v) => (float)Math.Sqrt(v);
+
+        // The system's sine, cosine and arctangent may round differently from one processor to the next, which would let
+        // online matches drift apart. These use only basic arithmetic, so every PC gets exactly the same result.
+        public static float Sin(float radians) => (float)SinCos(radians, 0);
+        public static float Cos(float radians) => (float)SinCos(radians, 1);
+
+        static double SinCos(double x, int quarterOffset)
+        {
+            const double half = Math.PI / 2;
+            double turns = Math.Floor(x / half + 0.5);
+            double r = x - turns * half, r2 = r * r;
+            int quarter = (int)(((long)turns + quarterOffset) & 3);
+            double v = (quarter & 1) == 0
+                ? r * (1 - r2 / 6 * (1 - r2 / 20 * (1 - r2 / 42 * (1 - r2 / 72 * (1 - r2 / 110 * (1 - r2 / 156))))))
+                : 1 - r2 / 2 * (1 - r2 / 12 * (1 - r2 / 30 * (1 - r2 / 56 * (1 - r2 / 90 * (1 - r2 / 132 * (1 - r2 / 182))))));
+            return quarter >= 2 ? -v : v;
+        }
+
+        public static float Atan2(float y, float x)
+        {
+            double ax = Math.Abs((double)x), ay = Math.Abs((double)y);
+            if (ax == 0 && ay == 0) return 0;
+            double t = ax > ay ? ay / ax : ax / ay, offset = 0;
+            if (t > 0.41421356237309503) { t = (t - 1) / (t + 1); offset = Math.PI / 4; }
+            double t2 = t * t, sum = 0;
+            for (int k = 27; k >= 1; k -= 2) sum = 1.0 / k - t2 * sum;
+            double a = offset + t * sum;
+            if (ay > ax) a = Math.PI / 2 - a;
+            if (x < 0) a = Math.PI - a;
+            return (float)(y < 0 ? -a : a);
+        }
 
         /// <summary>Wraps an angle to (-PI, PI].</summary>
         public static float WrapAngle(float a)
@@ -141,7 +172,7 @@ namespace RTS.Sim
         {
             float a = Range(0, SMath.TwoPI);
             float d = SMath.Sqrt(NextFloat()) * r;
-            return new Vec2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d);
+            return new Vec2(SMath.Cos(a) * d, SMath.Sin(a) * d);
         }
         public T Pick<T>(IList<T> list) => list[Range(0, list.Count)];
     }

@@ -27,6 +27,15 @@ namespace RTS.Sim
         public bool TeamGame;          // 2v2
         public bool Spectator;         // no human slot: watch AI vs AI
 
+        static readonly string[] AllianceNames = { "Alliance General", "Alliance Colonel", "Alliance Major", "Alliance Captain" };
+        static readonly string[] DominionNames = { "Iron Marshal", "Iron Warlord", "Iron Commissar", "Iron Baron" };
+
+        public void NameComputers()
+        {
+            for (int i = 0; i < Slots.Count; i++)
+                if (!Slots[i].Human) Slots[i].Name = (Slots[i].Faction == FactionId.Alliance ? AllianceNames : DominionNames)[i % 4];
+        }
+
         public static SkirmishConfig Default1v1()
         {
             var c = new SkirmishConfig();
