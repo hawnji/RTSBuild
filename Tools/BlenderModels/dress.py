@@ -362,17 +362,16 @@ def mc_building(P, info, key, body, r, fp):
             cyl(0.1, 0.09, (x, y, 0.1), P.dark, seg=6, bevel=0.01, name="crystal_base")
             crystal(x, y, 0.1, h, 0.06 if h > 0.5 else 0.045, light=False)
             crystal(x - sx * 0.07, y, 0.1, h * 0.5, 0.034, (0, -sx * 16), light=True)
-        # the hologram: a shard that hangs and turns over the roof
+        # a double-ended shard that turns in its socket on the roof
         x, y = 0.0, 0.0
         z, _n = body.top(x, y)
         if key not in ("Hangar", "AdvancedHangar", "RepairDepot", "Superweapon") and z is not None and z < 2.4:
             spin = info.animate(SPIN, 40, (x, y, z))
-            crystal(x, y, z + 0.24, 0.2, 0.06, part=spin, light=True)
-            c = cyl(0.002, 0.12, (x, y, z + 0.18), _crystal(True), part=spin, seg=6, r2=0.06, bevel=0, name="crystal_foot")
+            crystal(x, y, z + 0.13, 0.26, 0.075, part=spin)
+            c = cyl(0.012, 0.12, (x, y, z + 0.07), _crystal(), part=spin, seg=6, r2=0.075, bevel=0, name="crystal_foot")
             for p in c.data.polygons:
                 p.use_smooth = False
             cyl(0.09, 0.03, (x, y, z + 0.01), P.dark, seg=12, bevel=0.005, name="projector")
-            cyl(0.06, 0.012, (x, y, z + 0.03), _crystal(True), seg=12, bevel=0, name="projector_lens")
     for s in (-1, 1):
         box((W * 0.94, 0.02, 0.02), (0, s * (H * 0.485), 0.085), _crystal(True), bevel=0, name="edge_light")
         box((0.02, H * 0.94, 0.02), (s * (W * 0.485), 0, 0.085), _crystal(True), bevel=0, name="edge_light")

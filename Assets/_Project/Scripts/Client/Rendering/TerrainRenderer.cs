@@ -13,10 +13,13 @@ namespace RTS.Client
         public readonly int W, H;
         readonly float[] _v;   // (W+1)*(H+1) vertex heights
 
-        public TerrainHeights(MapData m)
+        readonly System.Func<int, int, bool> _founded;   // cells with the foundation of a structure
+
+        public TerrainHeights(MapData m, System.Func<int, int, bool> founded)
         {
             W = m.Width; H = m.Height;
             _v = new float[(W + 1) * (H + 1)];
+            _founded = founded;
             Rebuild(m);
         }
 
@@ -36,8 +39,10 @@ namespace RTS.Client
         static bool Is(MapData m, int x, int y) => m.InBounds(x, y) && m.Get(x, y) == Terrain.Bridge;
         static bool Dry(MapData m, int x, int y) => m.InBounds(x, y) && !TerrainRenderer.IsWet(m.Get(x, y));
 
-        public void Rebuild(MapData m)
+        /// <summary>Works the heights out again. True when any of them changed.</summary>
+        public bool Rebuild(MapData m)
         {
+            bool changed = false;
             for (int y = 0; y <= H; y++)
                 for (int x = 0; x <= W; x++)
                 {
@@ -46,8 +51,18 @@ namespace RTS.Client
                     // The banks stay level where a bridge lands, so its deck meets the road.
                     if ((Is(m, x - 1, y - 1) || Is(m, x, y - 1) || Is(m, x - 1, y) || Is(m, x, y)) && (Dry(m, x - 1, y - 1) || Dry(m, x, y - 1) || Dry(m, x - 1, y) || Dry(m, x, y)))
                         h = Mathf.Max(h, m.LevelAt(Mathf.Clamp(x, 0, W - 1), Mathf.Clamp(y, 0, H - 1)) * Conv.LevelHeight - 0.02f);
-                    _v[y * (W + 1) + x] = h;
+                    // Structures stand on level ground: the slope of a ridge or a cliff beside them starts at their edge.
+                    float floor = 0; int n = 0;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int cx = x - 1 + (k & 1), cy = y - 1 + (k >> 1);
+                        if (Dry(m, cx, cy) && _founded(cx, cy)) { floor += m.LevelAt(cx, cy) * Conv.LevelHeight; n++; }
+                    }
+                    if (n > 0) h = floor / n;
+                    int i = y * (W + 1) + x;
+                    if (_v[i] != h) { _v[i] = h; changed = true; }
                 }
+            return changed;
         }
 
         public float Vertex(int x, int y) => _v[Mathf.Clamp(y, 0, H) * (W + 1) + Mathf.Clamp(x, 0, W)];
@@ -65,6 +80,7 @@ namespace RTS.Client
     public class TerrainRenderer
     {
         const int Chunk = 32;
+        readonly World _world;
         readonly MapData _m;
         readonly int[] _buildings;      // building id on each cell, 0 = none
         readonly BridgeSystem _bridges;
@@ -93,7 +109,8 @@ namespace RTS.Client
             _bridges = w.Bridges;
             _root = new GameObject("Terrain").transform;
             _root.SetParent(parent, false);
-            _h = new TerrainHeights(m);
+            _world = w;
+            _h = new TerrainHeights(m, Founded);
             TerrainHeights.Current = _h;
             _groundMat = TerrainTextures.MaterialFor(m.Theme);
             if (_groundMat != null) _cellTex = TerrainTextures.CreateCellTexture(m);
@@ -163,6 +180,14 @@ namespace RTS.Client
             return h;
         }
 
+        /// <summary>Walls and gates follow the ground, everything else needs a level floor.</summary>
+        bool Founded(int x, int y)
+        {
+            int id = _buildings[y * _m.Width + x];
+            var b = id != 0 ? _world.GetBuilding(id) : null;
+            return b != null && !b.IsWallLike;
+        }
+
         bool Covered(int x, int y) => _buildings[y * _m.Width + x] != 0;
 
         static int OreBucket(int ore) => ore <= 0 ? 0 : ore < 200 ? 1 : ore < 450 ? 2 : ore < 700 ? 3 : 4;
@@ -175,9 +200,11 @@ namespace RTS.Client
             {
                 _scan = (_scan + 1) % _chunks.Length;
                 var c = _chunks[_scan];
-                if (TerrainHashOf(c) != c.TerrainHash)
+                bool cover = CoverHashOf(c) != c.CoverHash;
+                bool ground = TerrainHashOf(c) != c.TerrainHash;
+                if (ground || cover) ground |= _h.Rebuild(_m);
+                if (ground)
                 {
-                    _h.Rebuild(_m);
                     // Neighbouring chunks share edge vertices; rebuild them too so seams stay closed.
                     int cx = c.X0 / Chunk, cy = c.Y0 / Chunk;
                     for (int dy = -1; dy <= 1; dy++)
@@ -188,8 +215,7 @@ namespace RTS.Client
                             BuildTerrain(_chunks[ny * _cw + nx]);
                         }
                 }
-                bool cover = CoverHashOf(c) != c.CoverHash;
-                if (cover) BuildDecor(c);
+                if (cover && !ground) BuildDecor(c);
                 if (cover || OreHashOf(c) != c.OreHash) BuildOre(c);
             }
         }

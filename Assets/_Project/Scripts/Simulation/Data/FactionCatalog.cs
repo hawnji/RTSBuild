@@ -135,7 +135,7 @@ namespace RTS.Sim
         {
             var F = FactionId.Militia;
             CopyBuildings("id_", "fm_", F, 0.9f, 0.85f, 0.9f, new[] {
-                "Town Hall", "Diesel Generators", "Ore Yard", "Hidden Cache", "Meeting House", "Chop Shop", "Radio Mast", "Roadside Garage", "Dirt Airstrip", "Fishing Dock", "Planning Cellar",
+                "Town Hall", "Diesel Plant", "Ore Yard", "Hidden Cache", "Meeting House", "Chop Shop", "Radio Mast", "Roadside Garage", "Dirt Airstrip", "Fishing Dock", "Planning Cellar",
                 "Hunting Lodge", "Scrap Works", "Barnstormer Field", "Smugglers' Harbor", "Stolen Reactor", "Tinkers' Barn", "Runner Network", "Quarry Rocket", "Hilltop Battery", "Jammer Van Park",
                 "Sandbag Nest", "Burner Trap", "Dug-in Gun", "Rooftop Flak", "Mortar Pit", "Scrap Wall", "Farm Gate" });
             Buildings["fm_comm"].Power_Kind = SupportPowerKind.TunnelRaid;
@@ -209,7 +209,7 @@ namespace RTS.Sim
         {
             var F = FactionId.Mirror;
             CopyBuildings("ca_", "mc_", F, 1f, 0.95f, 1f, new[] {
-                "Mirror Hall", "Prism Generator", "Ore Refractor", "Glass Vault", "Casting Studio", "Illusion Works", "Listening Post", "Tuning Bay", "Phantom Hangar", "Mist Harbor", "Cipher Center",
+                "Mirror Hall", "Prism Plant", "Ore Refractor", "Glass Vault", "Casting Studio", "Illusion Works", "Listening Post", "Tuning Bay", "Phantom Hangar", "Mist Harbor", "Cipher Center",
                 "House of Masks", "Prism Works", "Phantom Air Wing", "Deep Mist Yard", "Grand Prism", "Laboratory of Light", "Signal Loom", "Sunspear Control", "Takeover Array", "Refraction Field",
                 "Glass Bunker", "Needle Turret", "Beam Turret", "Shard Battery", "Prism Howitzer", "Glass Wall", "Light Gate" });
             var special = Buildings["mc_special"];

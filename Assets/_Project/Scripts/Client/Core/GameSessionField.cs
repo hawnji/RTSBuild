@@ -234,8 +234,9 @@ namespace RTS.Client
                 case "WarBanner":
                     if (Seen(e.Pos))
                     {
-                        Fx.Ring(p, e.Value, new Color(1f, 0.75f, 0.25f, 0.95f), 1.1f); Fx.Ring(p, e.Value * 0.5f, new Color(1f, 0.45f, 0.2f, 0.9f), 0.8f);
-                        for (int i = 0; i < 24; i++) { var o = Random.insideUnitCircle * e.Value; Fx.Emit(WP(e.Pos + new Vec2(o.x, o.y), 0.2f), Vector3.up * (0.8f + Random.value), 1.1f, 0.1f, new Color(1f, 0.85f, 0.35f), new Color(1f, 0.5f, 0.1f, 0f), true); }
+                        // One ring only: a second one inside it would hide the troops it cheers on.
+                        Fx.Ring(p, e.Value, new Color(1f, 0.6f, 0.2f, 0.45f), 1.1f);
+                        for (int i = 0; i < 24; i++) { var o = Random.insideUnitCircle * e.Value; Fx.Emit(WP(e.Pos + new Vec2(o.x, o.y), 0.2f), Vector3.up * (0.8f + Random.value), 1.1f, 0.05f, new Color(1f, 0.7f, 0.3f, 0.7f), new Color(1f, 0.5f, 0.1f, 0f), true); }
                         AudioManager.PlayAt("promote", p, 1f, 0.6f, 9);
                     }
                     return true;

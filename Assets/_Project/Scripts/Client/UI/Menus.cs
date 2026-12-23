@@ -635,6 +635,7 @@ namespace RTS.Client
             }
             else
             {
+                if (_encSel == null && ids.Count > 0) _encSel = ids[0];      // never an empty page
                 _scroll = GUI.BeginScrollView(la, _scroll, new Rect(0, 0, la.width - 20, ids.Count * 40 + 10));
                 float yy = 6;
                 foreach (var id in ids)
