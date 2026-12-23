@@ -178,15 +178,21 @@ namespace RTS.Client
             var pivot = v.SmoothPos + Vector3.up * (height * (foot ? 1.15f : 1.35f) + 0.14f) + rot * Vector3.right * (foot ? 0.24f : 0f);
             float reach = (foot ? 1.5f : 1.3f + size * 3.2f) * Mathf.Lerp(1f, 0.5f, _zoom);
             // With a wall or a slope behind the unit the camera climbs over it instead of moving into the unit.
+            // Pressed against a high wall there is no way over it, so the camera goes through that wall.
             float lift = 0f, free = 0f;
-            for (float l = 0f; l <= 60f; l += 10f)
+            bool through = false;
+            for (int pass = 0; pass < 2 && free < reach * 0.4f; pass++)
             {
-                float f = Reach(pivot, Back(l), reach);
-                if (f > free + 0.05f) { free = f; lift = l; }
-                if (free >= reach * 0.8f) break;
+                through = pass == 1;
+                for (float l = 0f; l <= 60f; l += 10f)
+                {
+                    float f = Reach(pivot, Back(l), reach, through);
+                    if (f > free + 0.05f) { free = f; lift = l; }
+                    if (free >= reach * 0.8f) break;
+                }
             }
             _lift = _placed ? Mathf.MoveTowards(_lift, lift, Time.unscaledDeltaTime * 90f) : lift;
-            var pos = pivot + Back(_lift) * Mathf.Max(0.25f, Reach(pivot, Back(_lift), reach));
+            var pos = pivot + Back(_lift) * Mathf.Max(0.25f, Reach(pivot, Back(_lift), reach, through));
             // It still looks at what is ahead of the unit, but keeps the unit in the picture unless the player looks up.
             if (_lift > 0.1f)
             {
@@ -202,24 +208,31 @@ namespace RTS.Client
 
         Vector3 Back(float lift) => Quaternion.Euler(Mathf.Min(_pitch + lift, 80f), _yaw, 0) * Vector3.back;
 
-        /// <summary>How far the camera can move from the pivot before something is in the way.</summary>
-        float Reach(Vector3 pivot, Vector3 dir, float max)
+        /// <summary>
+        /// How far the camera can move from the pivot before something is in the way. A building the unit touches is passed
+        /// if the camera is out of it again at once, or, with <paramref name="through"/>, ignored.
+        /// </summary>
+        float Reach(Vector3 pivot, Vector3 dir, float max, bool through)
         {
             float free = 0f;
-            var around = SolidAt(pivot);        // a unit just built stands in the gate of its factory
             for (float d = 0.25f; d <= max; d += 0.1f)
             {
-                if (Blocked(pivot + dir * d, 0.18f, around)) return free;
-                free = d;
+                var p = pivot + dir * d;
+                if (p.y < Conv.Ground(_w.Map, p.x, p.z) + 0.18f) return free;
+                var b = SolidAt(p);
+                if (b == null) { free = d; continue; }
+                if (!Touches(b)) return free;
+                if (through) free = d;
+                else if (d > 0.7f) return free;
             }
-            return max;
+            return free > max - 0.2f ? max : free;
         }
 
-        bool Blocked(Vector3 p, float margin, Building except)
+        bool Touches(Building b)
         {
-            if (p.y < Conv.Ground(_w.Map, p.x, p.z) + margin) return true;
-            var b = SolidAt(p);
-            return b != null && b != except;
+            float dx = Unit.Pos.X - Mathf.Clamp(Unit.Pos.X, b.Origin.X, b.Origin.X + b.W), dy = Unit.Pos.Y - Mathf.Clamp(Unit.Pos.Y, b.Origin.Y, b.Origin.Y + b.H);
+            float r = Unit.Radius + 0.1f;
+            return dx * dx + dy * dy < r * r;
         }
 
         /// <summary>The building a point is inside of.</summary>

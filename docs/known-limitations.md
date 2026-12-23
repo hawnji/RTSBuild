@@ -2,11 +2,12 @@
 
 ## Verified in Unity, and what is not
 
-On 2026-12-22 commit abcb570 was imported, compiled and built with Unity 6000.6.9f1 on Windows with no errors, and the
-player ran for about a minute: main menu with the background battle, skirmish setup and the prologue all displayed.
+On 2026-12-23 the spin-off (63b861c) was imported, compiled and built with Unity 6000.6.9f1 on Windows with no errors. An
+automatic tour (`-photoTour <folder> -tourField`) drove four kinds of unit and showed storms, wrecks, deposits, an occupied
+house, the War Run screens and a soldier in Last Stand without exceptions.
 
-Still to be checked in the running game: a full match, building placement, saving and loading, sound, mission play and
-frame rate in large battles.
+Still to be checked by a person: how driving feels with a real mouse, a whole War Run, Last Stand to the end, saving and
+loading, sound, and online play with commanders and soldiers.
 
 ## The spin-off
 
