@@ -54,7 +54,7 @@ namespace RTS.Sim
         {
             var s = Units[source];
             // Whole-side adjustments, found by letting the computers play each other (HeadlessSim sides).
-            if (s.Category != UnitCategory.Naval && f == FactionId.Militia) { hp *= 1.15f; dmg *= 1.15f; cost *= 0.92f; }
+            if (s.Category != UnitCategory.Naval && f == FactionId.Militia) { hp *= 1.08f; dmg *= 1.08f; cost *= 0.96f; }
             if (s.Category != UnitCategory.Naval && f == FactionId.Mirror) { hp *= 1.12f; dmg *= 1.1f; cost *= 0.95f; }
             var u = new UnitDef
             {
@@ -275,7 +275,7 @@ namespace RTS.Sim
 
         // ---------------------------------------------------------------- Warlords: few champions
         /// <summary>Price, health and damage of a champion compared with the unit it is made from.</summary>
-        public const float ChampionCost = 2.2f, ChampionHealth = 1.6f, ChampionDamage = 1.42f;
+        public const float ChampionCost = 2.2f, ChampionHealth = 1.54f, ChampionDamage = 1.38f;
 
         static UnitDef Champion(string source, string id, string name, string desc, float speed = 1.05f, float cost = 1f, float hp = 1f, float dmg = 1f)
         {

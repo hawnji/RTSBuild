@@ -51,7 +51,7 @@ namespace RTS.Client
         {
             float vw = UIKit.VW, vh = UIKit.VH;
             GUI.DrawTexture(new Rect(0, 0, vw * 0.55f, vh), UIKit.SideFade, ScaleMode.StretchToFill);
-            var titleStyle = new GUIStyle(UIKit.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 64 };
+            var titleStyle = new GUIStyle(UIKit.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 67 };
             UIKit.Shadowed(new Rect(70, 90, 800, 80), "AURITE FRONT", titleStyle);
             GUI.Label(new Rect(76, 165, 600, 30), "<size=20><color=#c0c4c8>War for Veldmark</color></size>", UIKit.Label);
             float y = 260, w = 380, gap = 12, h = Mathf.Min(52f, (vh - y - 50) / 11f - gap);
@@ -66,7 +66,7 @@ namespace RTS.Client
             if (UIKit.Btn(new Rect(70, y, w, h), "Options", UIKit.ButtonBig)) { ReturnFromOptions = UiScreen.MainMenu; _root.Go(UiScreen.Options); } y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Credits", UIKit.ButtonBig)) _root.Go(UiScreen.Credits); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Quit", UIKit.ButtonBig)) _root.Quit();
-            GUI.Label(new Rect(70, vh - 40, 600, 24), "<size=12><color=#808080>Version " + Application.version + "  -  Background: live AI demonstration battle</color></size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(70, vh - 40, 600, 24), "<size=15><color=#808080>Version " + Application.version + "  -  Background: live AI demonstration battle</color></size>", UIKit.LabelSmall);
             DrawStatus();
         }
 
@@ -85,7 +85,7 @@ namespace RTS.Client
             if (UIKit.Btn(fa, "Continental Alliance", _campaignFaction == FactionId.Alliance ? UIKit.TabOn : UIKit.Tab)) _campaignFaction = FactionId.Alliance;
             if (UIKit.Btn(fd, "Iron Dominion", _campaignFaction == FactionId.Dominion ? UIKit.TabOn : UIKit.Tab)) _campaignFaction = FactionId.Dominion;
             var fdef = Catalog.Faction(_campaignFaction);
-            GUI.Label(new Rect(r.x + 660, r.y + 66, r.width - 690, 60), "<i>\"" + fdef.Motto + "\"</i>\n<size=13>" + fdef.Description + "</size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(r.x + 660, r.y + 66, r.width - 690, 60), "<i>\"" + fdef.Motto + "\"</i>\n<size=16>" + fdef.Description + "</size>", UIKit.LabelSmall);
 
             // mission list
             var list = CampaignDatabase.For(_campaignFaction);
@@ -98,7 +98,7 @@ namespace RTS.Client
                 bool open = m.Index <= unlocked;
                 bool done = CampaignProgress.Current.IsComplete(m.Id);
                 var row = new Rect(la.x + 8, y, la.width - 16, 50);
-                string label = $"<b>{m.Index:00}. {m.Title}</b>  <size=12><color=#a0a0a0>{m.Location}</color></size>" + (done ? "  <color=#70ff70>[complete]</color>" : "");
+                string label = $"<b>{m.Index:00}. {m.Title}</b>  <size=15><color=#a0a0a0>{m.Location}</color></size>" + (done ? "  <color=#70ff70>[complete]</color>" : "");
                 if (!open) label = $"<color=#606060>{m.Index:00}. Locked</color>";
                 if (UIKit.Btn(row, label, _briefing == m ? UIKit.ListItemOn : UIKit.ListItem, open)) { OpenBriefing(m); }
                 y += 54;
@@ -107,7 +107,7 @@ namespace RTS.Client
             var info = new Rect(r.x + 654, r.y + 140, r.width - 678, r.height - 160);
             GUI.Box(info, GUIContent.none, UIKit.PanelDark);
             GUI.Label(new Rect(info.x + 16, info.y + 12, info.width - 32, info.height - 24),
-                "<b>THE AURITE WAR</b>\n\n<size=14>" + CampaignDatabase.Prologue + "</size>\n\n<size=13><color=#a0a0a0>Select a mission to read its briefing. Completing a mission unlocks the next one. Progress is saved automatically.</color></size>", UIKit.Label);
+                "<b>THE AURITE WAR</b>\n\n<size=16>" + CampaignDatabase.Prologue + "</size>\n\n<size=16><color=#a0a0a0>Select a mission to read its briefing. Completing a mission unlocks the next one. Progress is saved automatically.</color></size>", UIKit.Label);
         }
 
         public void OpenBriefing(MissionDef m)
@@ -163,14 +163,14 @@ namespace RTS.Client
             int chars = Mathf.Min(m.Briefing.Length, (int)((Time.unscaledTime - _briefingStart) * 90f));
             var ta = new Rect(r.x + 24, r.y + 96, 760, r.height - 190);
             GUI.Box(ta, GUIContent.none, UIKit.PanelDark);
-            GUI.Label(new Rect(ta.x + 16, ta.y + 14, ta.width - 32, ta.height - 28), "<size=17>" + m.Briefing.Substring(0, chars) + (chars < m.Briefing.Length ? "_" : "") + "</size>", UIKit.Label);
+            GUI.Label(new Rect(ta.x + 16, ta.y + 14, ta.width - 32, ta.height - 28), "<size=19>" + m.Briefing.Substring(0, chars) + (chars < m.Briefing.Length ? "_" : "") + "</size>", UIKit.Label);
             if (chars < m.Briefing.Length && Event.current.type == EventType.MouseDown && ta.Contains(Event.current.mousePosition)) _briefingStart = -1000;
             // map + tags
             var mr = new Rect(r.x + 806, r.y + 96, 470, 470);
             GUI.Box(mr, GUIContent.none, UIKit.PanelDark);
             if (_briefingMap != null) UIKit.MapTexture(new Rect(mr.x + 8, mr.y + 8, mr.width - 16, mr.height - 16), _briefingMap, RTSCamera.DefaultYaw);
             string tags = m.Tags.Count > 0 ? string.Join(", ", m.Tags) : "";
-            GUI.Label(new Rect(mr.x, mr.yMax + 8, mr.width, 50), $"<size=13>Operation type: <b>{tags}</b>\nTheatre: {m.Map.Theme}  -  Map {m.Map.Width}x{m.Map.Height}</size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(mr.x, mr.yMax + 8, mr.width, 50), $"<size=16>Operation type: <b>{tags}</b>\nTheatre: {m.Map.Theme}  -  Map {m.Map.Width}x{m.Map.Height}</size>", UIKit.LabelSmall);
             // difficulty
             GUI.Label(new Rect(mr.x, mr.yMax + 64, 200, 24), "<b>Difficulty</b>", UIKit.Label);
             string[] dn = { "Easy", "Normal", "Hard", "Brutal" };
@@ -203,7 +203,7 @@ namespace RTS.Client
             // players
             var pl = new Rect(r.x + 770, r.y + 70, r.width - 794, 360);
             GUI.Box(pl, GUIContent.none, UIKit.PanelDark);
-            GUI.Label(new Rect(pl.x + 10, pl.y + 4, 690, 24), "<b>Players</b>  <size=12><color=#a0a0a0>Click a field to change it. Intelligence: how well the AI fights. Building: how fast it grows.</color></size>", UIKit.Label);
+            GUI.Label(new Rect(pl.x + 10, pl.y + 4, 690, 24), "<b>Players</b>  <size=15><color=#a0a0a0>Click a field to change it. Intelligence: how well the AI fights. Building: how fast it grows.</color></size>", UIKit.Label);
             float y = pl.y + 34;
             int maxSlots = Mathf.Max(2, spec.MaxPlayers);
             while (c.Slots.Count < maxSlots) c.Slots.Add(new SlotConfig { Enabled = false, Faction = FactionId.Dominion, Team = c.Slots.Count % 2, Color = c.Slots.Count });
@@ -270,7 +270,7 @@ namespace RTS.Client
             foreach (var s in MapLibrary.Skirmish)
             {
                 var row = new Rect(ml.x + 8, y, ml.width - 16, 60);
-                string label = $"<b>{s.Name}</b>\n<size=11><color=#a0a0a0>{s.MaxPlayers} players  {s.Theme}  {s.Width}x{s.Height}</color></size>";
+                string label = $"<b>{s.Name}</b>\n<size=14><color=#a0a0a0>{s.MaxPlayers} players  {s.Theme}  {s.Width}x{s.Height}</color></size>";
                 if (UIKit.Btn(row, label, s.Id == spec.Id ? UIKit.ListItemOn : UIKit.ListItem, editable || s.Id == spec.Id) && editable) pick(s);
                 y += 64;
             }
@@ -278,7 +278,7 @@ namespace RTS.Client
             var pv = new Rect(r.x + 370, r.y + 70, 380, 380);
             GUI.Box(pv, GUIContent.none, UIKit.PanelDark);
             if (_skirmishPreview != null) UIKit.MapTexture(new Rect(pv.x + 6, pv.y + 6, pv.width - 12, pv.height - 12), _skirmishPreview, RTSCamera.DefaultYaw);
-            GUI.Label(new Rect(pv.x, pv.yMax + 6, pv.width, 140), "<size=13>" + spec.Description + "</size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(pv.x, pv.yMax + 6, pv.width, 140), "<size=16>" + spec.Description + "</size>", UIKit.LabelSmall);
         }
 
         string _ruleHelp;       // what the button under the mouse does
@@ -318,7 +318,7 @@ namespace RTS.Client
             if (Rule("Ore regrowth: " + (g.OreRegrowth ? "On" : "Off"))) g.OreRegrowth = !g.OreRegrowth;
             if (seed && Rule("Random seed: " + g.Seed)) g.Seed = UnityEngine.Random.Range(1, 99999);
             foreach (var t in AllTwists) if (Rule(TwistName(t) + ": " + (g.Has(t) ? "On" : "Off"), TwistHelp(t), g.Has(t))) g.Twists ^= t;
-            GUI.Label(new Rect(st.x + 10, st.y + 6, st.width - 20, 24), "<b>Rules</b>   <size=12><color=#c0b080>" + (_ruleHelp ?? "Lit buttons are twists: small changes that make a battle different.") + "</color></size>", UIKit.Label);
+            GUI.Label(new Rect(st.x + 10, st.y + 6, st.width - 20, 24), "<b>Rules</b>   <size=15><color=#c0b080>" + (_ruleHelp ?? "Lit buttons are twists: small changes that make a battle different.") + "</color></size>", UIKit.Label);
             return changed;
         }
 
@@ -381,7 +381,7 @@ namespace RTS.Client
             foreach (var m in list)
             {
                 var row = new Rect(6, y, la.width - 150, 58);
-                if (UIKit.Btn(row, $"<b>{m.Label}</b>\n<size=12><color=#a0a0a0>{m.SavedAt}   {m.Description}   game time {UIKit.Time(m.GameTime)}</color></size>", UIKit.ListItem)) _root.LoadSlot(m.Slot);
+                if (UIKit.Btn(row, $"<b>{m.Label}</b>\n<size=15><color=#a0a0a0>{m.SavedAt}   {m.Description}   game time {UIKit.Time(m.GameTime)}</color></size>", UIKit.ListItem)) _root.LoadSlot(m.Slot);
                 if (UIKit.Btn(new Rect(row.xMax + 6, y + 12, 100, 34), "Delete", UIKit.ButtonSmall)) { SaveManager.Delete(m.Slot); Status("Save deleted."); }
                 y += 64;
             }
@@ -400,7 +400,7 @@ namespace RTS.Client
             var r = Center(1000, 740);
             GUI.Box(r, GUIContent.none, UIKit.Panel);
             GUI.Label(new Rect(r.x + 24, r.y + 16, 600, 40), "REPLAYS", UIKit.Header);
-            GUI.Label(new Rect(r.x + 26, r.y + 58, r.width - 50, 24), "<size=13><color=#a0a0a0>Every skirmish, online battle and War Run battle is recorded by itself. The last twenty are kept.</color></size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(r.x + 26, r.y + 58, r.width - 50, 24), "<size=16><color=#a0a0a0>Every skirmish, online battle and War Run battle is recorded by itself. The last twenty are kept.</color></size>", UIKit.LabelSmall);
             if (_replays == null) _replays = ReplayStore.List();
             var la = new Rect(r.x + 24, r.y + 90, r.width - 48, r.height - 180);
             GUI.Box(la, GUIContent.none, UIKit.PanelDark);
@@ -413,7 +413,7 @@ namespace RTS.Client
                 bool fits = m.Build == GameRoot.BuildId;
                 var row = new Rect(6, y, la.width - 150, 58);
                 string note = fits ? "" : "   <color=#ff9060>from another version of the game, cannot be played</color>";
-                if (UIKit.Btn(row, $"<b>{m.Title}</b>\n<size=12><color=#a0a0a0>{m.SavedAt}   length {UIKit.Time(m.Seconds)}{note}</color></size>", UIKit.ListItem, fits)) _root.WatchFile(kv.Key);
+                if (UIKit.Btn(row, $"<b>{m.Title}</b>\n<size=15><color=#a0a0a0>{m.SavedAt}   length {UIKit.Time(m.Seconds)}{note}</color></size>", UIKit.ListItem, fits)) _root.WatchFile(kv.Key);
                 if (UIKit.Btn(new Rect(row.xMax + 6, y + 12, 100, 34), "Delete", UIKit.ButtonSmall)) gone = kv.Key;
                 y += 64;
             }
@@ -445,7 +445,7 @@ namespace RTS.Client
             foreach (var m in list)
             {
                 var row = new Rect(6, y, la.width - 150, 58);
-                GUI.Label(new Rect(row.x + 8, row.y + 4, row.width, row.height), $"<b>{m.Label}</b>\n<size=12><color=#a0a0a0>{m.SavedAt}   {m.Description}</color></size>", UIKit.Label);
+                GUI.Label(new Rect(row.x + 8, row.y + 4, row.width, row.height), $"<b>{m.Label}</b>\n<size=15><color=#a0a0a0>{m.SavedAt}   {m.Description}</color></size>", UIKit.Label);
                 if (UIKit.Btn(new Rect(row.xMax + 6, y + 12, 100, 34), "Overwrite", UIKit.ButtonSmall)) { _root.SaveTo(m.Slot, m.Label); Status("Game saved."); }
                 y += 64;
             }
@@ -540,7 +540,7 @@ namespace RTS.Client
                 {
                     _scroll2 = GUI.BeginScrollView(new Rect(a.x + 10, a.y + 10, a.width - 20, a.height - 20), _scroll2, new Rect(0, 0, a.width - 50, s.Keys.Bindings.Count * 36 + 120));
                     float yy = 4;
-                    GUI.Label(new Rect(10, yy, 900, 50), "<size=13>Left-click selects, right-click issues orders, middle-drag pans. Ctrl+right-click forces fire, Alt+right-click forces a move, Shift queues waypoints. Ctrl+0-9 assigns a control group, 0-9 recalls it (double-tap to centre).</size>", UIKit.LabelSmall);
+                    GUI.Label(new Rect(10, yy, 900, 50), "<size=16>Left-click selects, right-click issues orders, middle-drag pans. Ctrl+right-click forces fire, Alt+right-click forces a move, Shift queues waypoints. Ctrl+0-9 assigns a control group, 0-9 recalls it (double-tap to centre).</size>", UIKit.LabelSmall);
                     yy += 56;
                     foreach (GameAction act in Enum.GetValues(typeof(GameAction)))
                     {
@@ -577,9 +577,10 @@ namespace RTS.Client
                 "<b>AURITE FRONT: War for Veldmark</b>\nAn original real-time strategy game.\n\n" +
                 "<b>Design, programming, procedural art, synthesized audio and music</b>\nGenerated with Claude Code for Hawnji.\n\n" +
                 "<b>Technology</b>\nUnity 6 (Universal Render Pipeline). Engine-independent deterministic simulation in C#.\n" +
-                "All meshes, textures, sounds and music are generated procedurally at runtime; the project ships no third-party art or audio.\n\n" +
+                "Meshes, textures, sounds and music are made for this game with its own tools.\n\n" +
+                "<b>Interface</b>\nIcons from game-icons.net by Lorc, Delapouite, Sbed, Skoll, Guard13007, Lord Berandas, Cathelineau and Quoting, licensed CC BY 3.0 (creativecommons.org/licenses/by/3.0), recoloured.\nFont Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1.\n\n" +
                 "<b>Inspiration</b>\nClassic 1990s base-building real-time strategy games. All factions, units, names, maps, story and assets in this game are original.\n\n" +
-                "<size=13><color=#a0a0a0>Thank you for playing.</color></size>", UIKit.Label);
+                "<size=16><color=#a0a0a0>Thank you for playing.</color></size>", UIKit.Label);
             if (UIKit.Btn(new Rect(r.x + 24, r.yMax - 70, 200, 48), "Back", UIKit.ButtonBig)) _root.Go(UiScreen.MainMenu);
         }
 
@@ -609,25 +610,26 @@ namespace RTS.Client
                 GUI.Label(new Rect(da.x + 16, da.y + 14, da.width - 32, da.height - 28), "<size=24><b>" + side.Name + "</b></size>\n" + SideGuide(side.Id), UIKit.Label);
                 var hero = IconCache.Get(side.Prefix + "hero", IconColor(side.Id));
                 if (hero != null) GUI.DrawTexture(new Rect(la.x + 20, la.y + 20, la.width - 40, la.width - 40), hero, ScaleMode.ScaleAndCrop);
-                GUI.Label(new Rect(la.x + 12, la.y + la.width - 6, la.width - 24, 120), "<b>" + Catalog.Unit(side.Prefix + "hero").Name + "</b>\n<size=13>" + Catalog.Unit(side.Prefix + "hero").Description + "</size>", UIKit.LabelSmall);
+                GUI.Label(new Rect(la.x + 12, la.y + la.width - 6, la.width - 24, 120), "<b>" + Catalog.Unit(side.Prefix + "hero").Name + "</b>\n<size=16>" + Catalog.Unit(side.Prefix + "hero").Description + "</size>", UIKit.LabelSmall);
             }
             else if (_encTab == 4)
             {
                 int n = 0; float cw = (da.width - 48) / 2f;
                 foreach (var p in Catalog.Powers.Values)
                 {
-                    GUI.Label(new Rect(da.x + 16 + n % 2 * (cw + 16), da.y + 10 + n / 2 * 82, cw, 80), $"<b>{p.Name}</b>{(p.IsSuperweapon ? "  <color=#ff8060>[superweapon]</color>" : "")}\n<size=13>{p.Description}  Charge {UIKit.Time(p.ChargeTime)}, radius {p.Radius}, warning {p.WarningTime}s.</size>", UIKit.Label);
+                    GUI.Label(new Rect(da.x + 16 + n % 2 * (cw + 16), da.y + 10 + n / 2 * 82, cw, 80), $"<b>{p.Name}</b>{(p.IsSuperweapon ? "  <color=#ff8060>[superweapon]</color>" : "")}\n<size=16>{p.Description}  Charge {UIKit.Time(p.ChargeTime)}, radius {p.Radius}, warning {p.WarningTime}s.</size>", UIKit.Label);
                     n++;
                 }
-                GUI.Label(new Rect(la.x + 12, la.y + 12, la.width - 24, la.height - 24), "<size=13>Superweapons are announced to every player when built and when launched. Countermeasure structures (Aegis / Bastion) reduce the damage of strikes landing within their radius.</size>", UIKit.LabelSmall);
+                GUI.Label(new Rect(la.x + 12, la.y + 12, la.width - 24, la.height - 24), "<size=16>Superweapons are announced to every player when built and when launched. Countermeasure structures (Aegis / Bastion) reduce the damage of strikes landing within their radius.</size>", UIKit.LabelSmall);
             }
             else if (_encTab >= 5)
             {
                 GUI.Label(new Rect(da.x + 16, da.y + 14, da.width - 32, da.height - 28),
-                    _encTab == 6 ? "<size=14>" + FieldGuide + "</size>" :
+                    _encTab == 6 ? "<size=16>" + FieldGuide + "</size>" :
                     "<b>Economy.</b> Deploy your mobile HQ to found a base. Refineries come with a harvester; harvesters gather ore (gold) and aurite crystals (blue, double value). Credits above your storage cap are lost: build silos. One harvester at a time drives over the ramps of a refinery to unload, the others wait: keep both ends free, and build more refineries when a line forms.\n\n" +
                     "<b>Power.</b> Most structures consume power. If consumption exceeds production, production slows, radar goes offline and powered defenses stop firing.\n\n" +
                     "<b>Building.</b> Choose a structure on the sidebar; when it is READY click it again and place it near your existing buildings. Press Tab to rotate walls and gates. Right-click an item to put it on hold, again to cancel (full refund of money spent).\n\n" +
+                    "<b>What can it hit?</b> Every picture of a unit has a small tank and a small jet in its corner. A lit tank means it attacks ground targets, a lit jet means it attacks aircraft, both lit means both. A ship instead means it only attacks ships.\n\n" +
                     "<b>Combat.</b> Every weapon has a warhead with different effectiveness against infantry, light, medium and heavy armor, aircraft, ships and structures. Units gain veterancy (veteran, elite) from kills. Splash damage can hurt your own units.\n\n" +
                     "<b>Aircraft</b> live on airfields, two on each. They return to their runway to rearm, and roll into the hangar for repairs when they are damaged. Build more airfields for a larger air force. Helicopters carry a gun against other aircraft.\n\n" +
                     "<b>Engineers</b> capture damaged enemy and neutral structures. They also repair your own: right-click a damaged structure, or leave them near your base and they find the work themselves. Damaged vehicles drive onto a repair pad when you right-click it. Tech structures (derricks, hospitals, relays) grant bonuses when captured.\n\n" +
@@ -661,7 +663,7 @@ namespace RTS.Client
             var u = Catalog.Unit(id); var b = Catalog.Building(id); var t = Catalog.Tech(id);
             if (u != null)
             {
-                text = $"<b>{u.Name}</b>  ({u.Category}, tier {u.Tier})\n<size=14>{u.Description}</size>\n\nCost {UIKit.Money(u.Cost)}   Build time {u.BuildTime:0}s\nHealth {u.Health}   Armor {u.Armor}   Speed {u.Speed:0.0}   Sight {u.Sight:0}\nProduced at: {u.ProducedAt}" +
+                text = $"<b>{u.Name}</b>  ({u.Category}, tier {u.Tier})\n<size=16>{u.Description}</size>\n\nCost {UIKit.Money(u.Cost)}   Build time {u.BuildTime:0}s\nHealth {u.Health}   Armor {u.Armor}   Speed {u.Speed:0.0}   Sight {u.Sight:0}\nProduced at: {u.ProducedAt}" +
                        (u.Prerequisites.Count > 0 ? "\nRequires: " + string.Join(", ", u.Prerequisites) : "") + (u.RequiredTech.Count > 0 ? "\nResearch: " + string.Join(", ", u.RequiredTech.ConvertAll(x => Catalog.Tech(x)?.Name ?? x)) : "");
                 foreach (var w in u.Weapons)
                 {
@@ -674,14 +676,14 @@ namespace RTS.Client
             }
             else if (b != null)
             {
-                text = $"<b>{b.Name}</b>  (tier {b.Tier})\n<size=14>{b.Description}</size>\n\nCost {UIKit.Money(b.Cost)}   Build time {b.BuildTime:0}s\nHealth {b.Health}   Size {b.Width}x{b.Height}   Power {(b.Power >= 0 ? "+" : "")}{b.Power}" +
+                text = $"<b>{b.Name}</b>  (tier {b.Tier})\n<size=16>{b.Description}</size>\n\nCost {UIKit.Money(b.Cost)}   Build time {b.BuildTime:0}s\nHealth {b.Health}   Size {b.Width}x{b.Height}   Power {(b.Power >= 0 ? "+" : "")}{b.Power}" +
                        (b.Storage > 0 ? "\nStorage +" + b.Storage : "") + (b.Prerequisites.Count > 0 ? "\nRequires: " + string.Join(", ", b.Prerequisites) : "");
                 foreach (var w in b.Weapons) { var wd = Catalog.Weapon(w); if (wd != null) text += $"\n\n<b>{wd.Name}</b>: {wd.Damage} dmg ({wd.Warhead}), range {wd.Range}"; }
                 if (b.Power_Kind.HasValue) text += "\n\nSupport power: " + SupportPowerSystem.Def(b.Power_Kind.Value).Name;
             }
             else if (t != null)
             {
-                text = $"<b>{t.Name}</b>  ({t.Faction})\n<size=14>{t.Description}</size>\n\nCost {UIKit.Money(t.Cost)}   Research time {t.ResearchTime:0}s\nResearched at: {t.ResearchedAt}";
+                text = $"<b>{t.Name}</b>  ({t.Faction})\n<size=16>{t.Description}</size>\n\nCost {UIKit.Money(t.Cost)}   Research time {t.ResearchTime:0}s\nResearched at: {t.ResearchedAt}";
                 foreach (var fx in t.Effects) text += $"\n- {fx.Kind} x{fx.Value:0.##}" + (fx.Category.HasValue ? " (" + fx.Category + ")" : "") + (fx.Target != null ? " [" + fx.Target + "]" : "");
             }
             else text = id;
@@ -717,13 +719,13 @@ namespace RTS.Client
             string title = s.Playback != null ? "END OF REPLAY" : s.Spectator ? "BATTLE OVER" : win ? "VICTORY" : "DEFEAT";
             GUI.Label(new Rect(r.x, r.y + 20, r.width, 70), title, new GUIStyle(UIKit.Title) { normal = { textColor = s.Spectator ? UIKit.Accent : win ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.3f) } });
             string text = s.Mission != null ? (win ? s.Mission.VictoryText : (s.ResultText ?? s.Mission.DefeatText)) : s.Spectator ? s.WinnerText() : s.W.Horde.Active ? (win ? "You held out against all " + s.W.Settings.Waves + " waves." : "You fell in wave " + s.W.Field.State.Wave + " of " + s.W.Settings.Waves + ".") : (win ? "The enemy has been defeated." : "Your forces have been destroyed.");
-            GUI.Label(new Rect(r.x + 40, r.y + 100, r.width - 80, 80), "<size=17>" + text + "</size>", UIKit.CenterLabel);
+            GUI.Label(new Rect(r.x + 40, r.y + 100, r.width - 80, 80), "<size=19>" + text + "</size>", UIKit.CenterLabel);
             // stats table
             var t = new Rect(r.x + 40, r.y + 200, r.width - 80, 360);
             GUI.Box(t, GUIContent.none, UIKit.PanelDark);
             string[] cols = { "Player", "Units built", "Units lost", "Units killed", "Structures built", "Lost", "Destroyed", "Harvested" };
             float[] cx = { 16, 300, 410, 520, 640, 760, 840, 940 };
-            for (int i = 0; i < cols.Length; i++) GUI.Label(new Rect(t.x + cx[i], t.y + 10, 140, 24), "<b><size=13>" + cols[i] + "</size></b>", UIKit.LabelSmall);
+            for (int i = 0; i < cols.Length; i++) GUI.Label(new Rect(t.x + cx[i], t.y + 10, 140, 24), "<b><size=16>" + cols[i] + "</size></b>", UIKit.LabelSmall);
             float y = t.y + 40;
             foreach (var p in s.W.Players)
             {
@@ -731,10 +733,10 @@ namespace RTS.Client
                 var st = p.Stats;
                 UIKit.Fill(new Rect(t.x + 4, y + 6, 8, 14), Palette.ForPlayer(p));
                 string[] vals = { p.Name + (p.Defeated ? " <color=#ff6050>(defeated)</color>" : ""), st.UnitsBuilt.ToString(), st.UnitsLost.ToString(), st.UnitsKilled.ToString(), st.BuildingsBuilt.ToString(), st.BuildingsLost.ToString(), st.BuildingsKilled.ToString(), UIKit.Money(st.CreditsHarvested) };
-                for (int i = 0; i < vals.Length; i++) GUI.Label(new Rect(t.x + cx[i], y, 280, 26), "<size=14>" + vals[i] + "</size>", UIKit.LabelSmall);
+                for (int i = 0; i < vals.Length; i++) GUI.Label(new Rect(t.x + cx[i], y, 280, 26), "<size=16>" + vals[i] + "</size>", UIKit.LabelSmall);
                 y += 30;
             }
-            GUI.Label(new Rect(t.x + 16, t.yMax - 34, 400, 24), "<size=13>Battle time " + UIKit.Time(s.W.Time) + "</size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(t.x + 16, t.yMax - 34, 400, 24), "<size=16>Battle time " + UIKit.Time(s.W.Time) + "</size>", UIKit.LabelSmall);
 
             float by = r.yMax - 74;
             if (s.Mission != null)
@@ -763,7 +765,7 @@ namespace RTS.Client
         public void Loading(string what)
         {
             UIKit.Fill(new Rect(0, 0, UIKit.VW, UIKit.VH), new Color(0.03f, 0.03f, 0.04f, 1f));
-            GUI.Label(Center(800, 100), "<size=28><b>" + (what ?? "Loading") + "</b></size>\n<size=14><color=#a0a0a0>Generating terrain and deploying forces...</color></size>", UIKit.CenterLabel);
+            GUI.Label(Center(800, 100), "<size=28><b>" + (what ?? "Loading") + "</b></size>\n<size=16><color=#a0a0a0>Generating terrain and deploying forces...</color></size>", UIKit.CenterLabel);
         }
 
         public void ShowStatus(string s) => Status(s);

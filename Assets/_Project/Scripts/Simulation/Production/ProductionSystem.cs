@@ -78,7 +78,7 @@ namespace RTS.Sim
         }
 
         bool? _mapWater;
-        bool MapHasWater()
+        public bool MapHasWater()
         {
             if (_mapWater.HasValue) return _mapWater.Value;
             int n = 0;

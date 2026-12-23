@@ -25,6 +25,7 @@ namespace RTS.Client
         public float AimSpeed = 1f;        // mouse speed while driving a unit
         public bool InvertAim;
         public bool AlwaysShowHealth;
+        public bool SplitSelection;        // selected units one by one instead of grouped by type
         public bool Subtitles = true;
         public bool ClassicCamera = true;  // fixed isometric angle by default
         public string PlayerName = "Commander";

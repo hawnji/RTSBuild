@@ -29,8 +29,7 @@ loading, sound, and online play with commanders and soldiers.
   binary assets are committed.
 * **Art** is low-poly: Blender-built models with vertex colours for units, structures and scenery (walls and gates are
   procedural), and generated terrain textures. Parts are animated in code; there is no skeletal animation or LOD.
-* **UI** uses Unity IMGUI (scaled to resolution) rather than UI Toolkit or uGUI, so that it can be generated
-  entirely in code.
+* **UI**: the battle screen uses UI Toolkit, the menus still use IMGUI in the same look. There is no controller support.
 * **Multiplayer** ends for everyone when the host leaves (the others can play on against the computer). Nobody can rejoin
   a running match, online matches cannot be saved, and there is no chat. Every PC holds the whole battle, so a modified
   game could reveal the map to its player.

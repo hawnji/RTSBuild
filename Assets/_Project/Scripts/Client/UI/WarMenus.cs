@@ -20,7 +20,7 @@ namespace RTS.Client
             GUI.Box(a, GUIContent.none, UIKit.PanelDark);
             bool on = RandomMap.IsRandom(spec.Id);
             if (_gen == null || on && RandomMap.MapId(_gen) != spec.Id) _gen = (on ? RandomMap.Decode(RandomMap.CodeOf(spec.Id)) : null) ?? new RandomMapOptions { Seed = UnityEngine.Random.Range(0, RandomMap.SeedLimit) };
-            GUI.Label(new Rect(a.x + 12, a.y + 6, 690, 24), "<b>Map generator</b>  <size=12><color=#a0a0a0>Fair for every side, never the same twice. Share the code to play it with a friend.</color></size>", UIKit.Label);
+            GUI.Label(new Rect(a.x + 12, a.y + 6, 690, 24), "<b>Map generator</b>  <size=15><color=#a0a0a0>Fair for every side, never the same twice. Share the code to play it with a friend.</color></size>", UIKit.Label);
             bool changed = false;
             bool Opt(int i, string text) { bool hit = UIKit.Btn(new Rect(a.x + 12 + i * 141, a.y + 38, 136, 34), text, UIKit.ButtonSmall, editable); changed |= hit; return hit; }
             if (Opt(0, "Players: " + (_gen.FourPlayers ? "4" : "2"))) _gen.FourPlayers = !_gen.FourPlayers;
@@ -30,7 +30,7 @@ namespace RTS.Client
             if (Opt(4, "Ore: " + OreNames[_gen.Ore])) _gen.Ore = (_gen.Ore + 1) % 3;
             if (UIKit.Btn(new Rect(a.x + 12, a.y + 84, 277, 48), on ? "Another map" : "Generate a map", UIKit.Button, editable)) { _gen.Seed = UnityEngine.Random.Range(0, RandomMap.SeedLimit); changed = true; }
             else if (changed && !on) changed = false;       // options alone do not replace a hand-made map
-            GUI.Label(new Rect(a.x + 306, a.y + 84, 400, 48), on ? "<size=13>Code</size>  <size=24><b><color=#ffd040>" + RandomMap.CodeOf(spec.Id) + "</color></b></size>" : "<size=13><color=#a0a0a0>The code of a generated map appears here.</color></size>", new GUIStyle(UIKit.Label) { alignment = TextAnchor.MiddleLeft });
+            GUI.Label(new Rect(a.x + 306, a.y + 84, 400, 48), on ? "<size=16>Code</size>  <size=24><b><color=#ffd040>" + RandomMap.CodeOf(spec.Id) + "</color></b></size>" : "<size=16><color=#a0a0a0>The code of a generated map appears here.</color></size>", new GUIStyle(UIKit.Label) { alignment = TextAnchor.MiddleLeft });
             if (on && UIKit.Btn(new Rect(a.xMax - 112, a.y + 90, 100, 36), "Copy", UIKit.ButtonSmall)) { GUIUtility.systemCopyBuffer = RandomMap.CodeOf(spec.Id); Status("Map code copied."); }
             if (editable)
             {
@@ -58,7 +58,7 @@ namespace RTS.Client
         {
             var l = Catalog.CommandersOf(s.Faction);
             if (b.Contains(Event.current.mousePosition)) _ruleHelp = s.Commander >= 0 && s.Commander < l.Count ? l[s.Commander].Title + ": " + l[s.Commander].Description : "Commanders bring a bonus, and upgrades to pick during the battle.";
-            if (!UIKit.Btn(b, (b.width < 150 ? "<size=10>Commander</size>\n<size=11>" + CommanderName(s) + "</size>" : "Commander: " + CommanderName(s)), UIKit.ButtonSmall, enabled && !s.Soldier)) return false;
+            if (!UIKit.Btn(b, (b.width < 150 ? "<size=10>Commander</size>\n<size=14>" + CommanderName(s) + "</size>" : "Commander: " + CommanderName(s)), UIKit.ButtonSmall, enabled && !s.Soldier)) return false;
             s.Commander = s.Commander + 1 >= l.Count ? -1 : s.Commander + 1;
             return true;
         }
@@ -117,7 +117,7 @@ namespace RTS.Client
                 var b = new Rect(r.x + 24 + i * 630, r.y + 220, 614, 330);
                 if (UIKit.Btn(b, "", _runCommander == i ? UIKit.ListItemOn : UIKit.ListItem)) _runCommander = i;
                 string text = "<size=22><b>" + c.Name + "</b></size>   <color=#a0a0a0>" + c.Title + "</color>\n" + c.Description + "\n\n<b>Bonus:</b> " + Catalog.Tech(c.Perk).Description;
-                for (int t = 0; t < c.Tiers.Length; t++) text += "\n\n<size=14><color=#ffd060>Point " + (t + 1) + "</color>   " + c.Tiers[t][0].Name + "  or  " + c.Tiers[t][1].Name + "</size>";
+                for (int t = 0; t < c.Tiers.Length; t++) text += "\n\n<size=16><color=#ffd060>Point " + (t + 1) + "</color>   " + c.Tiers[t][0].Name + "  or  " + c.Tiers[t][1].Name + "</size>";
                 GUI.Label(new Rect(b.x + 20, b.y + 18, b.width - 40, b.height - 30), text, UIKit.Label);
             }
             if (!UIKit.Btn(new Rect(r.xMax - 284, r.yMax - 70, 260, 48), "Begin the Run", UIKit.ButtonBig)) return;
@@ -151,13 +151,13 @@ namespace RTS.Client
             if (_skirmishPreview != null) UIKit.MapTexture(new Rect(pv.x + 6, pv.y + 6, pv.width - 12, pv.height - 12), _skirmishPreview, RTSCamera.DefaultYaw);
             var foe = next.Slots[1];
             string twist = next.Settings.Twists == Twist.None ? "none" : TwistName(next.Settings.Twists) + ". " + TwistHelp(next.Settings.Twists);
-            GUI.Label(new Rect(pv.x, pv.yMax + 10, pv.width, 150), "<b>Battle " + run.Stage + " of " + WarRun.Battles + "</b>\n<size=14>Enemy: " + foe.Name + ", " + Catalog.Commander(Catalog.CommandersOf(foe.Faction)[foe.Commander].Id).Name + "\nStrength: " + foe.Difficulty + "\nSpecial rule: " + twist + "</size>", UIKit.Label);
+            GUI.Label(new Rect(pv.x, pv.yMax + 10, pv.width, 150), "<b>Battle " + run.Stage + " of " + WarRun.Battles + "</b>\n<size=16>Enemy: " + foe.Name + ", " + Catalog.Commander(Catalog.CommandersOf(foe.Faction)[foe.Commander].Id).Name + "\nStrength: " + foe.Difficulty + "\nSpecial rule: " + twist + "</size>", UIKit.Label);
 
             var col = new Rect(r.x + 470, r.y + 150, r.width - 494, 560);
             GUI.Box(col, GUIContent.none, UIKit.PanelDark);
             var c = Catalog.CommandersOf(run.Faction)[run.Commander];
             GUI.Label(new Rect(col.x + 16, col.y + 12, col.width - 32, 50), "<size=20><b>" + c.Name + "</b></size>   <color=#a0a0a0>" + Catalog.Faction(run.Faction).Name + "</color>     " + (run.Retries > 0 ? "<color=#80ff80>One defeat can still be made up for</color>" : "<color=#ff8060>The next defeat ends the run</color>"), UIKit.Label);
-            GUI.Label(new Rect(col.x + 16, col.y + 58, 500, 24), "<b>Veterans</b>  <size=12><color=#a0a0a0>The best units that survive a battle come along.</color></size>", UIKit.Label);
+            GUI.Label(new Rect(col.x + 16, col.y + 58, 500, 24), "<b>Veterans</b>  <size=15><color=#a0a0a0>The best units that survive a battle come along.</color></size>", UIKit.Label);
             int color = IconColor(run.Faction);
             for (int i = 0; i < WarRun.MaxVeterans; i++)
             {
@@ -173,7 +173,7 @@ namespace RTS.Client
             string perks = "", powers = "";
             foreach (var id in run.Carried.Perks) perks += "\n- <b>" + Catalog.Tech(id).Name + "</b>  " + Catalog.Tech(id).Description;
             foreach (int k in run.Carried.Powers) { var p = Catalog.Powers[(SupportPowerKind)k]; powers += "\n- <b>" + p.Name + "</b>  " + p.Description; }
-            GUI.Label(new Rect(col.x + 16, col.y + 200, col.width - 32, 340), "<b>Upgrades</b><size=14>" + (perks == "" ? "\n<color=#a0a0a0>None yet.</color>" : perks) + "</size>\n\n<b>Support powers</b><size=14>" + (powers == "" ? "\n<color=#a0a0a0>None yet.</color>" : powers) + "</size>", UIKit.Label);
+            GUI.Label(new Rect(col.x + 16, col.y + 200, col.width - 32, 340), "<b>Upgrades</b><size=16>" + (perks == "" ? "\n<color=#a0a0a0>None yet.</color>" : perks) + "</size>\n\n<b>Support powers</b><size=16>" + (powers == "" ? "\n<color=#a0a0a0>None yet.</color>" : powers) + "</size>", UIKit.Label);
 
             if (UIKit.Btn(new Rect(r.x + 240, r.yMax - 70, 200, 48), "Give Up", UIKit.ButtonBig)) { RunProgress.Current = null; RunProgress.Save(); return; }
             if (UIKit.Btn(new Rect(r.xMax - 284, r.yMax - 70, 260, 48), "Start Battle " + run.Stage, UIKit.ButtonBig))
@@ -201,7 +201,7 @@ namespace RTS.Client
                     if (icon != null) GUI.DrawTexture(new Rect(b.center.x - 60, y, 120, 120), icon, ScaleMode.ScaleAndCrop);
                     y += 130;
                 }
-                GUI.Label(new Rect(b.x + 20, y, b.width - 40, 160), "<size=20><b>" + o.Name + "</b></size>\n\n<size=14>" + o.Description + "</size>", new GUIStyle(UIKit.Label) { alignment = TextAnchor.UpperCenter });
+                GUI.Label(new Rect(b.x + 20, y, b.width - 40, 160), "<size=20><b>" + o.Name + "</b></size>\n\n<size=16>" + o.Description + "</size>", new GUIStyle(UIKit.Label) { alignment = TextAnchor.UpperCenter });
                 if (!take) continue;
                 run.Take(i); RunProgress.Save();
                 AudioManager.Play2D("promote", AudioBus.Ui, 0.8f);
@@ -248,7 +248,7 @@ namespace RTS.Client
 
         void SideTooltip(Rect r, FactionId f)
         {
-            if (r.Contains(Event.current.mousePosition)) _sideHint = "<b>" + Catalog.Faction(f).Name + "</b>\n" + SideShort(f) + "\n<size=11><color=#a0a0a0>Click: next side. Shift and click: previous side.</color></size>";
+            if (r.Contains(Event.current.mousePosition)) _sideHint = "<b>" + Catalog.Faction(f).Name + "</b>\n" + SideShort(f) + "\n<size=14><color=#a0a0a0>Click: next side. Shift and click: previous side.</color></size>";
         }
 
         static string SideShort(FactionId f)
@@ -265,7 +265,7 @@ namespace RTS.Client
 
         static string SideGuide(FactionId f)
         {
-            string text = "<size=16>" + SideShort(f) + "</size>\n\n<size=14>";
+            string text = "<size=18>" + SideShort(f) + "</size>\n\n<size=16>";
             switch (f)
             {
                 case FactionId.Alliance:

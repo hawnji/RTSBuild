@@ -52,6 +52,7 @@ namespace RTS.EditorTools
         {
             EnsureBootScene();
             ApplyPlayerSettings();
+            UiImport.EnsurePanel();
             if (UrpType("UniversalRenderPipelineAsset") == null) InstallUrp();
             else EnsureUrpAsset(verbose);
         }

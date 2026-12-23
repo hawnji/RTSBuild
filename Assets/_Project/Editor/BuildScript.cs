@@ -38,6 +38,7 @@ namespace RTS.EditorTools
         {
             ProjectSetup.EnsureBootScene();
             ProjectSetup.ApplyPlayerSettings();
+            UiImport.EnsurePanel();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) { Debug.LogError("[RTS] No scenes to build."); return false; }
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));

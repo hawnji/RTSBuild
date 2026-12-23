@@ -7,8 +7,8 @@ using FogMode = RTS.Sim.FogMode;
 namespace RTS.Client
 {
     /// <summary>
-    /// Shared IMGUI look: generated textures and styles, scaled layout helpers and drawing primitives. The UI is laid
-    /// out in a virtual 1920x1080-height space and scaled with GUI.matrix.
+    /// The look of the menus (IMGUI): the same font, colours and rounded panels as the battle screen in Resources/UI/Game.uss.
+    /// Laid out for a screen 1080 units high and scaled with GUI.matrix.
     /// </summary>
     public static class UIKit
     {
@@ -18,39 +18,49 @@ namespace RTS.Client
         static bool _init;
         public static GUIStyle Panel, PanelDark, Button, ButtonBig, ButtonSmall, Tab, TabOn, Label, LabelSmall, LabelBold, Title, Header, CenterLabel, RightLabel, Cameo, Tooltip, TextField, Toggle, Subtitle, ListItem, ListItemOn, Badge;
         public static Texture2D White, PanelTex, PanelDarkTex, BtnTex, BtnHover, BtnActive, TabTex, TabOnTex, CameoTex, Gradient, SideFade;
-        public static Color Accent = new Color(0.95f, 0.72f, 0.25f);
+        public static Color Accent = new Color(1f, 0.706f, 0.235f);
         public static Color AccentAlliance = new Color(0.35f, 0.6f, 0.95f);
         public static Color AccentDominion = new Color(0.9f, 0.32f, 0.22f);
 
-        static Texture2D Tex(Color fill, Color border, int size = 16, int bw = 1, Color? top = null)
+        /// <summary>A rounded rectangle with a fine edge, made to be stretched from its middle.</summary>
+        static Texture2D Tex(Color fill, Color edge, int radius, Color? top = null)
         {
+            int size = radius * 2 + 12; float r = radius, half = size * 0.5f;
             var t = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
-                    bool b = x < bw || y < bw || x >= size - bw || y >= size - bw;
-                    var c = fill;
-                    if (top.HasValue) c = Color.Lerp(fill, top.Value, y / (float)(size - 1));
-                    px[y * size + x] = b ? border : c;
+                    float dx = Mathf.Abs(x + 0.5f - half) - half + r, dy = Mathf.Abs(y + 0.5f - half) - half + r;
+                    float d = new Vector2(Mathf.Max(dx, 0), Mathf.Max(dy, 0)).magnitude + Mathf.Min(Mathf.Max(dx, dy), 0) - r;     // below zero inside
+                    var c = top.HasValue ? Color.Lerp(fill, top.Value, y / (float)(size - 1)) : fill;
+                    float line = Mathf.Clamp01(d + 1.5f) * edge.a;
+                    float al = line + c.a * (1f - line);
+                    var o = al > 0 ? (edge * line + c * (c.a * (1f - line))) / al : c;
+                    o.a = al * Mathf.Clamp01(0.5f - d);
+                    px[y * size + x] = o;
                 }
             t.SetPixels(px); t.Apply();
             return t;
         }
+
+        static GUIStyle Face(GUIStyle s, Font f) { s.font = f; s.fontStyle = FontStyle.Normal; return s; }
 
         public static void Init()
         {
             if (_init && PanelTex != null) return;
             _init = true;
             White = Texture2D.whiteTexture;
-            PanelTex = Tex(new Color(0.09f, 0.1f, 0.11f, 0.93f), new Color(0.32f, 0.34f, 0.36f, 1f), 16, 1, new Color(0.13f, 0.14f, 0.16f, 0.93f));
-            PanelDarkTex = Tex(new Color(0.03f, 0.035f, 0.04f, 0.85f), new Color(0.2f, 0.21f, 0.22f, 1f));
-            BtnTex = Tex(new Color(0.17f, 0.18f, 0.2f), new Color(0.38f, 0.4f, 0.42f), 16, 1, new Color(0.24f, 0.25f, 0.27f));
-            BtnHover = Tex(new Color(0.24f, 0.24f, 0.22f), Accent, 16, 1, new Color(0.32f, 0.3f, 0.25f));
-            BtnActive = Tex(new Color(0.35f, 0.28f, 0.12f), Accent, 16, 1, new Color(0.45f, 0.36f, 0.15f));
-            TabTex = Tex(new Color(0.12f, 0.13f, 0.14f), new Color(0.28f, 0.3f, 0.32f));
-            TabOnTex = Tex(new Color(0.3f, 0.24f, 0.1f), Accent);
-            CameoTex = Tex(new Color(0.07f, 0.08f, 0.09f), new Color(0.3f, 0.32f, 0.34f));
+            Color clear = new Color(1, 1, 1, 0), line = new Color(1, 1, 1, 0.12f);
+            PanelTex = Tex(new Color(0.055f, 0.075f, 0.09f, 0.95f), new Color(1, 1, 1, 0.18f), 10, new Color(0.1f, 0.13f, 0.155f, 0.95f));
+            PanelDarkTex = Tex(new Color(0.02f, 0.03f, 0.04f, 0.5f), new Color(1, 1, 1, 0.06f), 8);
+            BtnTex = Tex(new Color(0.15f, 0.175f, 0.2f, 0.96f), line, 7, new Color(0.19f, 0.22f, 0.25f, 0.96f));
+            BtnHover = Tex(new Color(0.23f, 0.265f, 0.3f, 0.98f), new Color(1f, 0.71f, 0.24f, 0.75f), 7, new Color(0.28f, 0.315f, 0.35f, 0.98f));
+            BtnActive = Tex(new Color(0.94f, 0.64f, 0.18f), new Color(1f, 0.8f, 0.45f), 7, new Color(1f, 0.73f, 0.3f));
+            TabTex = Tex(new Color(1, 1, 1, 0.05f), clear, 7);
+            TabOnTex = BtnActive;
+            CameoTex = Tex(new Color(0.07f, 0.09f, 0.11f), line, 7, new Color(0.17f, 0.21f, 0.25f));
+            var track = Tex(new Color(1, 1, 1, 0.09f), clear, 3); var thumb = Tex(new Color(1, 1, 1, 0.32f), clear, 3); var knob = Tex(Accent, new Color(1f, 0.85f, 0.55f), 9);
             Gradient = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
             for (int i = 0; i < 64; i++) Gradient.SetPixel(0, i, new Color(0, 0, 0, i / 63f));
             Gradient.Apply();
@@ -59,43 +69,60 @@ namespace RTS.Client
             for (int i = 0; i < 256; i++) SideFade.SetPixel(i, 0, new Color(0, 0, 0, 0.78f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1f, i / 255f)))));
             SideFade.Apply();
 
-            Panel = new GUIStyle { normal = { background = PanelTex }, border = new RectOffset(2, 2, 2, 2), padding = new RectOffset(10, 10, 8, 8) };
-            PanelDark = new GUIStyle(Panel) { normal = { background = PanelDarkTex } };
-            Button = new GUIStyle
+            Font medium = Resources.Load<Font>("UI/Fonts/BarlowCondensed-Medium"), semi = Resources.Load<Font>("UI/Fonts/BarlowCondensed-SemiBold"), bold = Resources.Load<Font>("UI/Fonts/BarlowCondensed-Bold");
+            Color ink = new Color(0.09f, 0.07f, 0.04f), text = new Color(0.91f, 0.93f, 0.95f);
+            RectOffset Edge(int r) => new RectOffset(r + 1, r + 1, r + 1, r + 1);
+            Panel = new GUIStyle { normal = { background = PanelTex }, border = Edge(10), padding = new RectOffset(10, 10, 8, 8) };
+            PanelDark = new GUIStyle(Panel) { normal = { background = PanelDarkTex }, border = Edge(8) };
+            Button = Face(new GUIStyle
             {
-                normal = { background = BtnTex, textColor = new Color(0.88f, 0.9f, 0.92f) },
+                normal = { background = BtnTex, textColor = text },
                 hover = { background = BtnHover, textColor = Color.white },
-                active = { background = BtnActive, textColor = Color.white },
-                onNormal = { background = BtnActive, textColor = Color.white },
-                border = new RectOffset(2, 2, 2, 2), alignment = TextAnchor.MiddleCenter, fontSize = 16, fontStyle = FontStyle.Bold,
-                padding = new RectOffset(8, 8, 4, 4), richText = true
-            };
-            ButtonBig = new GUIStyle(Button) { fontSize = 22, padding = new RectOffset(14, 14, 8, 8) };
-            ButtonSmall = new GUIStyle(Button) { fontSize = 12, fontStyle = FontStyle.Normal, padding = new RectOffset(4, 4, 2, 2) };
-            Tab = new GUIStyle(Button) { normal = { background = TabTex, textColor = new Color(0.75f, 0.77f, 0.8f) }, fontSize = 11 };
-            TabOn = new GUIStyle(Tab) { normal = { background = TabOnTex, textColor = Color.white } };
-            Label = new GUIStyle { normal = { textColor = new Color(0.86f, 0.88f, 0.9f) }, fontSize = 16, wordWrap = true, richText = true };
-            LabelSmall = new GUIStyle(Label) { fontSize = 13 };
-            LabelBold = new GUIStyle(Label) { fontStyle = FontStyle.Bold };
-            Title = new GUIStyle(Label) { fontSize = 54, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Accent }, wordWrap = false };
-            Header = new GUIStyle(Label) { fontSize = 26, fontStyle = FontStyle.Bold, normal = { textColor = Accent } };
+                active = { background = BtnActive, textColor = ink },
+                onNormal = { background = BtnActive, textColor = ink },
+                border = Edge(7), alignment = TextAnchor.MiddleCenter, fontSize = 19,
+                padding = new RectOffset(8, 8, 3, 5), richText = true
+            }, semi);
+            ButtonBig = new GUIStyle(Button) { fontSize = 25, padding = new RectOffset(14, 14, 6, 9) };
+            ButtonSmall = Face(new GUIStyle(Button) { fontSize = 16, padding = new RectOffset(4, 4, 1, 3) }, medium);
+            Tab = new GUIStyle(Button) { normal = { background = TabTex, textColor = new Color(0.72f, 0.77f, 0.81f) }, fontSize = 18 };
+            TabOn = new GUIStyle(Tab) { normal = { background = TabOnTex, textColor = ink }, hover = { background = TabOnTex, textColor = ink } };
+            Label = Face(new GUIStyle { normal = { textColor = text }, fontSize = 18, wordWrap = true, richText = true }, medium);
+            LabelSmall = new GUIStyle(Label) { fontSize = 16 };
+            LabelBold = Face(new GUIStyle(Label), semi);
+            Title = Face(new GUIStyle(Label) { fontSize = 62, alignment = TextAnchor.MiddleCenter, normal = { textColor = Accent }, wordWrap = false }, bold);
+            Header = Face(new GUIStyle(Label) { fontSize = 32, normal = { textColor = text } }, bold);
             CenterLabel = new GUIStyle(Label) { alignment = TextAnchor.MiddleCenter };
             RightLabel = new GUIStyle(Label) { alignment = TextAnchor.MiddleRight };
-            Cameo = new GUIStyle { normal = { background = CameoTex }, hover = { background = BtnHover }, border = new RectOffset(2, 2, 2, 2) };
-            Tooltip = new GUIStyle(Panel) { normal = { background = PanelTex, textColor = Color.white }, fontSize = 13, wordWrap = true, richText = true };
-            TextField = new GUIStyle(Button) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Normal, normal = { background = PanelDarkTex, textColor = Color.white }, focused = { background = PanelDarkTex, textColor = Color.white } };
-            Toggle = new GUIStyle(Button) { fontSize = 14 };
-            Subtitle = new GUIStyle(Label) { fontSize = 20, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-            ListItem = new GUIStyle(Button) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Normal, fontSize = 15 };
-            ListItemOn = new GUIStyle(ListItem) { normal = { background = BtnActive, textColor = Color.white } };
-            Badge = new GUIStyle(Label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight, normal = { textColor = Color.white } };
+            Cameo = new GUIStyle { normal = { background = CameoTex }, hover = { background = BtnHover }, border = Edge(7) };
+            Tooltip = Face(new GUIStyle(Panel) { normal = { background = PanelTex, textColor = Color.white }, fontSize = 16, wordWrap = true, richText = true }, medium);
+            TextField = Face(new GUIStyle(Button) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 12, 3, 5), normal = { background = CameoTex, textColor = Color.white }, focused = { background = CameoTex, textColor = Color.white }, hover = { background = CameoTex, textColor = Color.white } }, medium);
+            Toggle = new GUIStyle(Button) { fontSize = 17 };
+            Subtitle = new GUIStyle(Label) { fontSize = 22, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            ListItem = Face(new GUIStyle(Button) { alignment = TextAnchor.MiddleLeft, fontSize = 18, padding = new RectOffset(14, 10, 3, 5), normal = { background = TabTex, textColor = text } }, medium);
+            ListItemOn = new GUIStyle(ListItem) { normal = { background = BtnActive, textColor = ink }, hover = { background = BtnActive, textColor = ink } };
+            Badge = Face(new GUIStyle(Label) { fontSize = 14, alignment = TextAnchor.UpperRight, normal = { textColor = Color.white } }, semi);
+
+            // Sliders and scroll bars come from the skin.
+            _skin = Object.Instantiate(GUI.skin);
+            GUIStyle Bar(Texture2D t, int r, float w, float h) => new GUIStyle { normal = { background = t }, border = Edge(r), fixedWidth = w, fixedHeight = h };
+            _skin.horizontalSlider = new GUIStyle(Bar(track, 3, 0, 8)) { margin = new RectOffset(4, 4, 4, 4), padding = new RectOffset(0, 0, 0, 0) };
+            _skin.horizontalSliderThumb = new GUIStyle(Bar(knob, 9, 20, 20)) { overflow = new RectOffset(0, 0, 0, 0), contentOffset = Vector2.zero, margin = new RectOffset(0, 0, 0, 0) };
+            _skin.horizontalSliderThumb.padding = new RectOffset(10, 10, 0, 0);
+            _skin.verticalScrollbar = new GUIStyle(Bar(track, 3, 9, 0)) { margin = new RectOffset(5, 3, 4, 4) };
+            _skin.verticalScrollbarThumb = Bar(thumb, 3, 9, 0);
+            _skin.verticalScrollbarUpButton = _skin.verticalScrollbarDownButton = GUIStyle.none;
+            _skin.settings.selectionColor = new Color(1f, 0.71f, 0.24f, 0.45f);
         }
+
+        static GUISkin _skin;
 
         /// <summary>Computes the UI scale for the current resolution (virtual height 1080, user multiplier).</summary>
         public static void BeginScaled()
         {
             Scale = Mathf.Max(0.5f, Screen.height / 1080f) * Mathf.Clamp(ClientSettings.Current.UiScale, 0.7f, 1.5f);
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(Scale, Scale, 1));
+            if (_skin != null) GUI.skin = _skin;
         }
 
         /// <summary>Registers a scaled-space rect as UI so world clicks under it are ignored.</summary>
@@ -230,7 +257,7 @@ namespace RTS.Client
                 Object.DontDestroyOnLoad(go);
                 _cam = go.AddComponent<Camera>();
                 _cam.enabled = false; _cam.orthographic = true; _cam.cullingMask = 1 << Layer;
-                _cam.clearFlags = CameraClearFlags.SolidColor; _cam.backgroundColor = new Color(0.1f, 0.12f, 0.14f, 1f);
+                _cam.clearFlags = CameraClearFlags.SolidColor; _cam.backgroundColor = new Color(0.1f, 0.12f, 0.14f, 0f);
                 _cam.nearClipPlane = 0.1f; _cam.farClipPlane = 50f;
                 _rt = new RenderTexture(Size, Size, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             }

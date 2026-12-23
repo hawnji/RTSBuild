@@ -26,6 +26,8 @@ namespace RTS.Client
 
         /// <summary>Mouse position in GUI coordinates (origin top-left).</summary>
         public static Vector2 MouseGui;
+        /// <summary>The photo tour points here instead of the real mouse.</summary>
+        public static Vector2? Pretend;
         /// <summary>Mouse position in screen coordinates (origin bottom-left), for camera rays.</summary>
         public static Vector3 MouseScreen => new Vector3(MouseGui.x, Screen.height - MouseGui.y, 0);
         public static bool Shift, Ctrl, Alt;
@@ -58,10 +60,13 @@ namespace RTS.Client
 
         /// <summary>UI panels register their screen rects (GUI coordinates) every frame so world clicks ignore them.</summary>
         public static void BlockRect(Rect r) => _uiRectsBuilding.Add(r);
+        /// <summary>Set by UiRoot while the mouse is over a panel made with UI Toolkit.</summary>
+        public static bool OverPanel;
         public static bool OverUI
         {
             get
             {
+                if (OverPanel) return true;
                 foreach (var r in _uiRects) if (r.Contains(MouseGui)) return true;
                 return false;
             }
@@ -72,7 +77,7 @@ namespace RTS.Client
         {
             Shift = e.shift; Ctrl = e.control || e.command; Alt = e.alt;
             if (e.isMouse || e.type == EventType.Repaint || e.type == EventType.MouseMove || e.type == EventType.MouseDrag)
-                MouseGui = e.mousePosition;
+                MouseGui = Pretend ?? e.mousePosition;
             if (e.type == EventType.MouseMove || e.type == EventType.MouseDrag) _pendingLook += new Vector2(e.delta.x, -e.delta.y);
             switch (e.type)
             {

@@ -35,14 +35,14 @@ namespace RTS.Client
             GUI.Label(new Rect(r.x + 24, r.y + 160, 160, 30), "Connection", UIKit.Label);
             if (UIKit.Btn(new Rect(r.x + 190, r.y + 156, 156, 36), "Internet", _netLan ? UIKit.Tab : UIKit.TabOn)) _netLan = false;
             if (UIKit.Btn(new Rect(r.x + 354, r.y + 156, 156, 36), "Same network", _netLan ? UIKit.TabOn : UIKit.Tab)) _netLan = true;
-            GUI.Label(new Rect(r.x + 526, r.y + 156, 350, 40), "<size=13><color=#a0a0a0>" + (_netLan ? "Both PCs are at home on one network. Needs no online service." : "Friends anywhere join with a short code.") + "</color></size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(r.x + 526, r.y + 156, 350, 40), "<size=16><color=#a0a0a0>" + (_netLan ? "Both PCs are at home on one network. Needs no online service." : "Friends anywhere join with a short code.") + "</color></size>", UIKit.LabelSmall);
 
             float w = (r.width - 64) / 2f;
             var host = new Rect(r.x + 24, r.y + 220, w, 230); var join = new Rect(host.xMax + 16, host.y, w, 230);
             GUI.Box(host, GUIContent.none, UIKit.PanelDark); GUI.Box(join, GUIContent.none, UIKit.PanelDark);
-            GUI.Label(new Rect(host.x + 16, host.y + 12, w - 32, 110), "<b>Host a game</b>\n\n<size=14>You choose the map and the rules, and get " + (_netLan ? "an address" : "a code") + " to give to your friends.</size>", UIKit.Label);
+            GUI.Label(new Rect(host.x + 16, host.y + 12, w - 32, 110), "<b>Host a game</b>\n\n<size=16>You choose the map and the rules, and get " + (_netLan ? "an address" : "a code") + " to give to your friends.</size>", UIKit.Label);
             if (UIKit.Btn(new Rect(host.x + 16, host.yMax - 64, w - 32, 48), "Host Game", UIKit.ButtonBig)) HostNet(_netLan ? TcpNetLink.Host() : OnlineLink.Host());
-            GUI.Label(new Rect(join.x + 16, join.y + 12, w - 32, 80), "<b>Join a game</b>\n\n<size=14>" + (_netLan ? "Type the address on the host's screen." : "Type the code from the host.") + "</size>", UIKit.Label);
+            GUI.Label(new Rect(join.x + 16, join.y + 12, w - 32, 80), "<b>Join a game</b>\n\n<size=16>" + (_netLan ? "Type the address on the host's screen." : "Type the code from the host.") + "</size>", UIKit.Label);
             _joinCode = GUI.TextField(new Rect(join.x + 16, join.y + 108, w - 32, 40), _joinCode, 24, UIKit.TextField);
             string code = _joinCode.Trim();
             if (UIKit.Btn(new Rect(join.x + 16, join.yMax - 64, w - 32, 48), "Join Game", UIKit.ButtonBig, code.Length > 0))
@@ -86,7 +86,7 @@ namespace RTS.Client
                 GUI.Label(new Rect(r.x + 770, r.y + 16, 480, 44), code == null ? "<size=18>Getting a code from the online service...</size>" : "<size=18>Friends join with  </size><size=28><color=#ffd040><b>" + code + "</b></color></size>", UIKit.Label);
                 if (code != null && UIKit.Btn(new Rect(r.xMax - 174, r.y + 20, 150, 38), "Copy", UIKit.Button)) { GUIUtility.systemCopyBuffer = code; ShowStatus("Copied. Send it to your friends."); }
             }
-            else GUI.Label(new Rect(r.x + 770, r.y + 22, 600, 30), "<size=16>The host chooses the map and the rules.</size>", UIKit.Label);
+            else GUI.Label(new Rect(r.x + 770, r.y + 22, 600, 30), "<size=18>The host chooses the map and the rules.</size>", UIKit.Label);
 
             var spec = MapLibrary.Find(c.MapId) ?? MapLibrary.Skirmish[0];
             MapPicker(r, spec, host, s => PickNetMap(net, s));
@@ -139,7 +139,7 @@ namespace RTS.Client
             var c = net.Config; bool host = net.IsHost;
             var pl = new Rect(r.x + 770, r.y + 70, r.width - 794, 360);
             GUI.Box(pl, GUIContent.none, UIKit.PanelDark);
-            GUI.Label(new Rect(pl.x + 10, pl.y + 4, 690, 24), "<b>Players</b>  <size=12><color=#a0a0a0>" + (host ? "Click a seat to open it, close it or give it to the computer." : "You can change your own row.") + "</color></size>", UIKit.Label);
+            GUI.Label(new Rect(pl.x + 10, pl.y + 4, 690, 24), "<b>Players</b>  <size=15><color=#a0a0a0>" + (host ? "Click a seat to open it, close it or give it to the computer." : "You can change your own row.") + "</color></size>", UIKit.Label);
             float y = pl.y + 34;
             for (int i = 0; i < c.Slots.Count; i++, y += 80)
             {
@@ -150,7 +150,7 @@ namespace RTS.Client
                 if (UIKit.Btn(new Rect(x, y, 200, 34), who, UIKit.ButtonSmall, host && !person))
                     net.HostSeat(i, seat.Open ? NetGame.SeatKind.Computer : s.Enabled ? NetGame.SeatKind.Closed : NetGame.SeatKind.Open);
                 if (person && !mine && host && UIKit.Btn(new Rect(x, y + 38, 96, 30), "Remove", UIKit.ButtonSmall)) { net.HostSeat(i, NetGame.SeatKind.Open); continue; }
-                if (person) GUI.Label(new Rect(x + 104, y + 42, 200, 26), i == 0 ? "<size=13><color=#a0a0a0>Host</color></size>" : seat.Ready ? "<size=13><color=#70ff70>Ready</color></size>" : "<size=13><color=#ffb060>Not ready</color></size>", UIKit.LabelSmall);
+                if (person) GUI.Label(new Rect(x + 104, y + 42, 200, 26), i == 0 ? "<size=16><color=#a0a0a0>Host</color></size>" : seat.Ready ? "<size=16><color=#70ff70>Ready</color></size>" : "<size=16><color=#ffb060>Not ready</color></size>", UIKit.LabelSmall);
                 x += 206;
                 if (!s.Enabled) continue;
                 bool edit = mine || (host && !person);
@@ -203,7 +203,7 @@ namespace RTS.Client
             bool drop = net.IsHost && !net.Paused && net.WaitingFor.Length > 0 && net.Waited > 3f;     // short hiccups pass by themselves
             var b = new Rect(UIKit.VW * 0.5f - 260, 90, 520, net.Paused || drop ? 104 : 52);
             GUI.Box(b, GUIContent.none, UIKit.Panel); UIKit.Block(b);
-            GUI.Label(new Rect(b.x, b.y + 8, b.width, 36), "<size=17>" + text + "</size>", UIKit.CenterLabel);
+            GUI.Label(new Rect(b.x, b.y + 8, b.width, 36), "<size=19>" + text + "</size>", UIKit.CenterLabel);
             if (net.Paused && UIKit.Btn(new Rect(b.x + 160, b.y + 52, 200, 40), "Continue", UIKit.Button)) net.SetPaused(false);
             if (drop && UIKit.Btn(new Rect(b.x + 110, b.y + 52, 300, 40), "Continue Without Them", UIKit.Button)) net.HostStopWaiting();
         }
@@ -221,7 +221,7 @@ namespace RTS.Client
             if (UIKit.Btn(new Rect(x, y, w, 48), net.Paused ? "Continue for Everyone" : "Pause for Everyone", UIKit.ButtonBig)) { net.SetPaused(!net.Paused); _root.Resume(); } y += 58;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Options", UIKit.ButtonBig)) { ReturnFromOptions = UiScreen.Paused; _root.Go(UiScreen.Options); } y += 58;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Leave Battle", UIKit.ButtonBig)) _root.QuitToMenu(); y += 58;
-            GUI.Label(new Rect(x, y, w, 60), "<size=13><color=#c0a080>" + (s.W.GameOver ? "" : net.IsHost ? "You are the host. If you leave, the online battle ends for everyone." : "If you leave, the computer takes over beside a teammate. Without one, you surrender.") + "</color></size>", UIKit.CenterLabel);
+            GUI.Label(new Rect(x, y, w, 60), "<size=16><color=#c0a080>" + (s.W.GameOver ? "" : net.IsHost ? "You are the host. If you leave, the online battle ends for everyone." : "If you leave, the computer takes over beside a teammate. Without one, you surrender.") + "</color></size>", UIKit.CenterLabel);
             DrawStatus();
         }
 
@@ -230,7 +230,7 @@ namespace RTS.Client
             var net = s.Net;
             if (net.Phase == NetPhase.Closed) return;
             if (net.IsHost) { if (UIKit.Btn(button, "Back to Lobby", UIKit.ButtonBig)) net.HostLobby(); }
-            else GUI.Label(button, "<size=14>The host can take everyone back to the lobby.</size>", UIKit.CenterLabel);
+            else GUI.Label(button, "<size=16>The host can take everyone back to the lobby.</size>", UIKit.CenterLabel);
         }
     }
 }

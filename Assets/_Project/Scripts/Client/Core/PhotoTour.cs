@@ -7,7 +7,7 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService | -tourHarvest | -tourFrontline]" plays computer-only battles, saves a set of
+    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService | -tourHarvest | -tourUi | -tourFrontline]" plays computer-only battles, saves a set of
     /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. With -tourField it shows
     /// the driven unit, promotions, abilities, storms, Last Stand and the War Run instead. Muted, and it never
     /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel. With -tourHarvest: harvesters that fill up, wait and unload, for all sides. With -tourFrontline: shelters, a bridge that falls and is rebuilt, an air patrol,
@@ -19,7 +19,7 @@ namespace RTS.Client
         public static bool Running { get; private set; }
 
         string _dir;
-        bool _field, _harvest, _service, _frontline, _sides;
+        bool _field, _harvest, _ui, _service, _frontline, _sides;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -34,6 +34,7 @@ namespace RTS.Client
             t._dir = args[i + 1];
             t._service = Array.IndexOf(args, "-tourService") >= 0;
             t._harvest = Array.IndexOf(args, "-tourHarvest") >= 0;
+            t._ui = Array.IndexOf(args, "-tourUi") >= 0;
             t._frontline = Array.IndexOf(args, "-tourFrontline") >= 0;
             t._sides = Array.IndexOf(args, "-tourSides") >= 0;
             t._field = Array.IndexOf(args, "-tourField") >= 0;
@@ -57,6 +58,7 @@ namespace RTS.Client
             yield return Shot("menu_watch_ai");
             if (_sides) yield return SidesTour();
             else if (_frontline) yield return FrontlineTour();
+            else if (_ui) yield return UiTour();
             else if (_harvest) yield return HarvestTour();
             else if (_service) yield return ServiceTour();
             else if (_field) yield return FieldTour();

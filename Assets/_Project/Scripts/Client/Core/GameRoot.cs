@@ -97,7 +97,7 @@ namespace RTS.Client
         {
             FinishRecording();
             if (_session != null) { _session.Destroy(); _session = null; }
-            _hud = null; _inRun = false;
+            _hud?.Destroy(); _hud = null; _inRun = false;
             AudioManager.StopAllSfx();
         }
 
@@ -511,6 +511,15 @@ namespace RTS.Client
             if (_demoTimer > 420f || s.W.GameOver) StartDemo();
         }
 
+        /// <summary>After the battle has moved on, so that the battle screen shows this frame.</summary>
+        void LateUpdate()
+        {
+            UiRoot.Update();
+            if (_session == null || _hud == null) return;
+            try { _hud.Update(Screen == UiScreen.InGame || Screen == UiScreen.Paused, Screen == UiScreen.InGame); }
+            catch (Exception ex) { Debug.LogError("Battle screen error: " + ex); }
+        }
+
         void OnGUI()
         {
             var e = Event.current;
@@ -535,7 +544,6 @@ namespace RTS.Client
                     case UiScreen.Encyclopedia: _menus.Encyclopedia(); break;
                     case UiScreen.Loading: _menus.Loading(_loadingText); break;
                     case UiScreen.InGame:
-                        _hud?.Draw();
                         if (Online) _menus.NetOverlay(_session);
                         if (_viewingBattlefield)
                         {
@@ -544,7 +552,7 @@ namespace RTS.Client
                             if (UIKit.Btn(r, "Return to results (Esc)", UIKit.Button)) Screen = UiScreen.Results;
                         }
                         break;
-                    case UiScreen.Paused: _hud?.Draw(); if (_session != null) _menus.Pause(_session); break;
+                    case UiScreen.Paused: if (_session != null) _menus.Pause(_session); break;
                     case UiScreen.Results: if (_session != null) _menus.Results(_session); else Screen = UiScreen.MainMenu; break;
                 }
             }
