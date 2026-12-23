@@ -76,7 +76,7 @@ namespace RTS.Client
             Root = new GameObject(demo ? "DemoSession" : "GameSession");
             SceneLighting.Apply(w.Map.Theme);
             PostFx.Apply(cam, w.Map.Theme);
-            TerrainView = new TerrainRenderer(w.Map, Root.transform);
+            TerrainView = new TerrainRenderer(w, Root.transform);
             Views = new ViewManager(w, Root.transform, localPlayer) { RevealAll = Spectator };
             Fog = new FogTexture(w, w.TeamOf(localPlayer)) { RevealAll = Spectator };
             Fx = new FxRenderer(w, Root.transform) { Quality = ClientSettings.Current.QualityLevel == 0 ? 0.5f : 1f };
@@ -353,6 +353,8 @@ namespace RTS.Client
         // ------------------------------------------------------------------ events → feedback
         bool Mine(SimEvent e) => !Spectator && e.Player == LocalPlayer || e.Player == -1;
         Vector3 WP(Vec2 p, float h = 0.3f) => new Vector3(p.X, Conv.Ground(W.Map, p) + h, p.Y);
+        /// <summary>Where a shot ends: on the ground, or at the aircraft it was aimed at (drawn at 0.9 of its height, see ViewManager.Target).</summary>
+        static float HitHeight(SimEvent e, float ground) => e.Height > 0.5f ? e.Height * 0.9f : ground;
         bool Seen(Vec2 p) => Spectator || W.Fog.IsVisible(W.TeamOf(LocalPlayer), p);
 
         void ProcessEvents()
@@ -380,14 +382,14 @@ namespace RTS.Client
                     {
                         case ProjectileKind.Hitscan:
                             Fx.Muzzle(muzzle, dir, size * 0.6f, new Color(1f, 0.85f, 0.4f));
-                            Fx.LineFx(muzzle, WP(e.Pos2, 0.25f), 0.06f, 0.025f, new Color(1f, 0.9f, 0.6f, 0.7f));
+                            Fx.LineFx(muzzle, WP(e.Pos2, HitHeight(e, 0.25f)), 0.06f, 0.025f, new Color(1f, 0.9f, 0.6f, 0.7f));
                             break;
                         case ProjectileKind.Beam:
                         case ProjectileKind.Rail:
                             var bc = wd.Projectile == ProjectileKind.Rail ? new Color(0.5f, 0.75f, 1f, 1f) : new Color(1f, 0.5f, 0.9f, 1f);
                             if (e.Text.Contains("arc")) bc = new Color(0.6f, 0.8f, 1f);
-                            Fx.LineFx(muzzle, WP(e.Pos2, 0.3f), 0.25f, 0.08f, bc);
-                            Fx.LineFx(muzzle, WP(e.Pos2, 0.3f), 0.15f, 0.25f, bc.WithA(0.35f));
+                            Fx.LineFx(muzzle, WP(e.Pos2, HitHeight(e, 0.3f)), 0.25f, 0.08f, bc);
+                            Fx.LineFx(muzzle, WP(e.Pos2, HitHeight(e, 0.3f)), 0.15f, 0.25f, bc.WithA(0.35f));
                             Fx.Muzzle(muzzle, dir, 0.25f, bc);
                             break;
                         case ProjectileKind.Flame:
@@ -406,15 +408,16 @@ namespace RTS.Client
                 {
                     if (!Seen(e.Pos)) break;
                     var wd = Catalog.Weapon(e.Text);
-                    var p = WP(e.Pos, 0.1f);
+                    bool inAir = e.Height > 0.5f;
+                    var p = WP(e.Pos, HitHeight(e, 0.1f));
                     var t = W.Map.Get((int)e.Pos.X, (int)e.Pos.Y);
-                    bool water = t == Terrain.Water;
+                    bool water = t == Terrain.Water && !inAir;
                     float splash = Mathf.Max(e.Value, wd != null ? wd.Splash : 0);
                     if (water && (wd == null || wd.Projectile != ProjectileKind.Hitscan)) { Fx.Splash(p, 0.5f + splash * 0.5f); AudioManager.PlayAt("splash", p, 0.6f); break; }
                     if (wd != null && (wd.Projectile == ProjectileKind.Hitscan || wd.Projectile == ProjectileKind.Bullet) && splash < 0.4f)
                     {
                         Fx.Sparks(p, 2, new Color(1f, 0.85f, 0.5f));
-                        if (Random.value < 0.6f) Fx.DirtKick(p);
+                        if (!inAir && Random.value < 0.6f) Fx.DirtKick(p);
                         break;
                     }
                     if (wd != null && wd.EmpSeconds > 0) { Fx.Ring(p, 1.5f, new Color(0.5f, 0.7f, 1f, 0.8f), 0.5f); AudioManager.PlayAt("emp", p, 0.5f); break; }

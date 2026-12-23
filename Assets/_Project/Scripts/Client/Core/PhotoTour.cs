@@ -246,6 +246,7 @@ namespace RTS.Client
             var foe = w.SpawnUnit("id_harrow", 1, field.Center + new Vec2(-6f, -7f));
             w.Orders.Attack(new[] { hornet.Id }, 0, foe.Id, false);
             yield return Wait(() => hornet.SinceFired < 0.3f && hornet.AState == AirState.Flying, 20f);
+            s.Controller.Selection.Clear(); s.Controller.Selection.Add(hornet.Id);
             for (int i = 0; i < 3; i++) yield return View(s, (hornet.Pos + foe.Pos) * 0.5f, 7f, "service_g_duel" + i);
         }
 

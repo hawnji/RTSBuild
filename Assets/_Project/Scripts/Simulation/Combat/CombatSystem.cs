@@ -404,6 +404,7 @@ namespace RTS.Sim
             float dist = Vec2.Distance(shooter.Pos, aimPos);
             float startH = su != null ? su.Height + (su.IsAir ? 0 : 0.5f) : 0.8f;
             float targetH = target is Unit tu ? tu.Height : 0.3f;
+            float airH = target is Unit flyer && flyer.IsAir ? flyer.Height : 0f;
             for (int i = 0; i < wd.Burst; i++)
             {
                 Vec2 impact = aimPos;
@@ -412,7 +413,7 @@ namespace RTS.Sim
                     float scatter = wd.Inaccuracy * SMath.Clamp01(dist / Math.Max(1f, wd.Range)) * (su != null && su.Rank >= 1 ? 0.7f : 1f);
                     impact += _w.Rng.InsideCircle(scatter);
                 }
-                _w.Emit(new SimEvent { Type = SimEventType.Fire, Player = shooter.Owner, EntityId = shooter.Id, OtherId = target?.Id ?? 0, Pos = shooter.Pos, Pos2 = impact, Text = wd.Id, Value = startH });
+                _w.Emit(new SimEvent { Type = SimEventType.Fire, Player = shooter.Owner, EntityId = shooter.Id, OtherId = target?.Id ?? 0, Pos = shooter.Pos, Pos2 = impact, Text = wd.Id, Value = startH, Height = airH });
                 switch (wd.Projectile)
                 {
                     case ProjectileKind.Hitscan:
@@ -421,7 +422,7 @@ namespace RTS.Sim
                         if (target != null && !target.Dead) ApplyDirect(target, wd, shooter.Id, shooter.Owner, mult);
                         if (wd.Splash > 0) Splash(impact, wd, shooter.Id, shooter.Owner, mult, target);
                         if (wd.Chain > 0 && target != null) ChainLightning(target, wd, shooter, mult);
-                        _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = shooter.Owner, Pos = impact, Text = wd.Id, Value = wd.Splash });
+                        _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = shooter.Owner, Pos = impact, Text = wd.Id, Value = wd.Splash, Height = airH });
                         break;
                     default:
                         var pr = new Projectile
@@ -535,7 +536,7 @@ namespace RTS.Sim
             if (direct != null) ApplyDirect(direct, wd, p.SourceId, p.Owner, p.DamageMult);
             if (wd.Splash > 0) Splash(p.Pos, wd, p.SourceId, p.Owner, p.DamageMult, direct);
             if (wd.BurnsGround) _w.Fires.Add(new FireZone { Pos = p.Pos, Radius = Math.Max(0.9f, wd.Splash * 0.7f), TimeLeft = 5f, Dps = 8f, Owner = p.Owner });
-            _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = p.Owner, Pos = p.Pos, Text = wd.Id, Value = wd.Splash, OtherId = direct?.Id ?? 0 });
+            _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = p.Owner, Pos = p.Pos, Text = wd.Id, Value = wd.Splash, OtherId = direct?.Id ?? 0, Height = direct is Unit flyer && flyer.IsAir ? flyer.Height : 0f });
         }
 
         Entity EntityAt(Vec2 pos, int owner, WeaponDef wd)

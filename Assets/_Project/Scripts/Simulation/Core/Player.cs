@@ -188,5 +188,6 @@ namespace RTS.Sim
         public string Text;     // def id, weapon id, message text, etc.
         public string Text2;    // speaker etc.
         public float Value;
+        public float Height;    // shots and hits: how high the aircraft that was aimed at flies (0 = on the ground)
     }
 }

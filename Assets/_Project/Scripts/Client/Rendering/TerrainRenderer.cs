@@ -66,6 +66,7 @@ namespace RTS.Client
     {
         const int Chunk = 32;
         readonly MapData _m;
+        readonly int[] _buildings;      // building id on each cell, 0 = none
         readonly Transform _root;
         readonly TerrainHeights _h;
         readonly int _cw, _ch;
@@ -80,12 +81,14 @@ namespace RTS.Client
         {
             public int X0, Y0;
             public MeshFilter Ground, Decor, Ore, Water;
-            public int TerrainHash, OreHash;
+            public int TerrainHash, OreHash, CoverHash;
         }
 
-        public TerrainRenderer(MapData m, Transform parent)
+        public TerrainRenderer(World w, Transform parent)
         {
+            var m = w.Map;
             _m = m;
+            _buildings = w.BuildingGrid;
             _root = new GameObject("Terrain").transform;
             _root.SetParent(parent, false);
             _h = new TerrainHeights(m);
@@ -148,6 +151,18 @@ namespace RTS.Client
             return h;
         }
 
+        /// <summary>Changes when a structure appears or goes: nothing grows through its foundation.</summary>
+        int CoverHashOf(ChunkData c)
+        {
+            int h = 17;
+            for (int y = c.Y0; y < Mathf.Min(c.Y0 + Chunk, _m.Height); y++)
+                for (int x = c.X0; x < Mathf.Min(c.X0 + Chunk, _m.Width); x++)
+                    h = h * 31 + (Covered(x, y) ? 1 : 0);
+            return h;
+        }
+
+        bool Covered(int x, int y) => _buildings[y * _m.Width + x] != 0;
+
         static int OreBucket(int ore) => ore <= 0 ? 0 : ore < 200 ? 1 : ore < 450 ? 2 : ore < 700 ? 3 : 4;
 
         /// <summary>Incrementally checks a couple of chunks per frame and rebuilds those whose cells changed.</summary>
@@ -171,7 +186,9 @@ namespace RTS.Client
                             BuildTerrain(_chunks[ny * _cw + nx]);
                         }
                 }
-                if (OreHashOf(c) != c.OreHash) BuildOre(c);
+                bool cover = CoverHashOf(c) != c.CoverHash;
+                if (cover) BuildDecor(c);
+                if (cover || OreHashOf(c) != c.OreHash) BuildOre(c);
             }
         }
 
@@ -222,7 +239,14 @@ namespace RTS.Client
                 }
             Assign(c.Water, "water");
 
-            // ---- decor: trees, rocks, mountains, bridges, rubble, cliff faces
+            BuildDecor(c);
+        }
+
+        /// <summary>Trees, rocks, mountains, bridges, rubble, cliff faces and grass.</summary>
+        void BuildDecor(ChunkData c)
+        {
+            c.CoverHash = CoverHashOf(c);
+            int x1 = Mathf.Min(c.X0 + Chunk, _m.Width), y1 = Mathf.Min(c.Y0 + Chunk, _m.Height);
             _mb.Clear();
             for (int y = c.Y0; y < y1; y++)
                 for (int x = c.X0; x < x1; x++)
@@ -330,7 +354,7 @@ namespace RTS.Client
                         }
                         case Terrain.Grass:
                         {
-                            if (SceneryGrass(x, y, gh)) break;
+                            if (Covered(x, y) || SceneryGrass(x, y, gh)) break;
                             if (_m.Theme == MapTheme.Temperate && Hash(x, y, 9) > 0.93f)
                             {
                                 var bush = new Color(0.22f, 0.40f, 0.16f);
@@ -552,7 +576,7 @@ namespace RTS.Client
                 {
                     int i = y * _m.Width + x;
                     int b = OreBucket(_m.Ore[i]);
-                    if (b == 0) continue;
+                    if (b == 0 || Covered(x, y)) continue;
                     bool aurite = _m.OreKind[i] == 1;
                     if (Scenery.Has(aurite ? "ore_aurite" : "ore_gold"))
                     {
@@ -579,7 +603,7 @@ namespace RTS.Client
                 }
             foreach (var v in _m.OreVents)
             {
-                if (v.X < c.X0 || v.Y < c.Y0 || v.X >= x1 || v.Y >= y1) continue;
+                if (v.X < c.X0 || v.Y < c.Y0 || v.X >= x1 || v.Y >= y1 || Covered(v.X, v.Y)) continue;
                 var p = new Vector3(v.X + 0.5f, _h.Sample(v.X + 0.5f, v.Y + 0.5f), v.Y + 0.5f);
                 if (Piece("ore_vent", 0, p - Vector3.up * 0.02f, (v.X * 37 + v.Y * 11) % 360, 1.2f, Color.gray, Color.gray)) continue;
                 _mb.Cylinder(p, 0.35f, 0.25f, 8, new Color(0.3f, 0.28f, 0.26f), new Color(0.15f, 0.12f, 0.1f), 0.22f);
