@@ -33,6 +33,10 @@ namespace RTS.Client
         public float TrackDist, DustDist;   // ground covered since the last track mark and dust puff
         public Vector3 TrackPos, TrailPos;
         public float Bank;
+        public float Fill, Tip;      // harvesters: how full the bed looks (0..1) and how far it is tipped, in degrees
+        public bool RichFill;        // the load is mostly crystals
+        public float NextGrain;
+        public float Pitch;          // nose up or down on the ramps of a refinery, in degrees
         public Transform[] AnimT;    // one per ModelParts.Anim entry
         public float Dist;           // ground distance travelled (wheels, treads)
         public float Walk;           // walk cycle phase in radians
@@ -197,9 +201,65 @@ namespace RTS.Client
         float OnRepairPad(Unit u, Vec2 p)
         {
             if (u.Def.Category != UnitCategory.Vehicle) return 0f;
+            if (OnRefinery(u) is Building r)
+            {
+                var ahead = Vec2.FromAngle(u.Facing) * Axle;
+                return (RampHeight(r, p + ahead) + RampHeight(r, p - ahead)) * 0.5f;
+            }
             var b = _w.BuildingAtCell((int)p.X, (int)p.Y);
             if (b == null || b.Def.Role != BuildingRole.RepairDepot) return 0f;
             return Vec2.Distance(p, b.Center) < 0.9f ? 0.13f : 0.08f;
+        }
+
+        const float Axle = 0.4f;
+
+        /// <summary>The refinery that this harvester is driving across.</summary>
+        Building OnRefinery(Unit u) => u.ServiceStep != ServiceSystem.None && _w.GetBuilding(u.ServiceId) is Building b && b.Def.Role == BuildingRole.Refinery ? b : null;
+
+        /// <summary>Height of the lane in front of a refinery, as built in Tools/BlenderModels/structures.py.</summary>
+        static float RampHeight(Building r, Vec2 p)
+        {
+            float across = Mathf.Abs(p.X - r.Center.X), y = p.Y - r.Origin.Y;
+            float h = across < 0.85f ? 0.24f : across < 1.49f ? Mathf.Lerp(0.24f, 0.08f, (across - 0.85f) / 0.64f) : Mathf.Lerp(0.08f, 0f, (across - 1.49f) / 0.15f);
+            return h * Mathf.Clamp01((y + 0.1f) / 0.35f);         // over the front edge when both ends are blocked
+        }
+
+        /// <summary>
+        /// The load of a harvester: it rises while ore comes in, and on the platform of a refinery the bed tips back and the
+        /// load slides out over the tailgate into the pit.
+        /// </summary>
+        void Haul(EntityView v, Unit u, float time, float dt)
+        {
+            float fill = Mathf.Clamp01(u.Cargo / Mathf.Max(1f, u.Def.HarvestCapacity));
+            v.Fill = Mathf.MoveTowards(v.Fill, fill, dt * 0.8f);
+            if (u.Cargo > 0) v.RichFill = u.CargoValue / u.Cargo > 1.5f;
+            bool dumping = u.ServiceStep == ServiceSystem.Inside && u.Cargo > 0;
+            float before = v.Tip;
+            v.Tip = Mathf.MoveTowards(v.Tip, dumping ? 50f : 0f, dt * (dumping ? 85f : 60f));
+            if (v.Extra != null) v.Extra.localRotation = Quaternion.Euler(-v.Tip, 0, 0);
+            if (!v.Visible) return;
+            if (dumping && before < 24f && v.Tip >= 24f) AudioManager.PlayAt("unload", v.Go.transform.position, 0.55f);
+            if (Fx == null || time < v.NextGrain) return;
+            var ore = v.RichFill ? new Color(0.35f, 0.65f, 1f) : new Color(0.86f, 0.70f, 0.26f);
+            var right = v.Go.transform.right; var fwd = v.Go.transform.forward;
+            if (dumping && v.Tip > 24f)
+            {
+                v.NextGrain = time + 0.03f;
+                var lip = v.Extra != null ? v.Extra.TransformPoint(new Vector3(0, 0.05f, -0.05f)) : v.Go.transform.TransformPoint(new Vector3(0, 0.3f, -0.55f));
+                for (int i = 0; i < 2; i++)
+                    Fx.Emit(lip + right * Random.Range(-0.24f, 0.24f) + Vector3.up * Random.Range(0f, 0.08f), -fwd * Random.Range(0.1f, 0.5f) + Vector3.down * Random.Range(0.1f, 0.5f), 0.26f, Random.Range(0.025f, 0.05f), ore.Mul(Random.Range(0.75f, 1.1f)), ore, false, 0, 5f);
+                if (Random.value < 0.3f)
+                {
+                    var dust = new Color(0.72f, 0.62f, 0.45f, 0.28f);
+                    Fx.Emit(lip - fwd * 0.12f + right * Random.Range(-0.25f, 0.25f) + Vector3.down * 0.05f, new Vector3(Random.Range(-0.15f, 0.15f), 0.25f, Random.Range(-0.15f, 0.15f)), 1.1f, 0.12f, dust, dust.WithA(0f), false, 0.3f, 0, 0.6f, FxRenderer.Puff);
+                }
+            }
+            else if (u.HState == HarvestState.Harvesting && !u.Moving && u.Cargo < u.Def.HarvestCapacity)
+            {
+                // from the drum over the cab into the bed
+                v.NextGrain = time + 0.07f;
+                Fx.Emit(v.Go.transform.TransformPoint(new Vector3(Random.Range(-0.2f, 0.2f), 0.18f, 0.6f)), Vector3.up * Random.Range(2.3f, 2.6f) - fwd * 1.35f, 0.5f, Random.Range(0.022f, 0.04f), ore.Mul(Random.Range(0.75f, 1.1f)), ore, false, 0, 7.5f);
+            }
         }
 
         /// <summary>Aircraft models are centred on their fuselage: on the ground they have to stand on their wheels.</summary>
@@ -636,6 +696,17 @@ namespace RTS.Client
             {
                 rot *= Quaternion.Euler(Mathf.Sin(time * 9f + u.Id) * 0.6f, 0, 0);
             }
+            if (u.Def.Has(UnitAbility.Harvester))
+            {
+                float up = 0f;
+                if (OnRefinery(u) is Building r)
+                {
+                    var at = Vec2.Lerp(u.PrevPos, u.Pos, alpha); var ahead = Vec2.FromAngle(u.Facing) * Axle;
+                    up = Mathf.Atan2(RampHeight(r, at + ahead) - RampHeight(r, at - ahead), Axle * 2f) * Mathf.Rad2Deg;
+                }
+                v.Pitch = Mathf.Lerp(v.Pitch, up, 1f - Mathf.Exp(-dt * 14f));
+                rot *= Quaternion.Euler(-v.Pitch, 0, 0);
+            }
             tf.position = pos;
             tf.rotation = rot;
             var step = v.SmoothPos - v.TrailPos; step.y = 0;
@@ -659,6 +730,7 @@ namespace RTS.Client
             }
             if (v.Extra != null && u.Def.Category == UnitCategory.Naval)
                 v.Extra.localRotation = Quaternion.Euler(0, 180f + Mathf.DeltaAngle(v.SmoothYaw, v.SmoothTurretYaw) * 0.5f, 0);
+            if (u.Def.Has(UnitAbility.Harvester)) Haul(v, u, time, dt);
             if (v.AnimT != null)
             {
                 // Signed ground speed along the unit's facing, measured from the drawn position.
@@ -717,6 +789,19 @@ namespace RTS.Client
                         t.localPosition = RestPos(v, a) + Vector3.back * Mathf.Repeat(v.Dist, a.Param); break;
                     case AnimKind.TreadTop:
                         t.localPosition = RestPos(v, a) + Vector3.forward * Mathf.Repeat(v.Dist, a.Param); break;
+                    case AnimKind.Load:
+                        {
+                            bool shown = v.Fill > 0.01f && a.Phase >= 0.25f == v.RichFill;
+                            if (t.gameObject.activeSelf != shown) t.gameObject.SetActive(shown);
+                            if (!shown) break;
+                            // While it is dumped the rest gathers at the tailgate.
+                            float slide = Mathf.Clamp01(v.Tip / 50f) * (1f - v.Fill);
+                            t.localScale = new Vector3(1f, v.Fill, 1f - 0.5f * slide);
+                            t.localPosition = RestPos(v, a) + Vector3.back * 0.15f * slide;
+                            break;
+                        }
+                    case AnimKind.Gate:
+                        t.localRotation = Quaternion.Euler(v.Tip * a.Param, 0, 0); break;
                     case AnimKind.Bob:
                         {
                             float amp = active ? 1f : 0f;

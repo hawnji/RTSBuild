@@ -219,6 +219,7 @@ namespace RTS.Sim
         {
             var owner = _w.GetPlayer(u.Owner);
             if (owner == null) return;
+            if (u.ServiceStep != ServiceSystem.None && u.HState != HarvestState.Unloading) return;     // drives off a platform or a repair pad first
             switch (u.HState)
             {
                 case HarvestState.Idle:
@@ -282,49 +283,38 @@ namespace RTS.Sim
                     break;
                 case HarvestState.Returning:
                     {
-                        var r = NearestRefinery(u);
-                        if (r == null) { if (!u.Moving) u.HState = HarvestState.Idle; return; }
-                        u.DockId = r.Id;
-                        var dock = DockPosition(r);
-                        _w.Movement.RequestMove(u, dock);
+                        var r = _w.GetBuilding(u.DockId);          // the player may have chosen one
+                        if (!TakesOreFrom(r, u)) r = BestRefinery(u);
+                        if (r == null) { u.DockId = 0; if (!u.Moving) u.HState = HarvestState.Idle; return; }
+                        u.DockId = r.Id; u.UnloadTimer = 0;
+                        u.OrderedEntry = _w.Service.DockEntrance(r, u, 0);
+                        _w.Movement.RequestMove(u, u.OrderedEntry.Center);
                         u.HState = HarvestState.Docking;
                     }
                     break;
-                case HarvestState.Docking:
-                    {
-                        var r = _w.GetBuilding(u.DockId);
-                        if (r == null) { u.HState = HarvestState.Returning; return; }
-                        var dock = DockPosition(r);
-                        float d = Vec2.Distance(u.Pos, dock);
-                        if (d < 0.9f || (!u.Moving && d < 2.2f))
-                        {
-                            var other = _w.GetUnit(r.UnloadingHarvester);
-                            if (other != null && other != u && other.HState == HarvestState.Unloading) { _w.Movement.Stop(u); return; } // wait in line
-                            r.UnloadingHarvester = u.Id;
-                            _w.Movement.Stop(u);
-                            u.HState = HarvestState.Unloading;
-                            u.UnloadTimer = 0;
-                            u.Facing = SMath.PI / 2;
-                        }
-                        else if (!u.Moving) _w.Movement.RequestMove(u, dock);
-                    }
-                    break;
+                case HarvestState.Docking: ApproachDock(u); break;
                 case HarvestState.Unloading:
                     {
                         var r = _w.GetBuilding(u.DockId);
-                        if (r == null) { u.HState = HarvestState.Returning; return; }
+                        // Not on a platform: the refinery is gone, or the game was saved before there were any.
+                        if (u.ServiceStep == ServiceSystem.None || r == null) { u.HState = HarvestState.Returning; return; }
+                        if (u.ServiceStep != ServiceSystem.Inside) return;
                         u.UnloadTimer += World.Dt;
-                        // Transfer cargo over ~3 seconds.
-                        float portion = u.Def.HarvestCapacity / 3f * World.Dt;
-                        float moved = Math.Min(portion, u.Cargo);
-                        float value = u.Cargo > 0 ? u.CargoValue * (moved / u.Cargo) : 0;
-                        u.Cargo -= moved; u.CargoValue -= value;
-                        AddCredits(owner, value, true);
-                        if (u.Cargo <= 0.01f)
+                        if (u.Cargo > 0.01f)
                         {
-                            u.Cargo = 0; u.CargoValue = 0;
-                            r.UnloadingHarvester = 0;
+                            if (u.UnloadTimer < TipTime) return;       // the bed is still on its way up
+                            float moved = Math.Min(u.Def.HarvestCapacity / DumpTime * World.Dt, u.Cargo);
+                            float value = u.CargoValue * (moved / u.Cargo);
+                            u.Cargo -= moved; u.CargoValue -= value;
+                            AddCredits(owner, value, true);
+                            if (u.Cargo > 0.01f) return;
+                            u.Cargo = 0; u.CargoValue = 0; u.UnloadTimer = 0;
                             _w.Emit(new SimEvent { Type = SimEventType.OreDelivered, Player = u.Owner, EntityId = r.Id, Pos = r.Center });
+                        }
+                        else if (u.UnloadTimer >= TipTime)
+                        {
+                            _w.Service.LeaveDock(u, r);
+                            u.DockId = 0; u.UnloadTimer = 0;
                             u.HState = HarvestState.Seeking;
                         }
                     }
@@ -332,15 +322,92 @@ namespace RTS.Sim
             }
         }
 
+        /// <summary>Seconds a harvester needs to tip its bed (or to lower it), and to empty a full load.</summary>
+        public const float TipTime = 0.6f, DumpTime = 2.2f;
+        const float LineUp = 3f;       // harvesters wait this far from a busy refinery
+
+        static bool TakesOreFrom(Building b, Unit u) => b != null && !b.Dead && !b.Selling && b.Owner == u.Owner && b.Def.Role == BuildingRole.Refinery && b.BuildUp >= 1f;
+
+        /// <summary>
+        /// One harvester at a time drives onto a refinery. The others wait nearby and go in the order in which they came,
+        /// or leave for a refinery with a shorter line.
+        /// </summary>
+        void ApproachDock(Unit u)
+        {
+            var r = _w.GetBuilding(u.DockId);
+            if (!TakesOreFrom(r, u)) { u.DockId = 0; u.HState = HarvestState.Returning; return; }
+            float dist = r.DistanceTo(u.Pos);
+            if (DockHolder(r) == null && dist < LineUp + 2f && FirstInLine(u, r)) r.UnloadingHarvester = u.Id;
+            if (DockHolder(r) != u)
+            {
+                if (dist > LineUp) { if (!u.Moving) _w.Movement.RequestMove(u, u.OrderedEntry.Center); return; }
+                if (u.Moving) _w.Movement.Stop(u);
+                if (u.UnloadTimer <= 0) u.UnloadTimer = _w.Time;
+                if ((_w.Tick + u.Id) % 15 == 0)
+                {
+                    var other = BestRefinery(u);
+                    if (other != null && other != r) { u.DockId = other.Id; u.HState = HarvestState.Returning; }
+                }
+                return;
+            }
+            if (Vec2.Distance(u.Pos, u.OrderedEntry.Center) < 0.8f || (!u.Moving && dist < 1.6f))
+            {
+                _w.Movement.Stop(u);
+                _w.Service.DriveOntoDock(u, r);
+                u.UnloadTimer = 0;
+                u.HState = HarvestState.Unloading;
+            }
+            else if (!u.Moving)
+            {
+                // Something is in the way at this side: try the next one. Let somebody else go first after a full round.
+                if (Vec2.Distance(u.MoveGoal, u.OrderedEntry.Center) < 0.1f)
+                {
+                    u.OrderedEntry = _w.Service.DockEntrance(r, u, 1);
+                    if (_w.Service.DockEntrance(r, u, 0) == u.OrderedEntry) { r.UnloadingHarvester = 0; u.UnloadTimer = _w.Time; }
+                }
+                _w.Movement.RequestMove(u, u.OrderedEntry.Center);
+            }
+            else if (Vec2.Distance(u.MoveGoal, u.OrderedEntry.Center) > 0.1f) _w.Movement.RequestMove(u, u.OrderedEntry.Center);
+        }
+
+        /// <summary>In front of a refinery, where its first harvester appears.</summary>
         public Vec2 DockPosition(Building refinery) => new Vec2(refinery.Origin.X + refinery.W * 0.5f, refinery.Origin.Y - 0.6f);
 
-        public Building NearestRefinery(Unit u)
+        /// <summary>The harvester that is on the platform, on its way off, or next.</summary>
+        public Unit DockHolder(Building r)
+        {
+            var u = _w.GetUnit(r.UnloadingHarvester);
+            if (u != null && !u.Dead && u.Owner == r.Owner && (u.ServiceId == r.Id && u.ServiceStep != ServiceSystem.None || u.DockId == r.Id && u.HState == HarvestState.Docking)) return u;
+            r.UnloadingHarvester = 0;
+            return null;
+        }
+
+        static bool InLine(Unit u, Building r) => !u.Dead && u.DockId == r.Id && (u.HState == HarvestState.Docking || u.HState == HarvestState.Unloading);
+
+        bool FirstInLine(Unit u, Building r)
+        {
+            foreach (var o in _w.Units)
+                if (o != u && o.UnloadTimer > 0 && o.HState == HarvestState.Docking && InLine(o, r) && (u.UnloadTimer <= 0 || o.UnloadTimer < u.UnloadTimer || o.UnloadTimer == u.UnloadTimer && o.Id < u.Id)) return false;
+            return true;
+        }
+
+        /// <summary>Harvesters that stand and wait for a free platform.</summary>
+        public int WaitingHarvesters(int owner)
+        {
+            int n = 0;
+            foreach (var u in _w.Units) if (!u.Dead && u.Owner == owner && u.HState == HarvestState.Docking && u.UnloadTimer > 0 && _w.GetBuilding(u.DockId) is Building r && DockHolder(r) != u) n++;
+            return n;
+        }
+
+        /// <summary>The refinery where this harvester gets rid of its load first: near, and without a long line.</summary>
+        public Building BestRefinery(Unit u)
         {
             Building best = null; float bd = float.MaxValue;
             foreach (var b in _w.Buildings)
             {
-                if (b.Dead || b.Owner != u.Owner || b.Def.Role != BuildingRole.Refinery || b.BuildUp < 1f) continue;
-                float d = Vec2.Distance(b.Center, u.Pos);
+                if (!TakesOreFrom(b, u)) continue;
+                float d = Vec2.Distance(b.Center, u.Pos) - (b.Id == u.DockId ? 3f : 0f);
+                foreach (var o in _w.Units) if (o != u && InLine(o, b)) d += 9f;      // a visit takes as long as driving this far
                 if (d < bd) { bd = d; best = b; }
             }
             return best;

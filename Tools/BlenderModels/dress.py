@@ -82,6 +82,8 @@ def dress(P, info, key, footprint):
         fn[0](P, info, key, body, r)
     elif key in AIR:
         fn[2](P, info, key, body, r)
+    elif key == "harvester":
+        harvester(P, info, body, Surface("Extra"), r)
     else:
         fn[1](P, info, key, body, turret if turret.ok else None, r)
         if key.startswith("hero_"):
@@ -104,6 +106,35 @@ def _scrap(P):
 
 def _canvas():
     return mat("canvas", (0.48, 0.42, 0.28), 0.95)
+
+
+def harvester(P, info, body, bed, r):
+    """The bed of a harvester tips and has to stay open, so only its outer sides and the cab are decorated."""
+    x0, y0 = 0.0, 0.34                                       # on the roof of the cab
+    roof, _n = body.top(x0, y0)
+    side = bed.hi.x
+    yc, zc = bed.at(0, 0)[1] - 0.05, bed.lo.z + 0.1
+    if P.faction == "fm":
+        fm_patches(P, bed, r, 4, 0.2, 0.45, 0.12, 0.18, part="Extra")
+        fm_patches(P, body, r, 3, 0.45, 0.6, 0.07, 0.11)
+        rag(P, info, 0.2, 0.3, roof - 0.01, 0.24)
+        cyl(0.02, 0.5, (side + 0.02, yc, zc - 0.05), P.leather, axis="Y", seg=8, part="Extra", name="log")
+    elif P.faction == "mc":
+        for s in (-1, 1):
+            for k in range(3):
+                y = yc - 0.2 + 0.2 * k
+                box((0.012, 0.17, 0.12), (s * (side + 0.02), y, zc + 0.02), _mirror() if k % 2 else P.hull_lt, part="Extra", bevel=0.004, rot=(0, s * -16, 0), name="mirror_panel")
+                box((0.014, 0.17, 0.012), (s * (side + 0.036), y, zc - 0.038), _crystal(True), part="Extra", bevel=0, name="panel_edge")
+        cluster(0.1, y0, roof, 0.13, 0.024)
+    else:
+        for s in (-1, 1):
+            box((0.012, 0.6, 0.018), (s * (side + 0.004), yc, zc + 0.05), _gold(), part="Extra", bevel=0.002, name="gold_trim")
+            for k in range(3):
+                y = yc - 0.2 + 0.2 * k
+                cyl(0.034, 0.016, (s * (side + 0.008), y, zc), _gold(), axis="X", seg=10, part="Extra", bevel=0.004, name="shield")
+                sphere(0.012, (s * (side + 0.018), y, zc), P.dark, seg=8, rings=6, part="Extra", name="boss")
+            horn(s * 0.27, 0.4, 0.34, s, 0.17)
+        banner(P, info, 0.18, 0.27, roof - 0.02, 0.36, 0.1, 0.17)
 
 
 def fm_patches(P, body, r, n, z0, z1, a, b, thick=0.012, part="Body"):
@@ -229,7 +260,7 @@ def fm_building(P, info, key, body, r, fp):
             x, _ = body.at(-0.75 + 1.5 * (k + r.random()) / (2 * W), 0)
             z = 0.1 + body.size.z * r.uniform(0.1, 0.4)
             y, n = body.front(x, z, -1)
-            if y is not None and abs(n.y) > 0.8:
+            if y is not None and abs(n.y) > 0.8 and (key != "Refinery" or y > -0.6):
                 colours = _scrap(P)
                 box((r.uniform(0.16, 0.28), 0.016, r.uniform(0.1, 0.18)), (x, y - 0.005, z), colours[r.randrange(len(colours))], bevel=0.003, rot=(0, r.uniform(-6, 6), 0), name="scrap")
         # a canvas on poles over the back corner
@@ -244,7 +275,7 @@ def fm_building(P, info, key, body, r, fp):
             box((0.12, 0.12, 0.1), (cx - 0.1 + 0.1 * k, cy + 0.02 * k, 0.12 + (0.08 if k == 1 else 0)), P.leather, bevel=0.006, rot=(0, 0, 14 * k), name="crate")
     # sandbags along the front corners
     sand = mat("sand", (0.62, 0.54, 0.36), 0.95)
-    for s in (-1, 1):
+    for s in (-1, 1) if key != "Refinery" else ():            # harvesters drive there
         for row in range(2 if key in SMALL else 3):
             for k in range(3 - (row % 2)):
                 box((0.11, 0.065, 0.045), (s * (W * 0.5 - 0.09 - 0.115 * k - 0.055 * (row % 2)), -H * 0.5 + 0.06, 0.03 + row * 0.042), sand, bevel=0.014, seg=1, name="sandbag")
@@ -358,6 +389,8 @@ def mc_building(P, info, key, body, r, fp):
             crystal(sx * 0.4, sy * 0.4, 0.02, 0.36, 0.045, (sy * -8, sx * 8))
     else:
         for sx, sy, h in ((-1, 1, 0.95), (1, 1, 0.75), (1, -1, 0.42), (-1, -1, 0.42)):
+            if key == "Refinery" and sy < 0:                 # harvesters drive there
+                continue
             x, y = sx * (W * 0.5 - 0.13), sy * (H * 0.5 - 0.13)
             cyl(0.1, 0.09, (x, y, 0.1), P.dark, seg=6, bevel=0.01, name="crystal_base")
             crystal(x, y, 0.1, h, 0.06 if h > 0.5 else 0.045, light=False)
@@ -524,7 +557,7 @@ def wl_building(P, info, key, body, r, fp):
         banner(P, info, 0.33, 0.4, 0.02, 0.62, 0.15, 0.26, r=0.01)
     else:
         for k in (-1, 1):
-            x, y = k * (W * 0.5 - 0.14), -H * 0.5 + 0.12
+            x, y = k * (W * 0.5 - 0.14), -H * 0.5 + 0.12 if key != "Refinery" else -0.3
             box((0.2, 0.2, 0.12), (x, y, 0.1), P.concrete_dk, bevel=0.015, name="plinth")
             banner(P, info, x, y, 0.14, 1.15, 0.26, 0.58, r=0.017)
             # braziers next to them

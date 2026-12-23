@@ -352,6 +352,8 @@ namespace RTS.Client
                 if (u1.PathDef != null) info += "   <color=#80d8ff>" + u1.PathDef.Name + "</color>";
                 if (u1.Salvage > 0) info += "   Salvage " + u1.Salvage + "/" + BattlefieldSystem.MaxSalvage;
                 if (u1.IsAir && u1.Owner == me.Id) info += "   " + AirStatus(u1);
+                else if (u1.HState == HarvestState.Docking && u1.UnloadTimer > 0) info += "   <color=#ffd060>Waiting for a free ramp</color>";
+                else if (u1.HState == HarvestState.Unloading) info += "   <color=#80ff80>Unloading</color>";
                 else if (u1.ServiceStep == ServiceSystem.Inside) info += "   <color=#80ff80>On the repair pad</color>";
                 if (u1.CopyTimer > 0 && W.IsAlly(me.Id, u1.Owner)) info += "   <color=#70f0ff>Copy, gone in " + Mathf.CeilToInt(u1.CopyTimer) + " s</color>";
                 if (u1.HackTimer > 0) info += "   <color=#d0a0ff>Hacked, " + Mathf.CeilToInt(u1.HackTimer) + " s left</color>";

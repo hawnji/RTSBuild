@@ -625,7 +625,7 @@ namespace RTS.Client
             {
                 GUI.Label(new Rect(da.x + 16, da.y + 14, da.width - 32, da.height - 28),
                     _encTab == 6 ? "<size=14>" + FieldGuide + "</size>" :
-                    "<b>Economy.</b> Deploy your mobile HQ to found a base. Refineries come with a harvester; harvesters gather ore (gold) and aurite crystals (blue, double value). Credits above your storage cap are lost: build silos.\n\n" +
+                    "<b>Economy.</b> Deploy your mobile HQ to found a base. Refineries come with a harvester; harvesters gather ore (gold) and aurite crystals (blue, double value). Credits above your storage cap are lost: build silos. One harvester at a time drives over the ramps of a refinery to unload, the others wait: keep both ends free, and build more refineries when a line forms.\n\n" +
                     "<b>Power.</b> Most structures consume power. If consumption exceeds production, production slows, radar goes offline and powered defenses stop firing.\n\n" +
                     "<b>Building.</b> Choose a structure on the sidebar; when it is READY click it again and place it near your existing buildings. Press Tab to rotate walls and gates. Right-click an item to put it on hold, again to cancel (full refund of money spent).\n\n" +
                     "<b>Combat.</b> Every weapon has a warhead with different effectiveness against infantry, light, medium and heavy armor, aircraft, ships and structures. Units gain veterancy (veteran, elite) from kills. Splash damage can hurt your own units.\n\n" +

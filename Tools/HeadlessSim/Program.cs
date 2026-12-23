@@ -52,6 +52,8 @@ namespace RTS.Headless
                 if (mode == "net" || mode == "all") RunNet(filter);
                 if (mode == "features" || mode == "all") RunFeatures();
                 if (mode == "service" || mode == "all") RunService();
+                if (mode == "harvest" || mode == "all") RunHarvest();
+                if (mode == "income") RunIncome();
                 if (mode == "frontline" || mode == "all") RunFrontline();
                 if (mode == "factions" || mode == "all") { RunFactions(); RunFactionBattle(); }
                 if (mode == "sides") RunSides(args);

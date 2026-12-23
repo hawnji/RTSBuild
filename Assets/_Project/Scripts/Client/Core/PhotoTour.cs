@@ -7,10 +7,10 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService | -tourFrontline]" plays computer-only battles, saves a set of
+    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService | -tourHarvest | -tourFrontline]" plays computer-only battles, saves a set of
     /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. With -tourField it shows
     /// the driven unit, promotions, abilities, storms, Last Stand and the War Run instead. Muted, and it never
-    /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel. With -tourFrontline: shelters, a bridge that falls and is rebuilt, an air patrol,
+    /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel. With -tourHarvest: harvesters that fill up, wait and unload, for all sides. With -tourFrontline: shelters, a bridge that falls and is rebuilt, an air patrol,
     /// damaged structures and a replay.
     /// </summary>
     public partial class PhotoTour : MonoBehaviour
@@ -19,7 +19,7 @@ namespace RTS.Client
         public static bool Running { get; private set; }
 
         string _dir;
-        bool _field, _service, _frontline, _sides;
+        bool _field, _harvest, _service, _frontline, _sides;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -33,6 +33,7 @@ namespace RTS.Client
             DontDestroyOnLoad(t.gameObject);
             t._dir = args[i + 1];
             t._service = Array.IndexOf(args, "-tourService") >= 0;
+            t._harvest = Array.IndexOf(args, "-tourHarvest") >= 0;
             t._frontline = Array.IndexOf(args, "-tourFrontline") >= 0;
             t._sides = Array.IndexOf(args, "-tourSides") >= 0;
             t._field = Array.IndexOf(args, "-tourField") >= 0;
@@ -56,6 +57,7 @@ namespace RTS.Client
             yield return Shot("menu_watch_ai");
             if (_sides) yield return SidesTour();
             else if (_frontline) yield return FrontlineTour();
+            else if (_harvest) yield return HarvestTour();
             else if (_service) yield return ServiceTour();
             else if (_field) yield return FieldTour();
             else foreach (var map in _maps) yield return Tour(map);
@@ -168,6 +170,54 @@ namespace RTS.Client
             s.Speed = 1f;
             yield return new WaitForSecondsRealtime(8f);
             yield return Shot("field_j_soldier_wave");
+        }
+
+        // ------------------------------------------------------------------ harvesters and refineries
+        IEnumerator HarvestTour()
+        {
+            foreach (var f in Catalog.Playable)
+            {
+                var side = Catalog.Faction(f); string name = "harvest_" + side.Prefix.TrimEnd('_');
+                var c = new SkirmishConfig { MapId = RandomMap.MapId(new RandomMapOptions { Size = 1, Theme = MapTheme.Temperate, Seed = 99 }) };
+                c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartingCredits = 5000; c.Settings.Fog = RTS.Sim.FogMode.Off;
+                c.Slots.Add(new SlotConfig { Human = true, Faction = f, Team = 0, Color = 0, Name = "Commander" });
+                c.Slots.Add(new SlotConfig { Faction = FactionId.Dominion, Team = 1, Color = 1, Difficulty = AIDifficulty.Easy, Name = "Dominion AI" });
+                GameRoot.I.StartSkirmish(c);
+                while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+                var s = GameRoot.I.Session; var w = s.W;
+                IEnumerator Until(Func<bool> done, float seconds)
+                {
+                    float end = Time.realtimeSinceStartup + seconds;
+                    while (!done() && Time.realtimeSinceStartup < end) yield return null;
+                }
+                Building r = null; Unit t = null;
+                foreach (var b in w.BuildingsOf(0)) if (b.Def.Role == BuildingRole.Refinery) r = b;
+                foreach (var u in w.UnitsOf(0)) if (u.Def.Has(UnitAbility.Harvester)) t = u;
+                if (r == null || t == null) continue;
+                var front = new Vec2(r.Center.X, r.Origin.Y + ServiceSystem.DockLane);
+                yield return Until(() => t.Cargo > t.Def.HarvestCapacity * 0.25f, 40f);
+                yield return View(s, t.Pos, 4f, name + "_a_filling");
+                yield return Until(() => t.Cargo > t.Def.HarvestCapacity * 0.85f, 20f);
+                yield return View(s, t.Pos, 4f, name + "_b_nearly_full");
+                for (int i = 0; i < 3; i++)
+                {
+                    var cell = w.FindFreeCellNear(front + new Vec2(3f + i * 1.5f, -3f), MoveClass.Vehicle, 5);
+                    if (!cell.HasValue) continue;
+                    var more = w.SpawnUnit(t.DefId, 0, cell.Value.Center);
+                    more.Cargo = more.Def.HarvestCapacity; more.CargoValue = more.Cargo * (i == 1 ? 2f : 1f);
+                    w.Orders.ReturnCargo(new[] { more.Id }, 0, r.Id);
+                }
+                Unit On(int step) { foreach (var u in w.UnitsOf(0)) if (u.ServiceId == r.Id && u.ServiceStep == step) return u; return null; }
+                yield return Until(() => On(ServiceSystem.Entering) is Unit e && Mathf.Abs(e.Pos.X - r.Center.X) < 1.3f, 15f);
+                yield return View(s, front, 4.5f, name + "_c_up_the_ramp", 0.05f);
+                yield return Until(() => On(ServiceSystem.Inside) is Unit e && e.Cargo < e.Def.HarvestCapacity * 0.75f, 10f);
+                yield return View(s, front, 4.5f, name + "_d_unloading", 0.05f);
+                yield return View(s, front, 9f, name + "_e_line", 0.05f);
+                yield return Until(() => On(ServiceSystem.Leaving) != null, 10f);
+                yield return View(s, front, 4.5f, name + "_f_driving_off", 0.4f);
+                yield return Until(() => On(ServiceSystem.Inside) is Unit e && e.CargoValue > e.Cargo * 1.5f && e.Cargo < e.Def.HarvestCapacity * 0.7f, 30f);
+                yield return View(s, front, 4f, name + "_g_crystals", 0.05f);
+            }
         }
 
         // ------------------------------------------------------------------ airfield, repair pad, engineers, helicopters
@@ -444,11 +494,11 @@ namespace RTS.Client
             File.AppendAllText(Path.Combine(_dir, "fps.txt"), $"{map}: {fps:0} fps, {s.W.Units.Count} units, {UnityEngine.Screen.width}x{UnityEngine.Screen.height}, {SystemInfo.graphicsDeviceName}\n");
         }
 
-        IEnumerator View(GameSession s, Vec2? at, float zoom, string name)
+        IEnumerator View(GameSession s, Vec2? at, float zoom, string name, float wait = -1f)
         {
             if (at.HasValue) s.Cam.LookAt(at.Value);
             s.Cam.TargetZoom = s.Cam.Zoom = zoom;
-            yield return new WaitForSecondsRealtime(1.2f);
+            yield return new WaitForSecondsRealtime(wait >= 0f ? wait : 1.2f);
             yield return Shot(name);
         }
 

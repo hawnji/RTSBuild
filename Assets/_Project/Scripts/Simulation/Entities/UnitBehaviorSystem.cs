@@ -94,12 +94,12 @@ namespace RTS.Sim
                     _w.Movement.RequestMove(u, o.Pos);
                     break;
                 case OrderType.Harvest:
-                    u.HState = HarvestState.Seeking;
+                    u.HState = HarvestState.Seeking; u.DockId = 0;
                     if (o.Pos != Vec2.Zero) { u.LastHarvestPos = o.Pos; u.HasLastHarvest = true; }
                     u.CurrentOrder = Order.None;
                     break;
                 case OrderType.ReturnCargo:
-                    u.HState = HarvestState.Returning;
+                    if (u.HState != HarvestState.Unloading) u.HState = HarvestState.Returning;     // it is already at it
                     u.CurrentOrder = Order.None;
                     break;
                 case OrderType.Attack:

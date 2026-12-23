@@ -226,6 +226,8 @@ namespace RTS.Sim
 
         bool CanBuild(BuildingDef d) => d != null && _w.Production.CanBuildStructure(Me, d) && d.Tier <= Profile.MaxTier;
 
+        int _lines;     // how often harvesters were seen waiting lately
+
         BuildingDef NextStructure()
         {
             var me = Me;
@@ -246,6 +248,9 @@ namespace RTS.Sim
             // Economy before tech: a second refinery as soon as the basics stand.
             if (refineries < 2 && refineries < Profile.MaxRefineries && CanBuild(Def(BuildingRole.Refinery)) && (OreNearBase(18) > 4000 || OreNearBase(26) > 6000)) return Def(BuildingRole.Refinery);
             if (refineries < Profile.MaxRefineries && minutes > 4 && CanBuild(Def(BuildingRole.Refinery)) && OreNearBase(24) > 5000 && harvesters >= refineries * Profile.HarvestersPerRefinery) return Def(BuildingRole.Refinery);
+            // Harvesters stand in line: one more place to unload.
+            if (_w.Economy.WaitingHarvesters(PlayerId) > 0) _lines++; else if (_lines > 0) _lines--;
+            if (_lines >= 8 && refineries <= Profile.MaxRefineries && CanBuild(Def(BuildingRole.Refinery)) && OreNearBase(24) > 4000) { _lines = 0; return Def(BuildingRole.Refinery); }
             // Do not sink money into tech while the harvester fleet is short.
             if (harvesters < refineries * Profile.HarvestersPerRefinery && me.Credits < 1500) return null;
             if (Count(BuildingRole.Radar) == 0 && CanBuild(Def(BuildingRole.Radar))) return Def(BuildingRole.Radar);

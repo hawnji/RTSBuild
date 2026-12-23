@@ -206,6 +206,7 @@ namespace RTS.Client
             UpdateMessages(dt);
             AmbientEffects(dt);
             FieldEffects(dt);
+            CheckHarvesterLine();
             CheckEnd(dt);
         }
 
@@ -374,6 +375,19 @@ namespace RTS.Client
                     if (Random.value < 0.5f) Fx.Smoke(at + Vector3.up * 0.25f, 0.26f, new Color(0.1f, 0.095f, 0.09f, 0.6f));
                 }
             }
+        }
+
+        float _lineTime, _nextLineCheck, _lineToldAt = -1000f;
+
+        /// <summary>Points out, now and then, that harvesters lose time in line in front of the refineries.</summary>
+        void CheckHarvesterLine()
+        {
+            if (Spectator || Playback != null || SessionTime < _nextLineCheck) return;
+            _nextLineCheck = SessionTime + 1f;
+            _lineTime = Me != null && W.Economy.WaitingHarvesters(Me.Id) >= 2 ? _lineTime + 1f : Mathf.Max(0f, _lineTime - 1f);
+            if (_lineTime < 10f || SessionTime - _lineToldAt < 150f) return;
+            _lineTime = 0f; _lineToldAt = SessionTime;
+            Notify("Harvesters are waiting in line to unload. Another refinery would help.", new Color(1f, 0.8f, 0.3f), 6f);
         }
 
         void CheckEnd(float dt)

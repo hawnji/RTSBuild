@@ -244,7 +244,7 @@ namespace RTS.Sim
             U("ca_citadel", "Citadel Siege Platform", F, V, Locomotor.Tracked, 2200, 30, 900, ArmorType.Heavy, 1.3f, 8f, R.AdvancedFactory, 4, "siege", "Mass-driver siege platform that shatters fortifications from range.", "siege_ca").Req(R.ResearchLab);
             U("ca_mhq", "Mobile HQ Vehicle", F, V, Locomotor.Tracked, 3000, 40, 1000, ArmorType.Heavy, 1.4f, 6f, R.Factory, 2, "mcv", "Deploys into a Command Center.").Ab(UnitAbility.DeployToHQ).Req(R.RepairDepot).DeploysInto = "ca_hq";
             U("ca_prospector", "Prospector Harvester", F, V, Locomotor.Tracked, 1275, 18, 750, ArmorType.Heavy, 1.8f, 5f, R.Factory, 1, "harvester", "Automated ore harvester.").Ab(UnitAbility.Harvester).Req(R.Refinery);
-            Units["ca_prospector"].HarvestCapacity = 700; Units["ca_prospector"].HarvestRate = 70;
+            Units["ca_prospector"].HarvestCapacity = 700; Units["ca_prospector"].HarvestRate = 92;
             U("ca_mender", "Mender Repair Vehicle", F, V, Locomotor.Wheeled, 800, 12, 300, ArmorType.Light, 3.0f, 6f, R.Factory, 2, "repair_truck", "Field-repairs nearby friendly vehicles.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 18;
             // Aircraft
             U("ca_falcon", "Falcon Interceptor", F, Ai, Locomotor.Air, 1200, 16, 260, ArmorType.Aircraft, 9f, 10f, R.Hangar, 2, "fighter", "Air-superiority jet with air-to-air missiles and strike rockets.", "fighter_ca", "fighter_ca_ground").Ammo = 6;
@@ -292,7 +292,7 @@ namespace RTS.Sim
             U("id_earthbreaker", "Earthbreaker Siege Crawler", F, V, Locomotor.Tracked, 2000, 30, 1190, ArmorType.Heavy, 1.1f, 7f, R.AdvancedFactory, 4, "siege", "Enormous siege mortar that pulverizes bases.", "siege_id").Req(R.ResearchLab);
             U("id_foundry", "Foundry Crawler", F, V, Locomotor.Tracked, 2800, 38, 1200, ArmorType.Heavy, 1.2f, 6f, R.Factory, 2, "mcv", "Deploys into a Command Bunker.").Ab(UnitAbility.DeployToHQ).Req(R.RepairDepot).DeploysInto = "id_hq";
             U("id_hauler", "Ore Hauler", F, V, Locomotor.Tracked, 1225, 16, 900, ArmorType.Heavy, 1.6f, 5f, R.Factory, 1, "harvester", "Heavily armored ore hauler.").Ab(UnitAbility.Harvester).Req(R.Refinery);
-            Units["id_hauler"].HarvestCapacity = 800; Units["id_hauler"].HarvestRate = 60;
+            Units["id_hauler"].HarvestCapacity = 800; Units["id_hauler"].HarvestRate = 80;
             U("id_wrench", "Wrench Repair Truck", F, V, Locomotor.Wheeled, 700, 11, 340, ArmorType.Light, 2.8f, 6f, R.Factory, 2, "repair_truck", "Field repair truck.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 15;
             U("id_vulture", "Vulture Interceptor", F, Ai, Locomotor.Air, 1000, 14, 300, ArmorType.Aircraft, 8f, 9f, R.Hangar, 2, "fighter", "Rugged cannon-armed jet that engages air and ground targets.", "fighter_id").Ammo = 20;
             U("id_harrow", "Harrow Gunship", F, Ai, Locomotor.Helicopter, 1100, 15, 480, ArmorType.Aircraft, 4.3f, 8f, R.Hangar, 2, "heli_attack", "Armored gunship with a chin autocannon against ground targets and door guns against other aircraft.", "heli_id", "heli_id_gun").Ammo = 30;
@@ -343,7 +343,7 @@ namespace RTS.Sim
                 var hq = B(p + "hq", nm("Command Center", "Command Bunker"), f, R.ConstructionYard, 3000, 40, ca ? 2200 : 2600, 3, 3, 0, 1, "Central construction facility. Builds all structures.");
                 hq.Buildable = false; hq.Storage = 2000; hq.Sight = 8;
                 B(p + "power", nm("Fusion Generator", "Combustion Plant"), f, R.Power, ca ? 350 : 300, 10, ca ? 700 : 800, 2, 2, 100, 1, "Generates electrical power.", R.ConstructionYard);
-                B(p + "refinery", nm("Ore Processing Plant", "Ore Smelter"), f, R.Refinery, 2000, 22, 1100, 3, 3, -30, 1, "Processes ore into credits. Comes with a free harvester.", R.Power).Storage = 4000;
+                B(p + "refinery", nm("Ore Processing Plant", "Ore Smelter"), f, R.Refinery, 2000, 22, 1100, 3, 3, -30, 1, "Processes ore into credits. Comes with a free harvester. One harvester at a time drives over its ramps, so keep both ends free and build more when they wait in line.", R.Power).Storage = 4000;
                 B(p + "silo", nm("Ore Silo", "Ore Bunker"), f, R.Silo, 200, 6, 400, 1, 1, -5, 1, "Stores additional credits.", R.Refinery).Storage = 3000;
                 B(p + "barracks", nm("Training Camp", "Conscription Hall"), f, R.Barracks, ca ? 500 : 400, 12, 800, 2, 2, -20, 1, "Trains infantry.", R.Power).Hotkey = "B";
                 B(p + "factory", nm("Vehicle Assembly", "Tank Foundry"), f, R.Factory, 2000, 24, 1500, 3, 3, -30, 1, "Manufactures ground vehicles.", R.Refinery).Hotkey = "F";

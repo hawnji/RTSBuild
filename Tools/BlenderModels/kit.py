@@ -19,7 +19,7 @@ from mathutils import Matrix, Vector
 TEAM_MARKER = (1.0, 0.0, 1.0)
 
 # Animation kinds (must match RTS.Client.AnimKind) and parents (RTS.Client.AnimParent).
-WHEEL, LEG_L, LEG_R, ARM_L, ARM_R, AIM, RECOIL, SPIN, SPIN_X, BLINK, ROCK, WAVE, TREAD_BOTTOM, TREAD_TOP, BOB = range(1, 16)
+WHEEL, LEG_L, LEG_R, ARM_L, ARM_R, AIM, RECOIL, SPIN, SPIN_X, BLINK, ROCK, WAVE, TREAD_BOTTOM, TREAD_TOP, BOB, LOAD, GATE = range(1, 18)
 PARENTS = {"Body": 0, "Turret": 1, "Rotor": 2, "Extra": 3}
 CORE = ("Body", "Turret", "Rotor", "Extra")
 

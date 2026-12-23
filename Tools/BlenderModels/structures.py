@@ -242,21 +242,51 @@ def refinery(P, info):
     pipe(P, (0.6, 0.25, b + 0.35), (0.3, 0.25, b + 0.35))
     stack(P, -1.0, 0.85, t, 0.09, 0.55, band=False)
     team_stripe(P, -0.5, 0.35, t, 1.2, 0.15)
-    # unloading dock with a conveyor that runs into the building
-    box((0.8, 0.9, 0.06), (0.55, -0.9, b + 0.03), P.concrete_dk, bevel=0.01, name="dock_pad")
+    # The lane for the harvesters: a ramp at both ends, level in the middle, with the pit under a grate. Its middle line and
+    # height must match ServiceSystem.DockLane and EntityViews.OnRamp.
+    lane, top = -H / 2 + 0.62, b + 0.16
+    prof = [(-1.49, 0.03), (1.49, 0.03), (1.49, b + 0.005), (0.85, top), (-0.85, top), (-1.49, b + 0.005)]
+    poly_prism(prof, 0.88, loc=(0, lane, 0), material=P.concrete_dk, axis="Y", bevel=0.008, name="ramp")
+    slope = math.degrees(math.atan2(top - b, 0.64))
     for s in (-1, 1):
-        box((0.05, 0.9, 0.12), (0.55 + s * 0.42, -0.9, b + 0.06), P.yellow, bevel=0.006, name="dock_rail")
-    box((0.28, 1.0, 0.05), (-0.1, -0.55, b + 0.12), P.metal_dk, bevel=0.006, rot=(8, 0, 0), name="conveyor")
-    belt = info.animate(TREAD_BOTTOM, 0.08, (-0.1, -0.55, b + 0.15))
-    for k in range(12):
-        box((0.26, 0.02, 0.012), (-0.1, -1.0 + k * 0.08, b + 0.15 + (k * 0.08 - 0.45) * math.tan(math.radians(8))), P.metal, part=belt,
-            bevel=0, name="belt_slat")
+        for k in range(4):                                  # arrows up the ramps
+            x = s * (1.36 - 0.13 * k)
+            z = b + (1.49 - abs(x)) / 0.64 * (top - b) + 0.004
+            for d in (-1, 1):
+                box((0.035, 0.2, 0.004), (x + s * 0.03, lane + d * 0.08, z - 0.002), P.yellow, bevel=0, rot=(0, s * slope, d * s * 28), name="arrow")
+        for d in (-1, 1):                                   # tread plates where the tracks run
+            box((0.56, 0.17, 0.006), (s * 0.55, lane + d * 0.27, top + 0.002), P.metal_dk, bevel=0, name="tread_plate")
+        box((0.03, 0.66, 0.012), (s * 0.255, lane, top + 0.004), P.yellow, bevel=0, name="pit_edge")
+    box((0.48, 0.66, 0.006), (0, lane, top + 0.001), P.dark, bevel=0, name="pit")
     ore = mat("ore", (0.85, 0.7, 0.25), 0.4, 0.3)
-    for k in range(5):
-        sphere(0.07, (0.85 + (k % 2) * 0.1 - 0.05, -1.25 + k * 0.08, b + 0.05), ore, seg=8, rings=5, scale=(1, 1, 0.6), name="ore_pile")
+    for k in range(14):
+        sphere(0.04, (-0.19 + (k % 5) * 0.095, lane - 0.24 + (k // 5) * 0.2 + 0.05 * (k % 2), top - 0.022), ore, seg=7, rings=4, name="pit_ore")
+    for k in range(6):
+        box((0.014, 0.66, 0.014), (-0.2 + k * 0.08, lane, top + 0.009), P.metal, bevel=0, name="grate")
+    # kerb behind the lane
+    box((1.7, 0.05, 0.1), (0, lane + 0.44, top + 0.03), P.hull_dk, bevel=0.008, name="kerb")
+    for k in range(9):
+        box((0.09, 0.054, 0.05), (-0.76 + k * 0.19, lane + 0.44, top + 0.06), P.yellow, bevel=0, name="kerb_mark")
+    # covered conveyor that lifts the ore from the pit into the building
+    x0, y0, z0, y1, z1 = 0.43, lane + 0.42, top, 0.62, t + 0.2
+    length, up = math.hypot(y1 - y0, z1 - z0), math.degrees(math.atan2(z1 - z0, y1 - y0))
+    box((0.2, length, 0.13), (x0, (y0 + y1) / 2, (z0 + z1) / 2 + 0.03), P.hull_lt if P.ca else P.metal, bevel=0.01, rot=(up, 0, 0), name="conveyor")
+    box((0.12, length * 0.96, 0.02), (x0, (y0 + y1) / 2, (z0 + z1) / 2 + 0.108), P.team, bevel=0.003, rot=(up, 0, 0), name="conveyor_stripe")
+    for k in (0.4, 0.75):
+        y, z = y0 + (y1 - y0) * k, z0 + (z1 - z0) * k
+        for s in (-1, 1):
+            box((0.025, 0.025, z), (x0 + s * 0.09, y, z / 2), P.metal_dk, bevel=0, name="conveyor_leg")
+    box((0.34, 0.26, 0.26), (x0 - 0.08, y1 + 0.02, z1 + 0.02), P.hull_dk, bevel=0.012, name="conveyor_head")
+    wheel = info.animate(SPIN_X, 150, (x0 + 0.1, y1 + 0.02, z1 + 0.03))
+    cyl(0.085, 0.025, (x0 + 0.1, y1 + 0.02, z1 + 0.03), P.metal, axis="X", part=wheel, seg=14, name="drive_wheel")
+    for k in range(3):
+        box((0.032, 0.15, 0.02), (x0 + 0.1, y1 + 0.02, z1 + 0.03), P.yellow, part=wheel, bevel=0, rot=(k * 60, 0, 0), name="spoke")
+    for k in range(6):
+        sphere(0.07, (1.12 + (k % 3) * 0.1, -0.22 + (k // 3) * 0.1, b + 0.03), ore, seg=8, rings=5, scale=(1, 1, 0.7), name="ore_pile")
     garage_door(P, -0.5, 0.35 - 0.72, b, 0.5, 0.3)
-    lamp(P, info, 0.55, -1.38, b + 0.15, rate=1.0, colour=(1.0, 0.8, 0.2))
-    lamp(P, info, 0.15, -1.38, b + 0.15, rate=1.0, phase=0.5, colour=(1.0, 0.8, 0.2))
+    for s in (-1, 1):
+        box((0.04, 0.04, 0.34), (s * 0.8, lane + 0.47, 0.25), P.metal_dk, bevel=0.004, name="light_post")
+        lamp(P, info, s * 0.8, lane + 0.47, 0.42, rate=1.0, phase=0.5 if s > 0 else 0.0, colour=(1.0, 0.8, 0.2))
     vent_fan(P, info, -0.1, 0.7, t)
     info.height = 1.2
 

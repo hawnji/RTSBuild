@@ -5,7 +5,8 @@ namespace RTS.Sim
 {
     /// <summary>
     /// Repairs that need a place: vehicles drive onto a repair pad, stop, are repaired and drive off again; aircraft have a
-    /// parking spot on the runway of their airfield, roll into its hangar for repairs and roll back out.
+    /// parking spot on the runway of their airfield, roll into its hangar for repairs and roll back out. Harvesters drive over
+    /// the platform of a refinery in the same way.
     /// A unit keeps where it is in that in <see cref="Unit.ServiceStep"/>; the structure notes who holds its pad or hangar
     /// in <see cref="Building.Servicing"/>.
     /// </summary>
@@ -118,12 +119,86 @@ namespace RTS.Sim
         public void DriveOnPad(Unit u, float speed)
         {
             var d = _w.GetBuilding(u.ServiceId);
+            if (d != null && d.Def.Role == BuildingRole.Refinery) { DriveOnDock(u, d, speed); return; }
             if (d == null || d.Def.Role != BuildingRole.RepairDepot || u.Driven) { Release(u); return; }
             if (u.ServiceStep != Leaving && (u.CurrentOrder.Type != OrderType.RepairAtDepot || u.CurrentOrder.TargetId != d.Id || !_w.IsAlly(d.Owner, u.Owner))) LeaveDepot(u, d);
             if (u.ServiceStep == Inside) { u.Speed = 0; u.Moving = false; return; }
             _w.Movement.PushAside(u);
             if (!Roll(u, u.ServiceStep == Entering ? d.Center : u.ServicePoint, Math.Min(speed, 1.8f), u.Def.TurnRate)) return;
             if (u.ServiceStep == Entering) { u.ServiceStep = Inside; u.Moving = false; u.Speed = 0; return; }
+            Release(u);
+            if (!u.PathPending) { u.Moving = false; u.Speed = 0; }
+        }
+
+        // ================================================================== Refineries
+        // A lane with a ramp at both ends runs along the front of a refinery, over the pit in its middle. Harvesters drive
+        // through it: up at one end, tip the load backwards into the pit, down at the other end.
+        // DockLane and DockStop must match "Refinery" in Tools/BlenderModels/structures.py.
+        public const float DockLane = 0.62f, DockStop = 0.4f;
+
+        /// <summary>Cells from which a harvester can drive up, best first: both ends of the lane, then the front.</summary>
+        static IEnumerable<Int2> DockCells(Building d, bool fromLeft)
+        {
+            int l = d.Origin.X - 1, r = d.Origin.X + d.W, y = d.Origin.Y;
+            yield return new Int2(fromLeft ? l : r, y);
+            yield return new Int2(fromLeft ? r : l, y);
+            for (int k = 0; k < d.W; k++) yield return new Int2(fromLeft ? d.Origin.X + k : r - 1 - k, y - 1);
+        }
+
+        /// <summary>
+        /// The cell where a harvester should start up the ramp. With next = 1 the one after its present choice, for when that
+        /// cannot be reached.
+        /// </summary>
+        public Int2 DockEntrance(Building d, Unit u, int next)
+        {
+            int team = _w.TeamOf(u.Owner);
+            Int2? first = null; bool passed = next == 0;
+            foreach (var c in DockCells(d, u.Pos.X < d.Center.X))
+            {
+                if (!_w.Passable(c.X, c.Y, u.MoveClass, team)) continue;
+                if (first == null) first = c;
+                if (passed) return c;
+                if (c == u.OrderedEntry) passed = true;
+            }
+            return first ?? new Int2(d.Origin.X + d.W / 2, d.Origin.Y - 1);
+        }
+
+        public void DriveOntoDock(Unit u, Building d)
+        {
+            // It faces the end where it will leave.
+            int team = _w.TeamOf(u.Owner);
+            bool right = _w.Passable(d.Origin.X + d.W, d.Origin.Y, u.MoveClass, team), left = _w.Passable(d.Origin.X - 1, d.Origin.Y, u.MoveClass, team);
+            bool toRight = u.Pos.X < d.Center.X ? right || !left : right && !left;
+            u.ServicePoint = new Vec2(d.Center.X + (toRight ? DockStop : -DockStop), d.Origin.Y + DockLane);
+            Claim(u, d, Entering);
+            u.Moving = true;
+        }
+
+        public void LeaveDock(Unit u, Building d)
+        {
+            int team = _w.TeamOf(u.Owner);
+            Int2? to = null;
+            foreach (var c in DockCells(d, SMath.Cos(u.Facing) < 0)) if (_w.Passable(c.X, c.Y, u.MoveClass, team)) { to = c; break; }
+            if (to == null) to = _w.FindFreeCellNear(new Vec2(d.Center.X, d.Origin.Y - 0.5f), u.MoveClass, 4, team);
+            u.ServicePoint = to.HasValue ? to.Value.Center : new Vec2(d.Center.X, d.Origin.Y - 0.5f);
+            u.ServiceId = d.Id; u.ServiceStep = Leaving;
+            u.Moving = true;
+        }
+
+        void DriveOnDock(Unit u, Building d, float speed)
+        {
+            if (u.ServiceStep != Leaving && (u.HState != HarvestState.Unloading || u.Owner != d.Owner || d.Selling)) LeaveDock(u, d);
+            if (u.ServiceStep == Inside) { u.Speed = 0; u.Moving = false; return; }
+            _w.Movement.PushAside(u);
+            if (!Roll(u, u.ServicePoint, Math.Min(speed, 1.8f), u.Def.TurnRate)) return;
+            if (u.ServiceStep == Entering)
+            {
+                float ahead = u.ServicePoint.X > d.Center.X ? 0f : SMath.PI;
+                u.Facing = SMath.RotateTowards(u.Facing, ahead, u.Def.TurnRate * World.Dt);
+                if (SMath.Abs(SMath.WrapAngle(ahead - u.Facing)) > 0.02f) return;
+                u.ServiceStep = Inside; u.Moving = false; u.Speed = 0;
+                return;
+            }
             Release(u);
             if (!u.PathPending) { u.Moving = false; u.Speed = 0; }
         }

@@ -206,7 +206,7 @@ namespace RTS.Sim
         public int OriginalOwner;
         [SinceSave(8)] public float FallTimer;   // everybody has run out; it comes down when this reaches zero
         public float IncomeTimer;
-        public int UnloadingHarvester;
+        public int UnloadingHarvester;    // the harvester on the platform of a refinery, or whose turn is next
         public bool GateOpen;
         public float GateTimer;
         [SinceSave(5)] public List<int> Garrison = new List<int>();     // infantry inside, firing out

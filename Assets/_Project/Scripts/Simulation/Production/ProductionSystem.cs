@@ -476,6 +476,7 @@ namespace RTS.Sim
                         var o = new Int2(c.X + dx - def.Width / 2, c.Y + dy - def.Height / 2);
                         if (!CanPlace(playerId, def, o, false)) continue;
                         if (spacing > 0 && !def.OnWater && !HasClearance(o, def.Width, def.Height, spacing)) continue;
+                        if (BlocksDock(playerId, def, o)) continue;
                         candidates.Add(o);
                     }
                 while (candidates.Count > 0)
@@ -528,6 +529,17 @@ namespace RTS.Sim
             }
             if (!Reach(false)) return true;   // already cut off (or odd map): nothing to protect
             return Reach(true);
+        }
+
+        /// <summary>True if a structure at o would stand in front of the ramps of a refinery, or be a refinery without free ramps.</summary>
+        bool BlocksDock(int playerId, BuildingDef def, Int2 o)
+        {
+            bool Hits(int x, int y) => x >= o.X && y >= o.Y && x < o.X + def.Width && y < o.Y + def.Height;
+            foreach (var b in _w.Buildings)
+                if (!b.Dead && b.Owner == playerId && b.Def.Role == BuildingRole.Refinery)
+                    for (int k = 1; k <= 2; k++) if (Hits(b.Origin.X - k, b.Origin.Y) || Hits(b.Origin.X + b.W - 1 + k, b.Origin.Y)) return true;
+            int team = _w.TeamOf(playerId);
+            return def.Role == BuildingRole.Refinery && !(_w.Passable(o.X - 1, o.Y, MoveClass.Vehicle, team) && _w.Passable(o.X + def.Width, o.Y, MoveClass.Vehicle, team));
         }
 
         /// <summary>Keeps a walkable ring around AI structures so bases do not wall themselves in.</summary>

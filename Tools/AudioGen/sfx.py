@@ -166,6 +166,21 @@ def crush(r, v):
     return norm(fade(grains(r, s, 60, 150, 1600, 0.016, 1.0) + lp(noise(r, s), 300) * decay(s, 0.12, 0.01) * 3), 0.8)
 
 
+@sfx("unload", 2)
+def unload(r, v):
+    """Ore that slides out of a tipped bed into a steel pit."""
+    s = 2.4
+    t = t_(s)
+    env = np.clip(t / 0.25, 0, 1) * np.clip((s - t) / 0.9, 0, 1)
+    slide = bp(noise(r, s), 350, 2600) * env * 0.5 + lp(noise(r, s), 200) * env * 2.2
+    stones = grains(r, s, 420, 300, 2400, 0.018, 1.4) * env
+    gate = np.zeros(len(t))
+    for at, f in ((0.05, 310), (0.13, 240)):
+        g = sum(np.sin(2 * np.pi * f * r.uniform(0.95, 1.05) * m * t_(0.4)) * decay(0.4, 0.07 / m) for m in (1, 2.76, 5.4)) * 0.4
+        gate[int(at * SR):int(at * SR) + len(g)] += g
+    return norm(fade(slide * 0.5 + stones + gate * 0.5, 0.005, 0.3), 0.75)
+
+
 # ------------------------------------------------------------------------------------------------ rockets, energy, flame
 
 def rocket(r, sec, lo=180, hi=2600, tau=0.3, pop=1.0, wob=0.0):

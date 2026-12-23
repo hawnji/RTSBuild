@@ -1,7 +1,7 @@
 """Ground vehicles. Blender space: +Y forward, Z up, 1 unit = 1 cell. Turret pivots are (x, y, z)."""
 import math
 
-from kit import (BLINK, BOB, RECOIL, ROCK, SPIN, SPIN_X, WHEEL, box, cyl, hull, octo, poly_prism, sphere)
+from kit import (BLINK, BOB, GATE, LOAD, RECOIL, ROCK, SPIN, SPIN_X, WHEEL, box, cyl, hull, octo, poly_prism, sphere)
 from models import MODELS, antenna, barrel, headlight, model, rivet_row, track_unit
 
 
@@ -460,29 +460,60 @@ def harvester(P, info):
     tw = W * 0.24
     for s in (-1, 1):
         track_unit(P, info, s * (W / 2 - tw / 2), L * 0.9, tw, h * 0.75, wheels=5, skirt=False)
-    # hopper body
-    box((W * 0.62, L * 0.6, 0.3), (0, -0.12, 0.3), P.hull, bevel=0.016, name="hopper")
-    box((W * 0.66, L * 0.62, 0.04), (0, -0.12, 0.47), P.hull_dk, bevel=0.008, name="hopper_rim")
+    # frame under the bed
+    box((W * 0.5, L * 0.86, 0.09), (0, -0.02, 0.185), P.hull_dk, bevel=0.01, name="frame")
+    for s in (-1, 1):
+        box((0.035, 0.6, 0.03), (s * 0.13, -0.17, 0.24), P.metal, bevel=0.004, name="rail")
+        cyl(0.028, 0.05, (s * 0.2, -0.47, 0.235), P.metal_dk, axis="X", seg=10, name="hinge")
+    cyl(0.035, 0.12, (0, 0.02, 0.23), P.metal, seg=10, name="lift")
+    # The bed is the part "Extra": it turns on the hinge at its rear end when the load is dumped (EntityViews.Haul).
+    info.pivots["Extra"] = (0, -0.47, 0.25)
+    bw, y0, y1, z0, z1 = W * 0.8, -0.52, 0.17, 0.265, 0.5
+    yc, bl = (y0 + y1) / 2, y1 - y0
+    box((bw, bl, 0.03), (0, yc, z0), P.hull_dk, part="Extra", bevel=0.005, name="bed_floor")
+    box((bw, 0.035, z1 - z0 + 0.05), (0, y1, (z0 + z1) / 2 + 0.025), P.hull, part="Extra", bevel=0.006, name="bed_front")
+    box((bw * 0.94, 0.12, 0.02), (0, y1 + 0.06, z1 + 0.045), P.hull_dk, part="Extra", bevel=0.005, rot=(6, 0, 0), name="cab_guard")
+    for s in (-1, 1):
+        box((0.03, bl, z1 - z0), (s * (bw / 2 - 0.015), yc, (z0 + z1) / 2), P.hull, part="Extra", bevel=0.005, name="bed_side")
+        box((0.05, bl * 1.01, 0.03), (s * (bw / 2 - 0.012), yc, z1), P.hull_dk, part="Extra", bevel=0.006, name="bed_rim")
+        box((0.012, bl * 0.96, 0.07), (s * (bw / 2 + 0.004), yc, z1 - 0.075), P.team, part="Extra", bevel=0.002, name="team_band")
+        for k in range(4):
+            box((0.026, 0.03, z1 - z0), (s * (bw / 2 + 0.006), y0 + 0.07 + k * (bl - 0.12) / 3, (z0 + z1) / 2), P.hull_dk, part="Extra", bevel=0.004, name="bed_rib")
+    for k in range(3):
+        box((bw * 0.7, 0.03, 0.025), (0, y0 + 0.14 + k * 0.2, z0 - 0.022), P.metal_dk, part="Extra", bevel=0, name="cross_beam")
+    # tailgate, hung at its upper edge
+    gate = info.animate(GATE, 1.0, (0, y0, z1), parent="Extra")
+    box((bw * 0.93, 0.024, z1 - z0 - 0.01), (0, y0, (z0 + z1) / 2), P.hull_dk, part=gate, bevel=0.004, name="tailgate")
+    for k in range(5):
+        box((bw * 0.17, 0.028, 0.045), (-bw * 0.36 + k * bw * 0.18, y0, z0 + 0.05), P.yellow if k % 2 == 0 else P.dark, part=gate, bevel=0, name="hazard")
+    # The load, full. The game flattens it to what is on board: ore, or crystals when the load is a rich one.
     from kit import mat
     ore = mat("ore", (0.85, 0.7, 0.25), 0.4, 0.3)
-    box((W * 0.52, L * 0.48, 0.012), (0, -0.12, 0.49), P.dark, bevel=0, name="hopper_opening")
-    for k in range(20):
-        i, j = k % 4, k // 4
-        sphere(0.05 + 0.014 * ((k * 7) % 3), (-0.135 + i * 0.09 + 0.02 * (j % 2), -0.32 + j * 0.1, 0.485), ore, seg=7, rings=4,
-               scale=(1, 1, 0.7), name="ore_load")
-    # hopper ribs, rear door and ladder
-    for s in (-1, 1):
-        for k in range(4):
-            box((0.025, 0.03, 0.27), (s * W * 0.315, -0.38 + k * 0.17, 0.31), P.hull_dk, bevel=0.005, name="hopper_rib")
-        box((0.012, 0.012, 0.26), (0.1 + s * 0.04, -0.12 - L * 0.31, 0.3), P.metal, bevel=0, name="ladder")
-    for k in range(5):
-        box((0.09, 0.01, 0.01), (0.1, -0.12 - L * 0.31, 0.2 + k * 0.05), P.metal, bevel=0, name="rung")
-    box((0.2, 0.02, 0.2), (-0.09, -0.12 - L * 0.3, 0.3), P.hull_dk, bevel=0.006, name="hopper_door")
-    for k in range(3):
-        box((0.045, 0.024, 0.045), (-0.15 + k * 0.06, -0.12 - L * 0.3, 0.17), P.yellow if k % 2 == 0 else P.dark, bevel=0, name="hazard")
-    box((W * 0.64, 0.1, 0.12), (0, -0.12, 0.36), P.team, bevel=0.006, name="team_band")
-    # cab on one side
-    cab(P, -W * 0.22, L * 0.2, 0.22, 0.2, 0.2, 0.16)
+    gem = mat("gem", (0.30, 0.62, 1.0), 0.2, 0.1, emit=0.35)
+    floor = z0 + 0.016
+    iw, il = bw - 0.075, bl - 0.06
+    for matl, phase, seg in ((ore, 0.0, 7), (gem, 0.5, 5)):
+        load = info.animate(LOAD, 1.0, (0, yc, floor), parent="Extra", phase=phase)
+        rows, cols = 6, 5
+        obs = [hull([(-iw / 2, yc - il / 2), (iw / 2, yc - il / 2), (iw / 2, yc + il / 2), (-iw / 2, yc + il / 2)],
+                    [(-iw * 0.3, yc - il * 0.3), (iw * 0.3, yc - il * 0.3), (iw * 0.3, yc + il * 0.3), (-iw * 0.3, yc + il * 0.3)],
+                    floor, z1 - 0.035, material=matl, part=load, bevel=0, name="load")]
+        for j in range(rows):
+            for i in range(cols):
+                u, v = (i + 0.5) / cols * 2 - 1, (j + 0.5) / rows * 2 - 1
+                r = 0.05 + 0.012 * ((i * 7 + j * 5) % 3)
+                x, y = u * (iw / 2 - 0.045), yc + v * (il / 2 - 0.045)
+                z = floor + (z1 - floor) * (0.72 + 0.42 * (1 - max(abs(u), abs(v)) ** 2))
+                if phase == 0:
+                    obs.append(sphere(r, (x, y, z), matl, part=load, seg=seg, rings=4, scale=(1, 1, 0.85), name="ore_lump"))
+                else:
+                    obs.append(cyl(r * 0.62, r * 2.4, (x, y, z), matl, part=load, seg=seg, r2=0.004, bevel=0, name="gem"))
+                    obs[-1].rotation_euler = (math.radians(37 * ((i + 2 * j) % 3 - 1)), math.radians(33 * ((2 * i + j) % 3 - 1)), i + j)
+        if phase > 0:
+            for ob in obs:
+                ob.hide_render = True                       # pictures of the model show ore
+    # cab
+    cab(P, 0, L * 0.29, 0.2, W * 0.74, 0.22, 0.25)
     # front collector: arms and a spinning drum
     for s in (-1, 1):
         box((0.04, 0.24, 0.05), (s * W * 0.3, L * 0.46, 0.18), P.hull_dk, bevel=0.008, rot=(18, 0, 0), name="drum_arm")
@@ -493,8 +524,8 @@ def harvester(P, info):
         box((W * 0.6, 0.02, 0.05), (0, L * 0.56 + math.cos(a) * 0.08, 0.1 + math.sin(a) * 0.08), P.metal_dk, part=drum, bevel=0.003,
             rot=(math.degrees(a), 0, 0), name="drum_tooth")
     # exhaust stack with flashing work light
-    cyl(0.025, 0.2, (W * 0.28, L * 0.08, 0.52), P.metal_dk, seg=10, name="exhaust")
-    beacon(P, info, -W * 0.22, L * 0.2, 0.39)
+    cyl(0.022, 0.42, (W * 0.44, L * 0.19, 0.42), P.metal_dk, seg=10, name="exhaust")
+    beacon(P, info, -W * 0.24, L * 0.33, 0.46)
     info.height = 0.8
 
 

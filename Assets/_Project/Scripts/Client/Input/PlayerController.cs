@@ -92,8 +92,8 @@ namespace RTS.Client
                 float r = bestD * (((Unit)e).Def.Category == UnitCategory.Infantry ? 0.7f : 1f) + e.Radius * 30f / _cam.Zoom;
                 if (d < r && (best == null || d < bestD)) { best = e; bestD = d; }
             }
-            // A vehicle on a repair pad hides the pad: with damaged vehicles selected the pad is what counts.
-            if (best is Unit on && on.ServiceStep != ServiceSystem.None && !on.IsAir && !Selection.Contains(on.Id) && SelectedUnits().Exists(NeedsPad)) best = _w.GetBuilding(on.ServiceId) ?? best;
+            // A vehicle on a repair pad or refinery hides it: with damaged vehicles or harvesters selected the structure is what counts.
+            if (best is Unit on && on.ServiceStep != ServiceSystem.None && !on.IsAir && !Selection.Contains(on.Id) && SelectedUnits().Exists(u => NeedsPad(u) || u.Def.Has(UnitAbility.Harvester))) best = _w.GetBuilding(on.ServiceId) ?? best;
             if (best != null) return best;
             var g = _cam.ScreenToGround(new Vector3(gui.x, Screen.height - gui.y));
             if (g.HasValue)

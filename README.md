@@ -24,6 +24,8 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
   nobody can repair them, and everyone runs out two seconds before one falls.
 * **Bridges** that can be shot down and rebuilt by engineers; **air patrols**; structures that look as damaged as they are.
 * **Replays** of every skirmish, online and War Run battle, seen from any side.
+* **Harvesters** whose load you can watch: the bed fills up, they drive up the ramp of a refinery one at a time, tip the load into the
+  pit and drive off at the other end, while the others wait in line. A second refinery takes its share of the line.
 * **Airfields** with a runway for two aircraft each, which roll into the open hangar for repairs; drive-on **repair pads**;
   engineers who repair structures; helicopter guns against other aircraft.
 * A match rule **Control: Hybrid / Full RTS** that allows or forbids third person for everyone.

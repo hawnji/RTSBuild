@@ -48,7 +48,8 @@ namespace RTS.Client
             if (Turret != null) yield return new KeyValuePair<Mesh, Vector3>(Turret, TurretPos);
             if (Rotor != null) yield return new KeyValuePair<Mesh, Vector3>(Rotor, RotorPos);
             if (Extra != null) yield return new KeyValuePair<Mesh, Vector3>(Extra, ExtraPos);
-            foreach (var a in Anim) yield return new KeyValuePair<Mesh, Vector3>(a.Mesh, ParentPos(a.Parent) + a.LocalPos);
+            foreach (var a in Anim)
+                if (a.Kind != AnimKind.Load || a.Phase < 0.25f) yield return new KeyValuePair<Mesh, Vector3>(a.Mesh, ParentPos(a.Parent) + a.LocalPos);
         }
 
         public Vector3 ParentPos(AnimParent p) => p == AnimParent.Turret ? TurretPos : p == AnimParent.Rotor ? RotorPos : p == AnimParent.Extra ? ExtraPos : Vector3.zero;
@@ -75,6 +76,8 @@ namespace RTS.Client
         TreadBottom = 13, // track links slide back as the vehicle moves; Param = link spacing
         TreadTop = 14,  // upper track run slides forward; Param = link spacing
         Bob = 15,       // moves up and down while active (pistons, idle breathing); Param = distance
+        Load = 16,      // ore in the bed of a harvester, as high as what is on board; Phase 0 ore, 0.5 crystals
+        Gate = 17,      // tailgate of a harvester: hangs straight down while the bed tips; Param = share of the bed's angle
     }
 
     public class AnimPart
