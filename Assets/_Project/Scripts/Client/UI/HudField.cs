@@ -101,7 +101,7 @@ namespace RTS.Client
         {
             var c = Catalog.Commander(me.Commander);
             if (c == null) return;
-            var r = new Rect(10, TopH + 8, 150, 44);
+            var r = new Rect(10, TopH + 8, 186, 44);
             GUI.Box(r, GUIContent.none, UIKit.Panel); UIKit.Block(r);
             int tier = me.CommanderPicks.Count + me.CommanderPoints;
             float from = tier == 0 ? 0 : Catalog.CommanderThresholds[tier - 1];
