@@ -21,9 +21,9 @@ namespace RTS.Sim
     /// </summary>
     public static class SimSerializer
     {
-        static readonly Dictionary<Type, FieldInfo[]> _fields = new Dictionary<Type, FieldInfo[]>();
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, FieldInfo[]> _fields = new System.Collections.Concurrent.ConcurrentDictionary<Type, FieldInfo[]>();   // the headless tools run several worlds at once
 
-        static int _readVersion = int.MaxValue;      // version of the save being read
+        [ThreadStatic] static int _readVersion;      // version of the save being read, 0 = the current one
 
         static int Since(FieldInfo f) => f.GetCustomAttribute<SinceSaveAttribute>()?.Version ?? 0;
 
@@ -32,7 +32,7 @@ namespace RTS.Sim
         {
             _readVersion = version;
             try { return Read(r, t); }
-            finally { _readVersion = int.MaxValue; }
+            finally { _readVersion = 0; }
         }
 
         static FieldInfo[] Fields(Type t)
@@ -130,7 +130,7 @@ namespace RTS.Sim
             }
             object o = existing ?? Activator.CreateInstance(t);
             foreach (var f in Fields(t))
-                if (_readVersion == int.MaxValue || _readVersion >= Since(f)) f.SetValue(o, Read(r, f.FieldType));
+                if (_readVersion == 0 || _readVersion >= Since(f)) f.SetValue(o, Read(r, f.FieldType));
             return o;
         }
 
