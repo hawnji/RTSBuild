@@ -229,7 +229,7 @@ namespace RTS.Client
 
         static void Tick(Vector2 c, float w, float h, Color col)
         {
-            UIKit.Fill(new Rect(c.x - w * 0.5f - 1, c.y - h * 0.5f - 1, w + 2, h + 2), new Color(0, 0, 0, 0.45f));
+            UIKit.Fill(new Rect(c.x - w * 0.5f - 1, c.y - h * 0.5f - 1, w + 2, h + 2), new Color(0, 0, 0, 0.8f));
             UIKit.Fill(new Rect(c.x - w * 0.5f, c.y - h * 0.5f, w, h), col);
         }
 

@@ -187,9 +187,14 @@ namespace RTS.Client
             }
             _lift = _placed ? Mathf.MoveTowards(_lift, lift, Time.unscaledDeltaTime * 90f) : lift;
             var pos = pivot + Back(_lift) * Mathf.Max(0.25f, Reach(pivot, Back(_lift), reach));
-            // It still looks at what is ahead of the unit.
-            if (_lift > 0.1f) rot = Quaternion.LookRotation(pivot + rot * Vector3.forward * 7f - pos);
-            _s.Views.ClearView(pos, pivot, Unit.Id);
+            // It still looks at what is ahead of the unit, but keeps the unit in the picture unless the player looks up.
+            if (_lift > 0.1f)
+            {
+                float ahead = Quaternion.LookRotation(pivot + rot * Vector3.forward * 5f - pos).eulerAngles.x;
+                if (ahead > 180f) ahead -= 360f;
+                rot = Quaternion.Euler(Mathf.Max(ahead, Mathf.Min(_pitch + _lift, 80f) - 13f - Mathf.Max(0f, 9f - _pitch)), _yaw, 0);
+            }
+            _s.Views.ClearView(pos, v, size);
             _s.Cam.Chase(v.SmoothPos, pos, rot, Mathf.Lerp(58f, 30f, _zoom));
             _placed = true;
             Aim(pos, rot * Vector3.forward, Vector3.Dot(pivot - pos, rot * Vector3.forward) + size);
@@ -201,18 +206,20 @@ namespace RTS.Client
         float Reach(Vector3 pivot, Vector3 dir, float max)
         {
             float free = 0f;
+            var around = SolidAt(pivot);        // a unit just built stands in the gate of its factory
             for (float d = 0.25f; d <= max; d += 0.1f)
             {
-                if (Blocked(pivot + dir * d, 0.18f)) return free;
+                if (Blocked(pivot + dir * d, 0.18f, around)) return free;
                 free = d;
             }
             return max;
         }
 
-        bool Blocked(Vector3 p, float margin)
+        bool Blocked(Vector3 p, float margin, Building except)
         {
             if (p.y < Conv.Ground(_w.Map, p.x, p.z) + margin) return true;
-            return SolidAt(p) != null;
+            var b = SolidAt(p);
+            return b != null && b != except;
         }
 
         /// <summary>The building a point is inside of.</summary>

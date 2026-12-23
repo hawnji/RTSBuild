@@ -61,6 +61,7 @@ namespace RTS.Client
                 bool damaged = _w.Time - e.LastDamagedTime < 3f;
                 if (_driven != null && e.Id == _driven.Id) continue;      // the HUD shows its health
                 bool showBar = selected || hovered || _pc.ShowAllHealth || ClientSettings.Current.AlwaysShowHealth || (damaged && e.Owner == _pc.Player);
+                if (_driven != null && !_w.IsEnemy(_pc.Player, e.Owner)) showBar = false;      // bars of friends lie across the view
                 Color ringCol = e.Owner == _pc.Player ? new Color(0.35f, 1f, 0.35f, 0.9f) : _w.IsEnemy(_pc.Player, e.Owner) ? new Color(1f, 0.3f, 0.25f, 0.9f) : new Color(1f, 0.9f, 0.3f, 0.9f);
                 var pos = v.Go.transform.position;
                 // From behind a unit things are close and far at once, so bars keep one size on the screen there.

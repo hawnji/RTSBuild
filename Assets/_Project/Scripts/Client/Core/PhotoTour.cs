@@ -225,7 +225,7 @@ namespace RTS.Client
 
         static Vec2 BaseOf(GameSession s, int player)
         {
-            foreach (var b in s.W.BuildingsOf(player)) return b.Center;
+            foreach (var b in s.W.BuildingsOf(player)) if (b.Def.Buildable) return b.Center;
             foreach (var u in s.W.UnitsOf(player)) return u.Pos;
             return new Vec2(s.W.Map.Width * 0.5f, s.W.Map.Height * 0.5f);
         }
