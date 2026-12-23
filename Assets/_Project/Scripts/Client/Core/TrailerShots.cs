@@ -27,6 +27,7 @@ namespace RTS.Client
             yield return S("sea", Sea);
             yield return S("bridge", Bridge);
             yield return S("storm", Storm);
+            yield return S("four", Four);
             yield return S("shelter", Shelter);
             yield return S("drive", Drive);
             yield return S("soldier", SoldierShot);
@@ -39,32 +40,25 @@ namespace RTS.Client
         IEnumerator Bases()
         {
             yield return Grown("twin_rivers", FactionId.Alliance, FactionId.Dominion, 0, 1, 7f);
-            var a = Base(0); var b = Base(1);
-            yield return Film("base_alliance", 6f, a, new Pose(20, 27, 26, 32), new Pose(48, 23, 20, 32));
-            yield return Film("base_dominion", 5f, b, new Pose(-30, 24, 22, 32), new Pose(-52, 19, 17, 32));
-            foreach (var r in _w.BuildingsOf(0))
+            float a = Inward(0), b = Inward(1);
+            yield return Film("base_alliance", 6f, Base(0), new Pose(a - 26, 25, 25, 32), new Pose(a + 2, 20, 19, 32));
+            yield return Film("base_dominion", 5f, Base(1), new Pose(b + 24, 23, 21, 32), new Pose(b + 2, 18, 17, 32));
+
+            // One refinery with a line of full harvesters in front of it.
+            yield return Load(Setup("twin_rivers", FactionId.Alliance, FactionId.Dominion));
+            var at = Ground(12, 8);
+            var r = Raise("ca_refinery", 0, at); Raise("ca_silo", 0, at + new Vec2(-4.5f, 1f)); Raise("ca_silo", 0, at + new Vec2(-4.5f, -1.5f)); Raise("ca_power", 0, at + new Vec2(4.8f, 2.6f)); Raise("ca_factory", 0, at + new Vec2(-0.5f, 5.5f));
+            var ramp = new Vec2(r.Center.X, r.Origin.Y + ServiceSystem.DockLane);
+            for (int i = 0; i < 4; i++)
             {
-                if (r.Def.Role != BuildingRole.Refinery) continue;
-                Unit truck = null;
-                foreach (var u in _w.UnitsOf(0)) if (u.Def.Has(UnitAbility.Harvester)) truck = u;
-                if (truck == null) break;
-                var ramp = new Vec2(r.Center.X, r.Origin.Y + ServiceSystem.DockLane);
-                for (int i = 0; i < 3; i++)
-                {
-                    var cell = _w.FindFreeCellNear(ramp + new Vec2(3f + i * 1.7f, -3f), MoveClass.Vehicle, 5);
-                    if (!cell.HasValue) continue;
-                    var more = _w.SpawnUnit(truck.DefId, 0, cell.Value.Center);
-                    more.Cargo = more.Def.HarvestCapacity; more.CargoValue = more.Cargo;
-                    _w.Orders.ReturnCargo(new[] { more.Id }, 0, r.Id);
-                }
-                Unit On(int step) { foreach (var u in _w.UnitsOf(0)) if (u.ServiceId == r.Id && u.ServiceStep == step) return u; return null; }
-                yield return Wait(() => On(ServiceSystem.Entering) is Unit e && Mathf.Abs(e.Pos.X - r.Center.X) < 1.6f, 20f);
-                yield return Film("harvest", 7f, ramp, new Pose(-28, 17, 9.5f, 34, 0.3f, 0.2f), new Pose(-8, 13, 7f, 34, 0f, 0.2f));
-                break;
+                var more = Put("ca_prospector", 0, ramp + new Vec2(0.4f + i * 1.9f, -3.2f - i * 0.3f), West);
+                more.Cargo = more.Def.HarvestCapacity; more.CargoValue = more.Cargo * (i == 1 ? 2f : 1f);
+                _w.Orders.ReturnCargo(new[] { more.Id }, 0, r.Id);
             }
-            yield return Skip(60f);
-            yield return Settle(2f);
-            yield return Film("real_battle", 6f, Fight(), new Pose(30, 32, 17, 34), new Pose(60, 26, 13, 34));
+            Unit On(int step) { foreach (var u in _w.UnitsOf(0)) if (u.ServiceId == r.Id && u.ServiceStep == step) return u; return null; }
+            yield return Wait(() => On(ServiceSystem.Entering) is Unit e && Mathf.Abs(e.Pos.X - r.Center.X) < 1.8f, 20f);
+            yield return Settle(0.2f);
+            yield return Film("harvest", 7f, ramp, new Pose(-46, 15, 8.5f, 34, 0.8f, -0.4f), new Pose(-22, 11, 6.4f, 34, 0.4f, -0.1f));
         }
 
         // ------------------------------------------------------------------ the big fight
@@ -76,20 +70,20 @@ namespace RTS.Client
             var left = Block(0, at + new Vec2(-6f, 0), East, 1.7f, 2.1f, 1f, true, "ca_sabre ca_hero ca_sabre", "ca_warden ca_sabre ca_warden", "ca_sabre ca_thunderhead ca_sabre", "ca_warden ca_arbiter ca_warden");
             _w.Orders.Move(Ids(left), 0, at + new Vec2(9f, 0));
             yield return Settle(0.8f);
-            yield return Film("march_alliance", 5f, Middle(left), new Pose(-62, 9, 8f, 32, 1.5f, 0f, 0.5f), new Pose(-38, 7, 6.5f, 32, 1.5f, 0f, 0.5f), () => Middle(left));
+            yield return Film("march_alliance", 5f, Middle(left), new Pose(-62, 9, 8f, 32, 1.5f, 0f, 0.5f), new Pose(-38, 7, 6.5f, 32, 1.5f, 0f, 0.5f), () => Seen(left));
             yield return Sweep();
 
             var right = Block(1, at + new Vec2(7f, 0), West, 1.8f, 2.3f, 1f, true, "id_ravager id_hero id_ravager", "id_behemoth id_ravager id_behemoth", "id_ravager id_hailstorm id_ravager", "id_behemoth id_anvil id_behemoth");
             _w.Orders.Move(Ids(right), 1, at + new Vec2(-9f, 0));
             yield return Settle(0.8f);
-            yield return Film("march_dominion", 5f, Middle(right), new Pose(68, 8, 8f, 32, -1.5f, 0f, 0.5f), new Pose(48, 6, 6.5f, 32, -1.5f, 0f, 0.5f), () => Middle(right));
+            yield return Film("march_dominion", 5f, Middle(right), new Pose(68, 8, 8f, 32, -1.5f, 0f, 0.5f), new Pose(48, 6, 6.5f, 32, -1.5f, 0f, 0.5f), () => Seen(right));
             yield return Sweep();
 
             // Both lines, a moment before the first shot.
-            left = Army(0, at + new Vec2(-11f, 0), East, 2.2f); right = Army(1, at + new Vec2(11f, 0), West, 2.2f);
+            left = Army(0, at + new Vec2(-7f, 0), East, 2.2f); right = Army(1, at + new Vec2(7f, 0), West, 2.2f);
             foreach (var u in left) u.Stance = Stance.HoldFire; foreach (var u in right) u.Stance = Stance.HoldFire;
-            _w.Orders.Move(Ids(left), 0, at + new Vec2(-1f, 0)); _w.Orders.Move(Ids(right), 1, at + new Vec2(1f, 0));
-            yield return Film("face_off", 3f, at, new Pose(0, 12, 19, 40), new Pose(0, 9, 15, 40));
+            _w.Orders.Move(Ids(left), 0, at + new Vec2(-4.5f, 0)); _w.Orders.Move(Ids(right), 1, at + new Vec2(4.5f, 0));
+            yield return Film("face_off", 3f, at, new Pose(-14, 10, 17, 42), new Pose(-4, 7, 14, 42));
             foreach (var u in left) u.Stance = Stance.Aggressive; foreach (var u in right) u.Stance = Stance.Aggressive;
             _w.Orders.AttackMove(Ids(left), 0, at + new Vec2(6f, 0)); _w.Orders.AttackMove(Ids(right), 1, at + new Vec2(-6f, 0));
             yield return Settle(0.8f);
@@ -114,11 +108,11 @@ namespace RTS.Client
             yield return Sweep();
 
             // The heroes of the two old enemies meet.
-            var varga = Put("ca_hero", 0, at + new Vec2(-3.2f, 0), East, 3f); var drask = Put("id_hero", 1, at + new Vec2(3.2f, 0), West, 3f);
+            var varga = Put("ca_hero", 0, at + new Vec2(-2.1f, 0), East, 3f); var drask = Put("id_hero", 1, at + new Vec2(2.1f, 0), West, 3f);
             varga.Rank = drask.Rank = 3;
             _w.Orders.Attack(new[] { varga.Id }, 0, drask.Id); _w.Orders.Attack(new[] { drask.Id }, 1, varga.Id);
             yield return Settle(0.5f);
-            yield return Film("heroes", 4f, at, new Pose(-24, 10, 8f, 34), new Pose(18, 7, 6.2f, 34));
+            yield return Film("heroes", 4f, at, new Pose(-34, 9, 7f, 34), new Pose(-6, 7, 5.6f, 34));
         }
 
         List<Unit> Army(int owner, Vec2 front, float facing, float health) => owner == 0
@@ -140,13 +134,14 @@ namespace RTS.Client
             yield return Load(Setup(map, f, f == FactionId.Dominion ? FactionId.Alliance : FactionId.Dominion, color, color == 1 ? 0 : 1));
             var at = Ground(11, 7);
             Raise(prefix + "_" + back, 0, at + new Vec2(-7.5f, 2.8f)); Raise(prefix + "_radar", 0, at + new Vec2(-7.5f, -1.2f)); Raise(prefix + "_power", 0, at + new Vec2(-7.5f, -4.6f));
+            yield return Settle(2f);
             // A wedge that drives towards the camera.
             var us = Block(0, at + new Vec2(-0.5f, 0), East, 1.6f, 1.55f, 1f, true, rows);
             _w.Orders.Move(Ids(us), 0, at + new Vec2(9f, 0));
-            var over = Put(flyer, 0, at + new Vec2(-5f, 2.2f), East, 1f, true); var other = Put(flyer, 0, at + new Vec2(-5f, -2.2f), East, 1f, true);
+            var over = Put(flyer, 0, at + new Vec2(-17f, 3.4f), East, 1f, true); var other = Put(flyer, 0, at + new Vec2(-17f, -3f), East, 1f, true);
             _w.Orders.Move(new[] { over.Id }, 0, at + new Vec2(14f, 2.2f)); _w.Orders.Move(new[] { other.Id }, 0, at + new Vec2(14f, -2.2f));
             yield return Settle(0.5f);
-            yield return Film("side_" + prefix, 3.4f, us[0].Pos, new Pose(-68, 11, 6.2f, 36, -0.7f, 0f, 0.55f), new Pose(-98, 9, 7.2f, 36, -0.7f, 0f, 0.6f), () => us[0].Pos);
+            yield return Film("side_" + prefix, 3.4f, us[0].Pos, new Pose(-68, 11, 6.2f, 36, -0.7f, 0f, 0.55f), new Pose(-98, 9, 7.2f, 36, -0.7f, 0f, 0.6f), () => Seen(us[0]));
         }
 
         // ------------------------------------------------------------------ copies and hacking
@@ -157,7 +152,7 @@ namespace RTS.Client
             var one = Put("mc_hero", 0, at + new Vec2(-2f, 0), East, 3f, true);
             yield return Settle(0.4f);
             bool cast = false;
-            yield return Film("trick_copies", 4.5f, at, new Pose(-52, 16, 7.5f, 34, -2f, 0f), new Pose(-78, 15, 8.8f, 34, -1.5f, 0f), null, 1f, t =>
+            yield return Film("trick_copies", 4.5f, at, new Pose(-52, 14, 6.6f, 34, -2f, 0f), new Pose(-76, 13, 7.4f, 34, -1.7f, 0f), null, 1f, t =>
             {
                 if (cast || t < 0.9f) return;
                 cast = true; _w.Orders.UseAbility(new[] { one.Id }, 0, "decoys", one.Pos);
@@ -169,7 +164,7 @@ namespace RTS.Client
             var spies = Block(0, at + new Vec2(-3.2f, 0), East, 1f, 1f, 1f, true, "mc_hacker mc_hacker", "mc_agent");
             yield return Settle(0.4f);
             cast = false; bool turned = false;
-            yield return Film("trick_hack", 5f, at, new Pose(52, 15, 8f, 36, -1f, 0f), new Pose(30, 12, 7f, 36, 0.4f, 0f), null, 1f, t =>
+            yield return Film("trick_hack", 5f, at, new Pose(52, 14, 7.4f, 36, -1f, 0f), new Pose(28, 11, 6f, 36, 1.4f, 0f), null, 1f, t =>
             {
                 if (!cast && t > 0.7f) { cast = true; _w.Orders.UseAbility(new[] { spies[0].Id }, 0, "hack", column[0].Pos, column[0].Id); }
                 if (!turned && t > 1.7f) { turned = true; column[0].Stance = Stance.Aggressive; _w.Orders.Attack(new[] { column[0].Id }, 0, column[1].Id); }
@@ -226,7 +221,7 @@ namespace RTS.Client
         {
             yield return Load(Setup("scorched_plateau", FactionId.Alliance, FactionId.Dominion));
             var at = Ground(12, 8);
-            List<Unit> Target(int owner) => Block(owner, at + new Vec2(2.5f, 0), West, 1.7f, 1.8f, 1f, true,
+            List<Unit> Target(int owner) => Block(owner, at + new Vec2(-1.8f, 0), West, 1.7f, 1.8f, 1f, true,
                 owner == 1 ? "id_ravager id_behemoth id_ravager id_behemoth" : "ca_sabre ca_warden ca_sabre ca_warden", owner == 1 ? "id_hailstorm id_ravager id_hailstorm" : "ca_thunderhead ca_sabre ca_thunderhead", owner == 1 ? "id_ironclad id_breacher id_ironclad" : "ca_bulwark ca_lancer ca_bulwark");
             IEnumerator Strike(string name, int by, SupportPowerKind kind, float before, float seconds, Pose a, Pose b)
             {
@@ -236,22 +231,17 @@ namespace RTS.Client
                 yield return Film(name, seconds, at, a, b);
                 yield return Sweep();
             }
-            yield return Strike("power_volt", 0, SupportPowerKind.VoltSurge, 0.8f, 3.6f, new Pose(-20, 18, 14, 38), new Pose(0, 15, 12, 38));
-            yield return Strike("power_ember", 1, SupportPowerKind.EmberStorm, 0.8f, 3.6f, new Pose(24, 17, 14, 38), new Pose(4, 14, 12, 38));
-            yield return Strike("power_emp", 0, SupportPowerKind.EmpPulse, 0.6f, 3f, new Pose(-30, 16, 12, 38), new Pose(-14, 13, 10, 38));
-            yield return Strike("power_airstrike", 0, SupportPowerKind.Airstrike, 1.2f, 4.5f, new Pose(20, 15, 13, 40), new Pose(-6, 12, 11, 40));
-            yield return Strike("power_barrage", 1, SupportPowerKind.Bombardment, 0.3f, 4.5f, new Pose(10, 14, 13, 40), new Pose(-14, 11, 11, 40));
-            Power(0, SupportPowerKind.Paradrop, at);
-            yield return Settle(Mathf.Max(0f, SupportPowerSystem.Def(SupportPowerKind.Paradrop).WarningTime - 0.4f));
-            yield return Film("power_paradrop", 4f, at, new Pose(-30, 10, 9, 38, 0, 0, 1.2f), new Pose(-6, 8, 8, 38, 0, 0, 0.8f));
-            yield return Sweep();
-
+            yield return Strike("power_volt", 0, SupportPowerKind.VoltSurge, 0.8f, 3.6f, new Pose(-20, 15, 11f, 38), new Pose(-4, 11, 9.5f, 38));
+            yield return Strike("power_ember", 1, SupportPowerKind.EmberStorm, 0.8f, 3.6f, new Pose(24, 15, 11f, 38), new Pose(8, 11, 9.5f, 38));
+            yield return Strike("power_emp", 0, SupportPowerKind.EmpPulse, 0.6f, 3f, new Pose(-30, 14, 10f, 38), new Pose(-16, 11, 8.5f, 38));
+            yield return Strike("power_airstrike", 0, SupportPowerKind.Airstrike, 1.2f, 4.5f, new Pose(20, 13, 11f, 38), new Pose(0, 10, 9.5f, 38));
+            yield return Strike("power_barrage", 1, SupportPowerKind.Bombardment, 0.3f, 4.5f, new Pose(10, 13, 11f, 38), new Pose(-10, 10, 9.5f, 38));
             // The two superweapons, on bases.
             Raise("id_factory", 1, at + new Vec2(-4f, 3f)); Raise("id_power", 1, at + new Vec2(3.5f, 3.4f)); Raise("id_radar", 1, at + new Vec2(4.2f, -0.6f)); Raise("id_barracks", 1, at + new Vec2(-4.5f, -1.4f));
             Block(1, at + new Vec2(0.5f, -2.6f), South, 1.6f, 1.7f, 1f, true, "id_ravager id_behemoth id_ravager", "id_ironclad id_breacher id_ironclad");
             Power(0, SupportPowerKind.OrbitalLance, at);
             yield return Settle(SupportPowerSystem.Def(SupportPowerKind.OrbitalLance).WarningTime - 2f);
-            yield return Film("super_helios", 7f, at, new Pose(-8, 13, 21, 42, 0, 0, 2.2f), new Pose(12, 11, 18, 42, 0, 0, 1.8f));
+            yield return Film("super_helios", 7f, at, new Pose(-10, 11, 17, 44, 0, 0, 2.4f), new Pose(8, 9, 14.5f, 44, 0, 0, 2.2f));
             yield return Sweep();
             foreach (var b in _w.BuildingsOf(1)) if (Vec2.Distance(b.Center, at) < 9f) b.Hp = 0.5f * b.MaxHp;
 
@@ -260,8 +250,8 @@ namespace RTS.Client
             Block(0, hall + new Vec2(3.4f, -3.4f), South, 1.6f, 1.6f, 1f, true, "ca_sabre ca_warden ca_sabre", "ca_bulwark ca_lancer ca_bulwark");
             Power(1, SupportPowerKind.HammerfallMissile, hall);
             yield return Settle(SupportPowerSystem.Def(SupportPowerKind.HammerfallMissile).WarningTime - 2.6f);
-            yield return Film("super_hammerfall", 5f, hall, new Pose(16, 12, 22, 42, 0, 0, 2.4f), new Pose(2, 11, 19, 42, 0, 0, 1.8f));
-            yield return Film("super_aftermath", 5f, hall, new Pose(-40, 13, 12, 36), new Pose(-20, 10, 10, 36));
+            yield return Film("super_hammerfall", 5f, hall, new Pose(-48, 12, 15, 42, 0, 0, 1.6f), new Pose(-38, 10, 13, 42, 0, 0, 1.4f));
+            yield return Film("super_aftermath", 5f, hall, new Pose(-30, 12, 11, 36), new Pose(-10, 9, 9, 36));
         }
 
         // ------------------------------------------------------------------ in the air
@@ -276,20 +266,20 @@ namespace RTS.Client
             _w.Orders.ReturnToBase(Ids(pilots), 0);
             yield return Wait(() => pilots.TrueForAll(p => p.AState == AirState.Docked), 40f);
             _w.Orders.Move(Ids(pilots), 0, at + new Vec2(16f, 0));
-            yield return Film("air_takeoff", 4.5f, field.Center, new Pose(58, 12, 9f, 38, 0, 0, 0.6f), new Pose(74, 8, 8f, 38, 2f, 0, 1f));
+            yield return Film("air_takeoff", 3f, field.Center, new Pose(-40, 10, 6f, 40, 0, 0, 0.5f), new Pose(-70, -2, 6.5f, 40, 0, 0, 4f), () => Seen(pilots[0]), 0.6f);
             yield return Sweep();
 
             var ours = Block(0, at + new Vec2(-7f, 0), East, 2.4f, 2.2f, 1.6f, false, "ca_falcon ca_falcon ca_falcon");
             var theirs = Block(1, at + new Vec2(7f, 0.7f), West, 2.4f, 2.2f, 0.9f, false, "id_vulture id_vulture id_vulture");
             for (int i = 0; i < 3; i++) { _w.Orders.Attack(new[] { ours[i].Id }, 0, theirs[i].Id); _w.Orders.Attack(new[] { theirs[i].Id }, 1, ours[i].Id); }
-            yield return Film("air_duel", 4f, at, new Pose(-18, 6, 13, 40, 0, 0, 2.4f), new Pose(14, 4, 11, 40, 0, 0, 2.6f));
+            yield return Film("air_duel", 4f, at, new Pose(-20, 5, 11, 40, 0, 0, 4.4f), new Pose(10, 2, 8.5f, 40, 0, 0, 4.6f), null, 0.55f);
             yield return Sweep();
 
             var birds = Block(0, at + new Vec2(-4f, 0), East, 2f, 2f, 2f, false, "ca_hornet ca_hornet ca_hornet");
             Block(1, at + new Vec2(3.5f, 0), West, 1.7f, 1.8f, 0.8f, true, "id_ravager id_ravager id_ravager", "id_hailstorm id_jackal id_hailstorm");
             _w.Orders.AttackMove(Ids(birds), 0, at + new Vec2(3.5f, 0));
             yield return Settle(0.5f);
-            yield return Film("air_gunships", 4f, at, new Pose(70, 12, 8.5f, 40, -2f, 0, 1.3f), new Pose(94, 9, 7.5f, 40, 0f, 0, 1.2f));
+            yield return Film("air_gunships", 4f, at, new Pose(64, 12, 9f, 42, -1f, 0, 2.4f), new Pose(88, 9, 7.5f, 42, 0f, 0, 2.4f));
             yield return Sweep();
 
             var bombers = Block(1, at + new Vec2(9f, 0), West, 2.8f, 2f, 3f, false, "id_leviathan id_leviathan id_leviathan");
@@ -297,7 +287,7 @@ namespace RTS.Client
             var marks = new List<Building>(); foreach (var b in _w.BuildingsOf(0)) if (Vec2.Distance(b.Center, at) < 7f && b.Id != field.Id) marks.Add(b);
             for (int i = 0; i < 3; i++) _w.Orders.Attack(new[] { bombers[i].Id }, 1, marks[i % marks.Count].Id);
             yield return Settle(0.4f);
-            yield return Film("air_bombers", 5f, at, new Pose(-30, 11, 14, 42, -2f, 0, 1.4f), new Pose(-8, 9, 12, 42, -2f, 0, 1.2f));
+            yield return Film("air_bombers", 5f, at, new Pose(-34, 10, 14, 44, -1f, 0, 2.6f), new Pose(-10, 7, 12, 44, -2f, 0, 2.4f));
         }
 
         // ------------------------------------------------------------------ other places
@@ -311,8 +301,8 @@ namespace RTS.Client
             yield return Film("map_winter", 4f, at, new Pose(30, 22, 17, 38), new Pose(10, 17, 13, 38));
             yield return Grown("scorched_plateau", FactionId.Militia, FactionId.Warlords, 2, 3, 6f);
             yield return Settle(1f);
-            yield return Film("map_desert", 4f, Base(1), new Pose(-60, 24, 22, 34), new Pose(-38, 19, 18, 34));
-            yield return Film("map_desert2", 4f, Base(0), new Pose(24, 24, 21, 34), new Pose(48, 19, 17, 34));
+            yield return Film("map_desert", 4f, Base(1), new Pose(Inward(1) - 20, 23, 21, 34), new Pose(Inward(1) + 6, 18, 17, 34));
+            yield return Film("map_desert2", 4f, Base(0), new Pose(Inward(0) + 20, 23, 21, 34), new Pose(Inward(0) - 6, 18, 17, 34));
             yield return Grown("glacier_bay", FactionId.Mirror, FactionId.Dominion, 5, 1, 6f);
             yield return Settle(1f);
             yield return Film("map_glacier", 4f, Base(0), new Pose(-20, 24, 22, 34), new Pose(6, 19, 18, 34));
@@ -321,12 +311,12 @@ namespace RTS.Client
         IEnumerator Sea()
         {
             yield return Load(Setup("iron_strait", FactionId.Alliance, FactionId.Dominion));
-            var at = Ground(12, 7, true);
+            var at = Ground(9, 7, true);
             var ours = Block(0, at + new Vec2(-4.5f, 0), East, 3f, 3.2f, 1.4f, false, "ca_vigilant ca_sovereign ca_vigilant", "ca_swift ca_tempest ca_swift");
             var theirs = Block(1, at + new Vec2(4.5f, 0), West, 3f, 3.2f, 0.7f, false, "id_bastion id_monarch id_bastion", "id_pike id_scourge id_pike");
             _w.Orders.AttackMove(Ids(ours), 0, at + new Vec2(3f, 0)); _w.Orders.AttackMove(Ids(theirs), 1, at + new Vec2(-3f, 0));
             yield return Settle(1f);
-            yield return Film("map_sea", 5f, at, new Pose(-34, 17, 16, 38), new Pose(-10, 12, 13, 38));
+            yield return Film("map_sea", 5f, at, new Pose(-34, 15, 14, 38), new Pose(-12, 10, 11, 38));
             yield return Film("sea_broadside", 4f, at, new Pose(58, 9, 10, 38, -3f, 0), new Pose(74, 7, 8.5f, 38, -2f, 0));
         }
 
@@ -340,7 +330,7 @@ namespace RTS.Client
             _w.Bridges.Damage(1, BridgeSystem.MaxHp * 0.7f, 0);
             yield return Settle(1f);
             bool down = false;
-            yield return Film("bridge", 5f, mid, new Pose(24, 17, 13, 38), new Pose(46, 13, 11, 38), null, 1f, t =>
+            yield return Film("bridge", 5f, mid, new Pose(24, 15, 11, 38), new Pose(46, 11, 9, 38), null, 1f, t =>
             {
                 if (!down && t > 1.2f) { down = true; _w.Bridges.Damage(1, 99999f, 0); }
             });
@@ -355,11 +345,32 @@ namespace RTS.Client
             var right = Block(1, at + new Vec2(5f, 0), West, 1.8f, 2f, 1.6f, false, "wl_baron wl_conqueror wl_hero wl_conqueror wl_baron", "wl_dragon wl_shieldbearer wl_giantslayer wl_shieldbearer wl_dragon", "wl_rainmaker wl_thunderer wl_rainmaker");
             foreach (var u in left) u.Stance = Stance.HoldFire; foreach (var u in right) u.Stance = Stance.HoldFire;
             _w.Field.State.NextStorm = _w.Time;
-            yield return Settle(4f);
+            yield return Settle(8f);
             foreach (var u in left) u.Stance = Stance.Aggressive; foreach (var u in right) u.Stance = Stance.Aggressive;
             _w.Orders.AttackMove(Ids(left), 0, at + new Vec2(7f, 0)); _w.Orders.AttackMove(Ids(right), 1, at + new Vec2(-7f, 0));
             yield return Settle(0.9f);
             yield return Film("storm", 8f, at, new Pose(-26, 18, 14, 38), new Pose(12, 11, 10, 38));
+        }
+
+        /// <summary>Four armies at one crossroads.</summary>
+        IEnumerator Four()
+        {
+            var c = Setup("crossroads", FactionId.Alliance, FactionId.Dominion);
+            c.Slots.Add(new SlotConfig { Human = true, Faction = FactionId.Militia, Team = 2, Color = 2, Name = "Third" });
+            c.Slots.Add(new SlotConfig { Human = true, Faction = FactionId.Mirror, Team = 3, Color = 5, Name = "Fourth" });
+            yield return Load(c);
+            var at = Ground(11, 11);
+            void Come(int owner, float from, params string[] rows)
+            {
+                var us = Block(owner, at + Vec2.FromAngle(from) * 5.5f, from + SMath.PI, 1.6f, 1.8f, 1.8f, false, rows);
+                _w.Orders.AttackMove(Ids(us), owner, at - Vec2.FromAngle(from) * 2f);
+            }
+            Come(0, SMath.PI, "ca_sabre ca_hero ca_sabre", "ca_warden ca_thunderhead ca_warden", "ca_rifleman ca_lancer ca_rifleman");
+            Come(1, 0f, "id_ravager id_hero id_ravager", "id_behemoth id_hailstorm id_behemoth", "id_levy id_breacher id_levy");
+            Come(2, SMath.PI * 0.5f, "fm_technical fm_hero fm_technical", "fm_patchwork fm_firecracker fm_patchwork", "fm_fighter fm_rocketeer fm_fighter");
+            Come(3, -SMath.PI * 0.5f, "mc_prism mc_hero mc_prism", "mc_facade mc_shardfall mc_facade", "mc_agent mc_needle mc_agent");
+            yield return Settle(1f);
+            yield return Film("four", 5f, at, new Pose(-40, 30, 17, 40), new Pose(-10, 24, 14, 40));
         }
 
         IEnumerator Shelter()
@@ -382,10 +393,11 @@ namespace RTS.Client
             var c = Setup("dust_basin", FactionId.Alliance, FactionId.Dominion);
             yield return Load(c, true);
             var at = Ground(17, 7);
-            var tank = Put("ca_hero", 0, at + new Vec2(-9f, 0), East, 6f); tank.Rank = 2;
+            Radar();
+            var tank = Put("ca_hero", 0, at + new Vec2(-6f, 0), East, 6f); tank.Rank = 2;
             var foes = Block(1, at + new Vec2(3f, 0), West, 2.4f, 2.4f, 0.6f, false, "id_ravager id_ravager id_ravager", "id_jackal id_hailstorm id_jackal", "id_ravager id_ravager");
-            foreach (var u in foes) foreach (var ws in u.Weapons) ws.Cooldown = 1f;
-            var wing = Block(0, at + new Vec2(-10.5f, 0), East, 7f, 2f, 3f, false, "ca_sabre ca_sabre");
+                        var wing = Block(0, at + new Vec2(-6.5f, 0), East, 6f, 2f, 5f, false, "ca_sabre ca_sabre");
+            for (int i = 0; i < foes.Count; i++) _w.Orders.Attack(new[] { foes[i].Id }, 1, wing[i % 2].Id);
             _w.Orders.AttackMove(Ids(wing), 0, at + new Vec2(4f, 0));
             yield return Settle(0.4f);
             _s.Pilot.Take(tank);
@@ -406,7 +418,7 @@ namespace RTS.Client
             // The same from a helicopter.
             yield return Sweep();
             var bird = Put("ca_hornet", 0, at + new Vec2(-9f, 0), East, 6f);
-            foes = Block(1, at + new Vec2(2f, 0), West, 2f, 2.2f, 0.6f, true, "id_ravager id_hailstorm id_ravager", "id_behemoth id_jackal id_behemoth");
+            foes = Block(1, at + new Vec2(4f, 0), West, 2f, 2.2f, 0.6f, true, "id_ravager id_hailstorm id_ravager", "id_behemoth id_jackal id_behemoth");
             yield return Settle(0.3f);
             _s.Pilot.Take(bird); _s.Pilot.Script = new UnitPilot.Hand { Forward = 1 };
             yield return Settle(0.6f);
@@ -415,18 +427,29 @@ namespace RTS.Client
             {
                 Unit best = null; foreach (var f in foes) if (!f.Dead && (best == null || Vec2.Distance(f.Pos, bird.Pos) < Vec2.Distance(best.Pos, bird.Pos))) best = f;
                 float turn = best == null ? 0f : Mathf.Clamp(Mathf.DeltaAngle(_s.Cam.Cam.transform.eulerAngles.y, 90f - (best.Pos - bird.Pos).Angle * Mathf.Rad2Deg) * 3f, -45f, 45f);
-                _s.Pilot.Script = new UnitPilot.Hand { Forward = t < 0.4f ? 1 : 0, Fire = best != null && t > 0.12f, Turn = new Vector2(turn, 0f) };
+                _s.Pilot.Script = new UnitPilot.Hand { Forward = t < 0.4f ? 1 : 0, Fire = best != null && t > 0.12f, Turn = new Vector2(turn, t < 0.25f ? -7f : 0f) };
             });
             _s.Pilot.Leave();
+        }
+
+        /// <summary>A working radar in the own base, so that the map in the corner shows something.</summary>
+        void Radar()
+        {
+            var home = Base(0);
+            foreach (var id in new[] { "ca_power", "ca_radar" })
+            {
+                var cell = _w.FindFreeCellNear(home + new Vec2(6f, id == "ca_radar" ? 4f : -4f), MoveClass.Vehicle, 6);
+                if (cell.HasValue) _w.SpawnBuilding(id, 0, cell.Value);
+            }
         }
 
         IEnumerator SoldierShot()
         {
             var c = Setup("twin_rivers", FactionId.Alliance, FactionId.Dominion);
             yield return Load(c, true);
-            var at = Ground(13, 7);
-            var me = Put("ca_rifleman", 0, at + new Vec2(-5f, -0.4f), East, 12f); me.Rank = 1;
-            var squad = Block(0, at + new Vec2(-4f, 0.8f), East, 1.1f, 0.9f, 4f, false, "ca_rifleman ca_lancer ca_bulwark ca_rifleman");
+            var at = Ground(13, 7); Radar();
+            var me = Put("ca_rifleman", 0, at + new Vec2(-3.6f, -0.4f), East, 12f);
+            var squad = Block(0, at + new Vec2(-2.6f, 0.8f), East, 1.1f, 0.9f, 4f, false, "ca_rifleman ca_lancer ca_bulwark ca_rifleman");
             var tanks = Block(0, at + new Vec2(-6.4f, 0), East, 6f, 2f, 3f, false, "ca_sabre ca_sabre");
             var foes = Block(1, at + new Vec2(3.5f, 0), West, 1f, 1f, 1.6f, false, "id_levy id_levy id_ironclad id_levy id_breacher id_levy", "id_levy id_ironclad id_levy id_levy", "id_ravager");
             _w.Orders.AttackMove(Ids(squad), 0, at + new Vec2(6f, 0.8f)); _w.Orders.AttackMove(Ids(tanks), 0, at + new Vec2(5f, 0));
@@ -481,12 +504,12 @@ namespace RTS.Client
             }
             var way = (new Vec2(_w.Map.Width * 0.5f, _w.Map.Height * 0.5f) - home).Normalized; var front = home + way * 9f;
             var ours = Block(0, front, way.Angle, 1.6f, 1.7f, 2f, false, "ca_sabre ca_hero ca_sabre", "ca_warden ca_thunderhead ca_warden", "ca_rifleman ca_lancer ca_bulwark ca_rifleman");
-            ours[1].Rank = 3; ours[0].Rank = 1; ours[3].Rank = 2;
+            ours[1].Rank = 3; ours[0].Rank = 1; ours[3].Rank = 2; foreach (var u in ours) if (u.NeedsPath) u.PathChoice = 1;
             foreach (var id in new[] { "ca_sabre", "ca_sabre", "ca_warden", "ca_rifleman", "ca_rifleman", "ca_lancer", "ca_hornet" }) _w.Orders.Enqueue(0, id);
             _s.Cam.LookAt(front); _s.Cam.Zoom = _s.Cam.TargetZoom = 9f;
             yield return Settle(3f);
             _s.Controller.Selection.Clear(); _s.Controller.Selection.AddRange(Ids(ours));
-            var foes = Block(1, front + way * 9f, way.Angle + SMath.PI, 1.8f, 1.8f, 1f, false, "id_ravager id_ravager id_ravager id_ravager", "id_ironclad id_breacher id_levy id_breacher id_ironclad");
+            var foes = Block(1, front + way * 9f, way.Angle + SMath.PI, 1.8f, 1.8f, 1f, false, "id_ravager id_behemoth id_ravager id_ravager id_behemoth", "id_ironclad id_breacher id_levy id_breacher id_ironclad", "id_hailstorm id_ravager id_hailstorm");
             _w.Orders.AttackMove(Ids(foes), 1, front); _w.Orders.AttackMove(Ids(ours), 0, front + way * 5f);
             yield return Settle(0.8f);
             _s.Overlay.Hidden = false; Hud(true);
@@ -501,11 +524,14 @@ namespace RTS.Client
             Hud(true);
             yield return Settle(1.5f);
             yield return Roll("menu_main", 3f);
-            bool seen = CampaignProgress.Current.IntroSeen;
-            CampaignProgress.Current.IntroSeen = true;      // not saved: the film would hide the campaign menu
+            // A player who is some way into the campaign. Nothing of it is saved.
+            var progress = CampaignProgress.Current; string player = ClientSettings.Current.PlayerName;
+            var shown = new CampaignProgress { IntroSeen = true, AllianceUnlocked = 9, DominionUnlocked = 6 };
+            foreach (var m in CampaignDatabase.Alliance) if (m.Index < 9) shown.Completed.Add(m.Id);
+            CampaignProgress.Current = shown; ClientSettings.Current.PlayerName = "Commander";
             GameRoot.I.Go(UiScreen.Campaign); yield return Settle(0.8f);
             yield return Roll("menu_campaign", 3f);
-            CampaignProgress.Current.IntroSeen = seen;
+            CampaignProgress.Current = progress;
             GameRoot.I.OpenSkirmish(false); yield return Settle(0.8f);
             int last = -1;
             // The map generator: a new map every half second.
@@ -518,11 +544,14 @@ namespace RTS.Client
             });
             var kept = RunProgress.Current;
             var run = WarRun.Start(FactionId.Alliance, 0, 11); RunProgress.Current = run;
+            run.Won = 3; run.Carried.Perks.Add("perk_plating"); run.Carried.Perks.Add("perk_engines"); run.Carried.Powers.Add((int)SupportPowerKind.Airstrike);
+            foreach (var id in new[] { "ca_warden", "ca_sabre", "ca_sabre", "ca_thunderhead", "ca_lancer" }) run.Carried.Units.Add(new Veteran { DefId = id, Rank = id == "ca_warden" ? 3 : 2, Path = 1 });
             GameRoot.I.Go(UiScreen.WarRun); yield return Settle(0.8f);
             yield return Roll("menu_run", 3f);
             RunProgress.Current = kept;
             GameRoot.I.Go(UiScreen.Multiplayer); yield return Settle(0.8f);
             yield return Roll("menu_online", 3f);
+            ClientSettings.Current.PlayerName = player;
             GameRoot.I.OpenManual(FactionId.Warlords, 1); yield return Settle(0.8f);
             yield return Roll("menu_manual", 3f);
         }

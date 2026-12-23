@@ -124,7 +124,7 @@ namespace RTS.Client
             yield return null;
             yield return Roll(name, seconds, t =>
             {
-                at = follow != null ? Vec2.Lerp(at, Subject(), 0.25f) : subject;
+                at = Subject();
                 Look(at, Pose.Mix(a, b, t));
                 during?.Invoke(t * seconds);
             });
@@ -166,7 +166,7 @@ namespace RTS.Client
         /// <summary>Loads a battle in which nobody does anything unless the scene says so.</summary>
         IEnumerator Load(SkirmishConfig c, bool player = false)
         {
-            Hud(false);
+            Hud(false); _raised.Clear();
             GameRoot.I.StartSkirmish(c);
             yield return null;
             while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
@@ -209,10 +209,13 @@ namespace RTS.Client
         IEnumerator Sweep()
         {
             foreach (var u in _w.Units.ToArray()) if (!u.Dead && !u.IsInside) _w.Kill(u, 0);
+            foreach (var b in _raised) if (!b.Dead) _w.Kill(b, 0);
+            _raised.Clear();
             _w.Projectiles.Clear(); _w.Fires.Clear(); _w.Field.State.Wrecks.Clear(); _w.Powers.Pending.Clear();
             _w.Events.Clear();
             yield return Settle(0.2f);
             _w.Events.Clear();
+            yield return Settle(6f);       // until the last smoke is gone
         }
 
         /// <summary>The most open and even piece of ground of this half width and height.</summary>
@@ -228,7 +231,7 @@ namespace RTS.Client
                         for (int i = -hw; i <= hw; i++)
                         {
                             int cx = x + i, cy = y + j;
-                            if (_w.Map.PassableStatic(cx, cy, mc) && _w.BuildingAtCell(cx, cy) == null && _w.Map.LevelAt(cx, cy) == level) n++;
+                            if (_w.Map.PassableStatic(cx, cy, mc) && _w.BuildingAtCell(cx, cy) == null && _w.Map.LevelAt(cx, cy) == level && !(water && _w.Map.PassableStatic(cx, cy, MoveClass.Vehicle))) n++;
                             if (_w.Map.HasOre(cx, cy)) n -= 0.6f;
                         }
                     n -= Vec2.Distance(new Vec2(x, y), new Vec2(_w.Map.Width * 0.5f, _w.Map.Height * 0.5f)) * 0.4f;
@@ -277,10 +280,24 @@ namespace RTS.Client
             return n == 0 ? sum : sum * (1f / n);
         }
 
+        readonly List<Building> _raised = new List<Building>();
+
+        /// <summary>Where a unit is drawn. The battle itself only moves on 15 times a second.</summary>
+        Vec2 Seen(Unit u) => _s.Views.Get(u.Id) is EntityView v ? Conv.ToSim(v.Go.transform.position) : u.Pos;
+
+        Vec2 Seen(List<Unit> us)
+        {
+            var sum = default(Vec2);
+            foreach (var u in us) sum += Seen(u);
+            return sum / us.Count;
+        }
+
         Building Raise(string id, int owner, Vec2 center)
         {
             var d = Catalog.Building(id);
-            return _w.SpawnBuilding(id, owner, Int2.Floor(center - new Vec2(d.Width * 0.5f, d.Height * 0.5f)));
+            var b = _w.SpawnBuilding(id, owner, Int2.Floor(center - new Vec2(d.Width * 0.5f, d.Height * 0.5f)));
+            _raised.Add(b);
+            return b;
         }
 
         void Power(int player, SupportPowerKind kind, Vec2 at)
@@ -294,6 +311,13 @@ namespace RTS.Client
             var sum = default(Vec2); int n = 0;
             foreach (var b in _w.BuildingsOf(player)) if (b.Def.Role != BuildingRole.Wall) { sum += b.Center; n++; }
             return n == 0 ? new Vec2(_w.Map.Width * 0.5f, _w.Map.Height * 0.5f) : sum * (1f / n);
+        }
+
+        /// <summary>The side from which a base is seen with the middle of the map behind it.</summary>
+        float Inward(int player)
+        {
+            var to = new Vec2(_w.Map.Width * 0.5f, _w.Map.Height * 0.5f) - Base(player);
+            return 90f - to.Angle * Mathf.Rad2Deg;
         }
 
         /// <summary>Where most is being fired right now.</summary>

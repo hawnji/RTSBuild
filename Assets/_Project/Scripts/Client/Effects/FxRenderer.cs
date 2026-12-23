@@ -352,6 +352,7 @@ namespace RTS.Client
         {
             s *= SoftBillboard;
             p -= cam.transform.forward * Mathf.Min(s * 0.8f, 2.5f);      // towards the camera, so the ground does not slice through the glow
+            p.y += s * 0.35f * Mathf.Clamp01(1f + cam.transform.forward.y / 0.7f);       // a view along the ground needs it lifted instead
             var r = cam.transform.right * s; var u = cam.transform.up * s;
             Color32 cc = c;
             int i = mb.V.Count;
