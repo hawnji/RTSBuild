@@ -22,6 +22,9 @@ namespace RTS.Client
         public float Flash;          // damage flash timer
         public float Recoil;
         public float LastHp;
+        public float Damage;         // how battered a structure looks, as last seen
+        public Transform Debris;     // rubble around a battered structure
+        public int DebrisStage;
         public float Dying;          // > 0 while playing the death sequence
         public float DeathTime;      // seconds since destruction
         public DeathStyle Death;
@@ -42,8 +45,10 @@ namespace RTS.Client
 
         static readonly MaterialPropertyBlock _mpb = new MaterialPropertyBlock();
 
-        public void SetTint(Color c)
+        /// <summary>Colours the whole model. Damage from 0 to 1 covers it with soot and holes.</summary>
+        public void SetTint(Color c, float damage = 0f)
         {
+            c.a = 1f - Mathf.Clamp01(damage);
             _mpb.SetColor("_Tint", c);
             foreach (var r in Renderers) if (r != null) r.SetPropertyBlock(_mpb);
         }
@@ -95,6 +100,14 @@ namespace RTS.Client
             _root.SetParent(parent, false);
             LocalPlayer = localPlayer;
             LocalTeam = w.TeamOf(localPlayer);
+        }
+
+        /// <summary>Shows the battlefield as one side sees it, or everything for -1.</summary>
+        public void LookThrough(int player)
+        {
+            RevealAll = player < 0;
+            if (player >= 0) LocalTeam = _w.TeamOf(player);
+            foreach (var v in Views.Values) v.EverSeen = _w.Get(v.Id) is Building b && _w.Fog.IsExplored(LocalTeam, b.Origin);
         }
 
         public EntityView Get(int id) => Views.TryGetValue(id, out var v) ? v : null;
@@ -296,7 +309,7 @@ namespace RTS.Client
                 : ud.Category == UnitCategory.Naval ? DeathStyle.Sink : DeathStyle.Wreck;
             switch (v.Death)
             {
-                case DeathStyle.Collapse: v.Dying = 2.6f; v.SetTint(new Color(0.55f, 0.5f, 0.46f)); break;
+                case DeathStyle.Collapse: v.Dying = 2.6f; v.SetTint(new Color(0.75f, 0.7f, 0.66f), 0.9f); break;
                 case DeathStyle.Fall: v.Dying = 5f; v.DeathSpin = new Vector3(Random.value < 0.5f ? -86f : 82f, v.SmoothYaw + Random.Range(-25f, 25f), 0); break;
                 case DeathStyle.Crash:
                     v.Dying = 6f; v.SetTint(new Color(0.4f, 0.36f, 0.34f));
@@ -468,11 +481,40 @@ namespace RTS.Client
             Fx.Emit(v.Go.transform.TransformPoint(top), new Vector3(0.14f, 0.45f, 0.05f), 3.2f, size, c, c.WithA(0f), false, 0.16f, 0, 0.12f, FxRenderer.Puff);
         }
 
+        /// <summary>Soot and holes grow with the damage; below half health rubble gathers around the walls.</summary>
+        void Batter(EntityView v, Building b)
+        {
+            if (!IsVisible(b) || b.IsWallLike) return;
+            v.Damage = Mathf.InverseLerp(0.8f, 0.05f, b.HpRatio);
+            int stage = b.HpRatio > 0.52f ? 0 : b.HpRatio > 0.27f ? 1 : 2;
+            if (v.DebrisStage > 0 && b.HpRatio > 0.52f && b.HpRatio < 0.56f) stage = v.DebrisStage;      // no flicker at the edge
+            if (stage == v.DebrisStage) return;
+            v.DebrisStage = stage;
+            if (v.Debris != null) { Object.Destroy(v.Debris.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(v.Debris.gameObject); v.Debris = null; }
+            if (stage == 0) return;
+            var mb = new MeshBuilder();
+            var centre = v.Go.transform.position;
+            for (int i = 0; i < (b.W + b.H) * stage; i++)
+            {
+                float h = Mathf.Repeat(Mathf.Sin(b.Id * 12.9f + i * 78.2f) * 43758.5f, 1f), k = Mathf.Repeat(h * 57.3f, 1f);
+                int side = (int)(k * 3.99f);
+                float t = h - 0.5f;
+                float x = side < 2 ? t * b.W : (side == 2 ? -0.47f : 0.47f) * b.W, z = side >= 2 ? t * b.H : (side == 0 ? -0.47f : 0.47f) * b.H;
+                var at = new Vector3(x, Conv.Ground(_w.Map, centre.x + x, centre.z + z) - centre.y, z);
+                if (!b.Def.OnWater) Scenery.Append(mb, "rubble", k, at, h * 360f, Vector3.one * (0.4f + 0.3f * k), Color.gray, Color.gray, 0.7f);
+            }
+            if (mb.V.Count == 0) return;
+            var mesh = new Mesh { name = "debris" };
+            mb.Fill(mesh);
+            var rs = new List<MeshRenderer>();
+            v.Debris = Part(v.Go.transform, "Debris", mesh, Vector3.zero, rs);
+        }
+
         void SyncEntity(Entity e, float alpha, float dt, float time)
         {
             if (!Views.TryGetValue(e.Id, out var v) || v.Owner != e.Owner || v.DefId != e.DefId)
             {
-                if (v != null) Object.Destroy(v.Go);
+                if (v != null) { if (v.Debris != null) Object.Destroy(v.Debris.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(v.Go); }
                 v = Create(e);
                 Views[e.Id] = v;
             }
@@ -502,7 +544,8 @@ namespace RTS.Client
             }
             if (e is Unit su && su.Def.Locomotor == Locomotor.Submarine && su.Submerged) tint *= 0.55f;
             else if (e is Unit st && _w.Combat.IsStealthed(st)) tint = new Color(tint.r * 0.6f, tint.g * 0.7f, tint.b * 0.9f);
-            v.SetTint(tint);
+            if (e is Building hurt && hurt.BuildUp >= 1f) Batter(v, hurt);
+            v.SetTint(tint, v.Damage);
 
             var tf = v.Go.transform;
             var target = Target(e, alpha);

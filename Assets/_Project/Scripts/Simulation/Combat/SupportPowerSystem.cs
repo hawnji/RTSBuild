@@ -217,7 +217,7 @@ namespace RTS.Sim
                     if (s.Kind == SupportPowerKind.FieldRepair)
                     {
                         _w.Spatial.BuildingsNear(s.Target, def.Radius, _blds);
-                        foreach (var b in _blds) if (_w.IsAlly(s.Owner, b.Owner)) b.Hp = Math.Min(b.MaxHp, b.Hp + b.MaxHp * 0.5f);
+                        foreach (var b in _blds) if (_w.IsAlly(s.Owner, b.Owner) && b.Def.GarrisonSlots == 0) b.Hp = Math.Min(b.MaxHp, b.Hp + b.MaxHp * 0.5f);
                     }
                     _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = s.Owner, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
                     break;
@@ -288,6 +288,7 @@ namespace RTS.Sim
                 float f = SMath.Clamp01(1f - d / radius) * 0.7f + 0.3f;
                 _w.Combat.Damage(b, damage * f, wd, sourceId, owner, 1f);
             }
+            _w.Bridges.Hit(pos, radius, damage, warhead, sourceId);
             int ir = (int)Math.Ceiling(radius);
             for (int dy = -ir; dy <= ir; dy++)
                 for (int dx = -ir; dx <= ir; dx++)

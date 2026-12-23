@@ -135,7 +135,12 @@ namespace RTS.Sim
             Deposit("deposit_veil", "Veil Deposit", DepositKind.Veil, SupportPowerKind.VeilShroud, "Violet aurite that bends light. Capture it with an engineer to unlock stealth equipment.");
 
             Buildings["civ_house"].GarrisonSlots = 4; Buildings["civ_barn"].GarrisonSlots = 5; Buildings["civ_chapel"].GarrisonSlots = 6;
+            Buildings["shelter_bunker"].GarrisonSlots = 5; Buildings["shelter_tower"].GarrisonSlots = 3; Buildings["shelter_block"].GarrisonSlots = 8;
+            foreach (var b in Buildings.Values) if (b.GarrisonSlots > 0) b.Health = ShelterHealth;
         }
+
+        /// <summary>Every building that infantry can fire out of takes the same punishment.</summary>
+        public const int ShelterHealth = 900;
 
         static void Deposit(string id, string name, DepositKind kind, SupportPowerKind power, string desc)
         {

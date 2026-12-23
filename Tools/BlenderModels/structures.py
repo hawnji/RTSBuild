@@ -4,7 +4,9 @@ radar dish and superweapon pieces are driven by the game)."""
 import math
 import random
 
-from kit import (BLINK, BOB, RECOIL, ROCK, SPIN, SPIN_X, TREAD_BOTTOM, WAVE, box, cyl, hull, mat, octo, poly_prism, sphere)
+from mathutils import Vector
+
+from kit import (BLINK, BOB, RECOIL, ROCK, SPIN, SPIN_X, TREAD_BOTTOM, WAVE, box, capsule, cyl, hull, mat, octo, poly_prism, sphere)
 from models import antenna, barrel, door, flag, foundation, mat_glow, mat_red, model, rivet_row, sandbags, window_row
 
 
@@ -873,6 +875,144 @@ def house(P, info, W, H, wall, roof, barn=False):
             cyl(0.012, 0.12, (-W * 0.45 + k * 0.17, -H * 0.45, 0.06), mat("fence", (0.55, 0.42, 0.3), 0.9), seg=5, name="fence_post")
         box((1.0, 0.012, 0.02), (-W * 0.45 + 0.43, -H * 0.45, 0.09), mat("fence", (0.55, 0.42, 0.3), 0.9), bevel=0, name="fence_rail")
     info.height = 0.9
+
+
+# ---- shelters: empty strongpoints on generated maps that infantry can occupy
+
+def bag_wall(x0, y0, x1, y1, z=0.0, rows=3, gap=0.085):
+    """Low wall of sandbags from one point to another."""
+    m = mat("sandbag", (0.62, 0.55, 0.40), 0.95)
+    m2 = mat("sandbag_dk", (0.52, 0.46, 0.33), 0.95)
+    d = Vector((x1 - x0, y1 - y0, 0))
+    n = max(1, int(d.length / gap))
+    ang = math.degrees(math.atan2(d.y, d.x))
+    for r in range(rows):
+        for k in range(n - (r % 2)):
+            p = Vector((x0, y0, 0)) + d * ((k + 0.5 + 0.5 * (r % 2)) / n)
+            box((gap * 0.95, 0.06, 0.042), (p.x, p.y, z + 0.02 + r * 0.038), m if (k + r) % 3 else m2, bevel=0.012, seg=1, rot=(0, 0, ang), name="sandbag")
+
+
+def rubble_heap(cx, cy, r, n, m, seed, z=0.0):
+    rnd = _rng(901, seed)
+    for _ in range(n):
+        a, d = rnd.random() * 6.283, r * rnd.random() ** 0.7
+        k = 0.04 + rnd.random() * 0.07
+        box((k * 1.5, k, k), (cx + math.cos(a) * d, cy + math.sin(a) * d, z + k * 0.35 + max(0.0, (r - d)) * 0.18), m, bevel=0.006, seg=1,
+            rot=(rnd.random() * 40, rnd.random() * 40, rnd.random() * 180), name="rubble")
+
+
+@model("shelter_bunker", footprint=(2, 2))
+def shelter_bunker(P, info):
+    con, old = mat("bunker_concrete", (0.56, 0.55, 0.50), 0.95), mat("bunker_stained", (0.43, 0.42, 0.37), 0.95)
+    dark = mat("slit_dark", (0.04, 0.04, 0.045), 1.0)
+    turf = mat("turf", (0.33, 0.37, 0.20), 1.0)
+    hull(octo(1.9, 1.9, 0.5), octo(1.62, 1.62, 0.42), 0.0, 0.09, material=turf, bevel=0.03, name="earth_bank")
+    hull(octo(1.46, 1.46, 0.42), octo(1.32, 1.32, 0.38), 0.03, 0.30, material=con, bevel=0.02, name="lower_wall")
+    hull(octo(1.24, 1.24, 0.36), octo(1.24, 1.24, 0.36), 0.29, 0.40, material=dark, bevel=0, name="firing_gap")
+    for k in range(8):                                                           # posts between the firing slits
+        a = math.radians(22.5 + k * 45)
+        box((0.13, 0.13, 0.13), (math.cos(a) * 0.62, math.sin(a) * 0.62, 0.345), con, bevel=0.01, rot=(0, 0, math.degrees(a)), name="post")
+    hull(octo(1.50, 1.50, 0.44), octo(1.18, 1.18, 0.36), 0.39, 0.56, material=con, bevel=0.025, name="roof_slab")
+    hull(octo(1.0, 1.0, 0.3), octo(0.8, 0.8, 0.26), 0.55, 0.60, material=turf, bevel=0.02, name="roof_turf")
+    box((0.34, 0.10, 0.30), (0, -0.72, 0.15), old, bevel=0.012, name="door_frame")
+    box((0.22, 0.03, 0.24), (0, -0.775, 0.13), mat("rust_door", (0.36, 0.24, 0.17), 0.8, 0.4), bevel=0.006, name="steel_door")
+    for x in (-0.05, 0.05):
+        box((0.02, 0.02, 0.22), (x, -0.795, 0.13), P.metal_dk, bevel=0, name="door_rib")
+    bag_wall(-0.66, -0.90, -0.24, -0.90)
+    bag_wall(0.24, -0.90, 0.66, -0.90)
+    bag_wall(-0.36, 0.30, 0.36, 0.30, z=0.57, rows=2)
+    cyl(0.055, 0.12, (0.28, -0.12, 0.65), P.metal_dk, seg=10, name="vent_pipe")
+    cyl(0.085, 0.03, (0.28, -0.12, 0.715), P.metal, seg=10, name="vent_cap")
+    rubble_heap(0.74, 0.62, 0.16, 9, old, 1)
+    flag(P, info, -0.42, -0.30, 0.56, 0.42)
+    info.height = 1.0
+
+
+@model("shelter_tower", footprint=(1, 1))
+def shelter_tower(P, info):
+    stone, dk = mat("tower_stone", (0.60, 0.57, 0.50), 0.95), mat("tower_stone_dk", (0.45, 0.42, 0.37), 0.95)
+    wood, dark = mat("tower_wood", (0.42, 0.30, 0.19), 0.9), mat("slit_dark", (0.04, 0.04, 0.045), 1.0)
+    hull(octo(0.86, 0.86, 0.14), octo(0.80, 0.80, 0.13), 0.0, 0.07, material=dk, bevel=0.012, name="footing")
+    hull(octo(0.64, 0.64, 0.10), octo(0.52, 0.52, 0.09), 0.06, 0.92, material=stone, bevel=0.012, name="shaft")
+    rnd = _rng(902, 3)
+    for k in range(16):                                                          # odd stones that stand out of the wall
+        z = 0.14 + rnd.random() * 0.7
+        half = 0.32 - 0.06 * (z - 0.06) / 0.86
+        t, side = (rnd.random() - 0.5) * 0.36, k % 4
+        p = ((t, -half), (half, t), (t, half), (-half, t))[side]
+        box((0.11, 0.022, 0.05) if side % 2 == 0 else (0.022, 0.11, 0.05), (p[0], p[1], z), dk, bevel=0.004, name="stone")
+    box((0.15, 0.03, 0.24), (0, -0.325, 0.18), wood, bevel=0.006, name="door")
+    for z in (0.5, 0.74):
+        for sx, sy in ((0, -1), (0, 1), (1, 0), (-1, 0)):
+            h = 0.325 - 0.06 * (z - 0.06) / 0.86
+            box((0.045, 0.02, 0.13) if sx == 0 else (0.02, 0.045, 0.13), (sx * h, sy * h, z), dark, bevel=0, name="loophole")
+    box((0.76, 0.76, 0.05), (0, 0, 0.945), wood, bevel=0.008, name="platform")
+    for s in (-1, 1):
+        for t in (-1, 1):
+            box((0.05, 0.05, 0.46), (s * 0.33, t * 0.33, 1.19), wood, bevel=0.006, name="roof_post")
+            capsule((s * 0.26, t * 0.26, 0.74), (s * 0.35, t * 0.35, 0.92), 0.018, wood, name="brace")
+    for x0, y0, x1, y1 in ((-0.33, -0.34, 0.33, -0.34), (-0.33, 0.34, 0.33, 0.34), (-0.34, -0.33, -0.34, 0.33), (0.34, -0.33, 0.34, 0.33)):
+        bag_wall(x0, y0, x1, y1, z=0.965, rows=4)
+    hull(octo(0.94, 0.94, 0.02), octo(0.10, 0.10, 0.02), 1.41, 1.63, material=mat("tower_roof", (0.36, 0.23, 0.18), 0.9), bevel=0.008, name="roof")
+    box((0.3, 0.014, 0.16), (0, -0.385, 1.03), P.team, bevel=0.002, name="team_banner")
+    box((0.3, 0.014, 0.16), (0, 0.385, 1.03), P.team, bevel=0.002, name="team_banner")
+    info.height = 1.7
+
+
+@model("shelter_block", footprint=(3, 2))
+def shelter_block(P, info):
+    brick, brick_dk = mat("ruin_brick", (0.52, 0.29, 0.21), 0.95), mat("ruin_brick_dk", (0.40, 0.23, 0.17), 0.95)
+    con, dark = mat("ruin_concrete", (0.52, 0.50, 0.46), 0.95), mat("slit_dark", (0.04, 0.04, 0.045), 1.0)
+    roof = mat("ruin_roof", (0.30, 0.31, 0.32), 0.9)
+    box((2.84, 1.84, 0.05), (0, 0, 0.025), con, bevel=0.01, name="floor")
+    box((2.30, 1.30, 0.66), (0, 0, 0.36), dark, bevel=0, name="inside")
+    # two storeys of piers and bands, so that the openings are real gaps in the wall
+    def wall(x0, y0, x1, y1, z0, z1, bays):
+        d = Vector((x1 - x0, y1 - y0, 0))
+        ang = math.degrees(math.atan2(d.y, d.x))
+        L = d.length
+        vertical = abs(d.y) > abs(d.x)
+        for k in range(bays + 1):
+            p = Vector((x0, y0, 0)) + d * (k / bays)
+            if vertical and k in (0, bays):
+                continue                                                         # the corner belongs to the other wall
+            box((0.15, 0.13, z1 - z0), (p.x, p.y, (z0 + z1) / 2), brick, bevel=0.006, seg=1, rot=(0, 0, ang), name="pier")
+        mid = Vector((x0, y0, 0)) + d * 0.5
+        box((L - 0.14, 0.10, 0.13), (mid.x, mid.y, z0 + 0.065), brick, bevel=0.006, seg=1, rot=(0, 0, ang), name="sill")
+        box((L - 0.14 if vertical else L + 0.16, 0.14, 0.07), (mid.x, mid.y, z1 - 0.02), con, bevel=0.008, seg=1, rot=(0, 0, ang), name="band")
+    W, D = 1.25, 0.76
+    for z0, z1 in ((0.05, 0.42), (0.42, 0.80)):
+        wall(-W, -D, W, -D, z0, z1, 6)
+        wall(-W, D, W, D, z0, z1, 6)
+        wall(-W, -D, -W, D, z0, z1, 4)
+        wall(W, -D, W, D, z0, z1, 4)
+    # half of the third storey is gone
+    wall(-W, -D, -0.2, -D, 0.80, 1.16, 3)
+    wall(-W, D, -0.2, D, 0.80, 1.16, 3)
+    wall(-W, -D, -W, D, 0.80, 1.16, 4)
+    box((1.0, 1.36, 0.34), (-0.72, 0, 0.97), dark, bevel=0, name="inside_top")
+    box((1.22, 1.68, 0.06), (-0.72, 0, 1.18), roof, bevel=0.01, name="roof")
+    box((1.36, 1.50, 0.05), (0.56, 0, 0.80), roof, bevel=0.01, name="open_floor")
+    rnd = _rng(903, 7)
+    for y in (-D, D):                                                            # broken wall ends
+        for k in range(7):
+            h = 0.30 - k * 0.04 + rnd.random() * 0.05
+            box((0.09, 0.10, h), (-0.10 + k * 0.09, y, 0.80 + h / 2), brick if k % 2 else brick_dk, bevel=0.006, name="broken")
+    for k in range(5):
+        capsule((-0.12, -0.6 + k * 0.3, 1.14), (0.02 + rnd.random() * 0.16, -0.6 + k * 0.3, 1.08 + rnd.random() * 0.12), 0.008, P.metal_dk, seg=5, name="rebar")
+    rubble_heap(0.75, 0.25, 0.36, 26, brick_dk, 2, z=0.82)
+    rubble_heap(1.30, -0.80, 0.14, 8, brick, 5)
+    rubble_heap(-1.28, 0.82, 0.12, 7, brick_dk, 6)
+    bag_wall(0.25, -0.62, 1.10, -0.62, z=0.83, rows=3)
+    bag_wall(1.12, -0.55, 1.12, 0.10, z=0.83, rows=3)
+    for x in (-0.83, 0.0, 0.83):
+        bag_wall(x - 0.17, -0.80, x + 0.17, -0.80, z=0.18, rows=2)
+    bag_wall(-0.30, -0.93, 0.30, -0.93, z=0.05, rows=2)
+    cyl(0.10, 0.62, (-0.95, 0.45, 1.50), brick, seg=12, r2=0.08, name="chimney")
+    cyl(0.095, 0.04, (-0.95, 0.45, 1.79), con, seg=12, name="chimney_rim")
+    box((0.50, 0.016, 0.22), (-0.72, -0.845, 1.00), P.team, bevel=0.002, name="team_banner")
+    box((0.50, 0.016, 0.22), (-0.72, 0.845, 1.00), P.team, bevel=0.002, name="team_banner")
+    info.height = 1.5
 
 
 @model("civ_chapel", footprint=(2, 2))

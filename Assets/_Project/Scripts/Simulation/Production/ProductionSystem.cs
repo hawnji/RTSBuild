@@ -395,6 +395,7 @@ namespace RTS.Sim
                     var t = m.Get(cx, cy);
                     if (def.OnWater) { if (t != Terrain.Water) return false; }
                     else if (t == Terrain.Water || t == Terrain.Cliff || t == Terrain.Mountain || t == Terrain.Forest || t == Terrain.Bridge || t == Terrain.Shallow) return false;
+                    if (_w.Bridges.At(cx, cy) != 0) return false;      // the bridge may be rebuilt here
                     if (_w.BuildingGrid[m.Index(cx, cy)] != 0 && _w.GetBuilding(_w.BuildingGrid[m.Index(cx, cy)]) != null) return false;
                     // Cannot place on top of enemy units; friendly units are pushed aside.
                     foreach (var u in _w.Spatial.UnitsNear(new Vec2(cx + 0.5f, cy + 0.5f), 0.7f, _w))

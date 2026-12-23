@@ -83,7 +83,7 @@ namespace RTS.Client
                 GUI.Label(new Rect(560, 9, 220, 24), "<size=13>Power " + me.PowerProduced + " / " + me.PowerConsumed + (me.LowPower ? "  <color=#ff6040>LOW</color>" : "") + "</size>", UIKit.LabelSmall);
                 if (pr.Contains(Event.current.mousePosition)) _tooltip = "<b>Power</b>\nProduced " + me.PowerProduced + ", consumed " + me.PowerConsumed + ".\nLow power slows production, disables radar and powered defenses.";
             }
-            else GUI.Label(new Rect(14, 8, 400, 26), "<b>Spectating</b>", UIKit.Label);
+            else GUI.Label(new Rect(14, 8, 400, 26), _s.Playback != null ? "<b>Replay</b>" : "<b>Spectating</b>", UIKit.Label);
 
             string title = _s.Mission != null ? _s.Mission.Title : (_s.Skirmish != null ? (MapLibrary.Find(_s.Skirmish.MapId)?.Name ?? "Skirmish") : "");
             GUI.Label(new Rect(vw * 0.5f - 200, 8, 400, 26), "<b>" + title + "</b>   " + UIKit.Time(W.Time), UIKit.CenterLabel);
@@ -383,6 +383,7 @@ namespace RTS.Client
         string AirStatus(Unit u)
         {
             if (u.InHangar) return "<color=#80ff80>In the hangar for repairs</color>";
+            if (u.CurrentOrder.Type == OrderType.AirPatrol) return u.AState == AirState.Docked ? "<color=#80d8ff>Getting ready, then back on patrol</color>" : "<color=#80d8ff>Patrolling</color>";
             if (W.GetBuilding(u.PadBuildingId) == null) return "<color=#ff8060>No airfield</color>";
             return u.AState == AirState.Docked ? "On the runway" : "Away from its airfield";
         }
@@ -413,7 +414,9 @@ namespace RTS.Client
             if (UIKit.Btn(Cell(), "Stop" + K(GameAction.Stop), UIKit.ButtonSmall)) W.Orders.Stop(ids, me.Id);
             if (UIKit.Btn(Cell(), "Guard" + K(GameAction.Guard), UIKit.ButtonSmall)) W.Orders.GuardHere(ids, me.Id);
             if (UIKit.Btn(Cell(), "Attack-Move" + K(GameAction.AttackMove), UIKit.ButtonSmall)) _s.Controller.Mode = CursorMode.AttackMove;
-            if (UIKit.Btn(Cell(), "Patrol" + K(GameAction.Patrol), UIKit.ButtonSmall)) _s.Controller.Mode = CursorMode.Patrol;
+            var pat = Cell();
+            if (UIKit.Btn(pat, "Patrol" + K(GameAction.Patrol), UIKit.ButtonSmall)) _s.Controller.Mode = CursorMode.Patrol;
+            if (pat.Contains(Event.current.mousePosition)) _tooltip = units.Exists(u => u.IsAir) ? "Aircraft circle over the place you click. Fighters shoot down enemy aircraft that come near, others attack ground targets. They fly home for ammunition and repairs and return by themselves." : "Walk between here and the place you click, and fight what comes in the way.";
             bool canDeploy = units.Exists(u => u.Def.Has(UnitAbility.DeployToHQ) || u.Passengers.Count > 0 || u.Def.Locomotor == Locomotor.Submarine);
             string deployLabel = units.Exists(u => u.Def.Has(UnitAbility.DeployToHQ)) ? "Deploy" : units.Exists(u => u.Passengers.Count > 0) ? "Unload" : units.Exists(u => u.Def.Locomotor == Locomotor.Submarine) ? "Dive/Surface" : "Deploy";
             if (UIKit.Btn(Cell(), deployLabel + K(GameAction.Deploy), UIKit.ButtonSmall, canDeploy)) W.Orders.Deploy(ids, me.Id);
@@ -462,7 +465,8 @@ namespace RTS.Client
             CountSides();
             const float RowH = 64f;
             int sides = W.Players.FindAll(p => !p.IsNeutral).Count;
-            var r = new Rect(vw - 330, TopH + 10, 320, 396 + sides * RowH);
+            var play = _s.Playback;
+            var r = new Rect(vw - 330, TopH + 10, 320, (play != null ? 460 : 396) + sides * RowH);
             GUI.Box(r, GUIContent.none, UIKit.Panel); UIKit.Block(r);
             _s.Minimap.Draw(new Rect(r.x + 10, r.y + 10, 300, 300), UIKit.Scale);
             float y = r.y + 316, x = r.x + 10;
@@ -473,6 +477,15 @@ namespace RTS.Client
             y += 36;
             if (UIKit.Btn(new Rect(x, y, 300, 30), _s.FollowAction ? "Camera follows the fighting: On" : "Camera follows the fighting: Off", _s.FollowAction ? UIKit.TabOn : UIKit.ButtonSmall)) _s.FollowAction = !_s.FollowAction;
             y += 38;
+            if (play != null)
+            {
+                bool fog = W.Fog.Enabled;
+                var eyes = W.GetPlayer(_s.ViewPlayer);
+                if (UIKit.Btn(new Rect(x, y - 2, 300, 30), !fog ? "View: everything (no fog in this battle)" : eyes == null ? "View: everything" : "View: what " + eyes.Name + " saw", eyes != null ? UIKit.TabOn : UIKit.ButtonSmall, fog)) _s.CycleView();
+                UIKit.ProgressBar(new Rect(x, y + 36, 300, 6), Mathf.Clamp01(W.Tick / Mathf.Max(1f, play.Replay.EndTick)), UIKit.Accent);
+                GUI.Label(new Rect(x, y + 42, 300, 18), "<size=11>" + UIKit.Time(W.Time) + " of " + UIKit.Time(play.Replay.Seconds) + "</size>", UIKit.LabelSmall);
+                y += 64;
+            }
             foreach (var p in W.Players)
             {
                 if (p.IsNeutral) continue;
@@ -482,7 +495,7 @@ namespace RTS.Client
                 UIKit.Fill(new Rect(x, y, 6, RowH - 4), Palette.ForPlayer(p));
                 string state = p.Defeated ? " <color=#ff6060>DEFEATED</color>" : $"  <size=11><color=#a0a0a0>Team {p.Team + 1}</color></size>";
                 GUI.Label(new Rect(x + 12, y + 2, 286, 20), $"<size=13><b>{p.Name}</b></size>{state}", UIKit.LabelSmall);
-                GUI.Label(new Rect(x + 12, y + 20, 286, 20), $"<size=11><color=#c0c4c8>Intelligence {p.Difficulty}, building {p.BuildDifficulty}</color></size>", UIKit.LabelSmall);
+                GUI.Label(new Rect(x + 12, y + 20, 286, 20), p.IsAI ? $"<size=11><color=#c0c4c8>Intelligence {p.Difficulty}, building {p.BuildDifficulty}</color></size>" : "<size=11><color=#c0c4c8>Commanded by a person</color></size>", UIKit.LabelSmall);
                 GUI.Label(new Rect(x + 12, y + 37, 286, 20), $"<size=11>{UIKit.Money(p.Credits)}   Army {n.Units} ({UIKit.Money(n.Army)})   Base {n.Structures}   Kills {p.Stats.UnitsKilled + p.Stats.BuildingsKilled}</size>", UIKit.LabelSmall);
                 if (row.Contains(Event.current.mousePosition)) _tooltip = "<b>" + p.Name + "</b>\nClick to look at this base.";
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none)) { _s.FollowAction = false; _s.Cam.LookAt(BaseCenter(p)); }

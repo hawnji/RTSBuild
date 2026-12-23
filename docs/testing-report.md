@@ -44,6 +44,7 @@ AI exceptions are caught and reported.
 | `determinism` | Two 15-minute matches with the same seed must end in identical states |
 | `net` | Whole online matches between simulated PCs that run the shipped network code over a fake network with delay and jitter (and once over real sockets): 1v1, 2v2, free for all, computers in seats. Every step must be identical on every PC. Also quitting, lost connections, a frozen PC, a leaving host, pauses, lobby rules, forged and damaged messages, a PC that computes something else, and a rematch |
 | `service` | Engineers repair nine kinds of structure from eight directions; vehicles of all sizes drive onto a repair pad, are repaired and leave; six tanks take turns; two aircraft for each airfield, parking, landing, hangar repairs, losing or selling an airfield; helicopter duels; the *Full RTS* rule |
+| `frontline` | Every shelter fills up, fires, is not repaired by anyone and lets everybody out; shelters on 60 generated maps; bridges fall to aimed fire only, are rebuilt by engineers and by computer players, and stay up in the campaign; air patrols circle, fight, rearm and return; recorded battles (new and loaded) play back to the identical state |
 | `data` | Every weapon reference resolves, health is positive, mission maps exist |
 | `maps` | Ore available within 12 and 20 cells of every start position |
 | `balance`, `slots`, `units` | Faction win rates with sides swapped, start-position bias, and a stat table of every unit |

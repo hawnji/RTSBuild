@@ -7,7 +7,7 @@ using FogMode = RTS.Sim.FogMode;
 
 namespace RTS.Client
 {
-    public enum UiScreen { MainMenu, Campaign, Briefing, Skirmish, Load, Save, Options, Credits, InGame, Paused, Results, Loading, Encyclopedia, Multiplayer, WarRun }
+    public enum UiScreen { MainMenu, Campaign, Briefing, Skirmish, Load, Save, Options, Credits, InGame, Paused, Results, Loading, Encyclopedia, Multiplayer, WarRun, Replays }
 
     /// <summary>All front-end and overlay menus (IMGUI). Navigation state lives in GameRoot.</summary>
     public partial class Menus
@@ -54,13 +54,14 @@ namespace RTS.Client
             var titleStyle = new GUIStyle(UIKit.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 64 };
             UIKit.Shadowed(new Rect(70, 90, 800, 80), "AURITE FRONT", titleStyle);
             GUI.Label(new Rect(76, 165, 600, 30), "<size=20><color=#c0c4c8>War for Veldmark</color></size>", UIKit.Label);
-            float y = 260, w = 380, gap = 12, h = Mathf.Min(52f, (vh - y - 50) / 10f - gap);
+            float y = 260, w = 380, gap = 12, h = Mathf.Min(52f, (vh - y - 50) / 11f - gap);
             if (UIKit.Btn(new Rect(70, y, w, h), "Campaign", UIKit.ButtonBig)) _root.Go(UiScreen.Campaign); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "War Run", UIKit.ButtonBig)) _root.Go(UiScreen.WarRun); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Skirmish", UIKit.ButtonBig)) OpenSkirmish(false); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Multiplayer", UIKit.ButtonBig)) _root.Go(UiScreen.Multiplayer); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Watch AI Battle", UIKit.ButtonBig)) OpenSkirmish(true); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Load Game", UIKit.ButtonBig)) { ReturnFromLoad = UiScreen.MainMenu; _root.Go(UiScreen.Load); } y += h + gap;
+            if (UIKit.Btn(new Rect(70, y, w, h), "Replays", UIKit.ButtonBig)) { _replays = null; _root.Go(UiScreen.Replays); } y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Field Manual", UIKit.ButtonBig)) _root.Go(UiScreen.Encyclopedia); y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Options", UIKit.ButtonBig)) { ReturnFromOptions = UiScreen.MainMenu; _root.Go(UiScreen.Options); } y += h + gap;
             if (UIKit.Btn(new Rect(70, y, w, h), "Credits", UIKit.ButtonBig)) _root.Go(UiScreen.Credits); y += h + gap;
@@ -388,6 +389,38 @@ namespace RTS.Client
             DrawStatus();
         }
 
+        List<KeyValuePair<string, Replay>> _replays;
+
+        /// <summary>The battles that were recorded, newest first.</summary>
+        public void ReplayScreen()
+        {
+            Backdrop(0.72f);
+            var r = Center(1000, 740);
+            GUI.Box(r, GUIContent.none, UIKit.Panel);
+            GUI.Label(new Rect(r.x + 24, r.y + 16, 600, 40), "REPLAYS", UIKit.Header);
+            GUI.Label(new Rect(r.x + 26, r.y + 58, r.width - 50, 24), "<size=13><color=#a0a0a0>Every skirmish, online battle and War Run battle is recorded by itself. The last twenty are kept.</color></size>", UIKit.LabelSmall);
+            if (_replays == null) _replays = ReplayStore.List();
+            var la = new Rect(r.x + 24, r.y + 90, r.width - 48, r.height - 180);
+            GUI.Box(la, GUIContent.none, UIKit.PanelDark);
+            _scroll = GUI.BeginScrollView(la, _scroll, new Rect(0, 0, la.width - 20, Mathf.Max(la.height, _replays.Count * 64 + 10)));
+            if (_replays.Count == 0) GUI.Label(new Rect(10, 10, 600, 30), "No battles recorded yet.", UIKit.Label);
+            float y = 6; string gone = null;
+            foreach (var kv in _replays)
+            {
+                var m = kv.Value;
+                bool fits = m.Build == GameRoot.BuildId;
+                var row = new Rect(6, y, la.width - 150, 58);
+                string note = fits ? "" : "   <color=#ff9060>from another version of the game, cannot be played</color>";
+                if (UIKit.Btn(row, $"<b>{m.Title}</b>\n<size=12><color=#a0a0a0>{m.SavedAt}   length {UIKit.Time(m.Seconds)}{note}</color></size>", UIKit.ListItem, fits)) _root.WatchFile(kv.Key);
+                if (UIKit.Btn(new Rect(row.xMax + 6, y + 12, 100, 34), "Delete", UIKit.ButtonSmall)) gone = kv.Key;
+                y += 64;
+            }
+            GUI.EndScrollView();
+            if (gone != null) { ReplayStore.Delete(gone); _replays = null; Status("Replay deleted."); }
+            if (UIKit.Btn(new Rect(r.x + 24, r.yMax - 70, 200, 48), "Back", UIKit.ButtonBig)) _root.Go(UiScreen.MainMenu);
+            DrawStatus();
+        }
+
         public void SaveScreen()
         {
             Backdrop(0.72f);
@@ -649,7 +682,7 @@ namespace RTS.Client
             GUI.Label(new Rect(r.x, r.y + 16, r.width, 40), "PAUSED", new GUIStyle(UIKit.Header) { alignment = TextAnchor.MiddleCenter });
             float y = r.y + 76, w = r.width - 60, x = r.x + 30;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Resume", UIKit.ButtonBig)) _root.Resume(); y += 58;
-            bool canSave = !s.W.Cinematic && !s.Ended;
+            bool canSave = !s.W.Cinematic && !s.Ended && s.Playback == null;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Save Game", UIKit.ButtonBig, canSave)) { _saveName = s.Mission != null ? s.Mission.Title : "Skirmish"; _root.Go(UiScreen.Save); } y += 58;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Load Game", UIKit.ButtonBig)) { ReturnFromLoad = UiScreen.Paused; _root.Go(UiScreen.Load); } y += 58;
             if (UIKit.Btn(new Rect(x, y, w, 48), "Options", UIKit.ButtonBig)) { ReturnFromOptions = UiScreen.Paused; _root.Go(UiScreen.Options); } y += 58;
@@ -665,7 +698,7 @@ namespace RTS.Client
             var r = Center(1100, 760);
             GUI.Box(r, GUIContent.none, UIKit.Panel);
             bool win = s.Result > 0;
-            string title = s.Spectator ? "BATTLE OVER" : win ? "VICTORY" : "DEFEAT";
+            string title = s.Playback != null ? "END OF REPLAY" : s.Spectator ? "BATTLE OVER" : win ? "VICTORY" : "DEFEAT";
             GUI.Label(new Rect(r.x, r.y + 20, r.width, 70), title, new GUIStyle(UIKit.Title) { normal = { textColor = s.Spectator ? UIKit.Accent : win ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.4f, 0.3f) } });
             string text = s.Mission != null ? (win ? s.Mission.VictoryText : (s.ResultText ?? s.Mission.DefeatText)) : s.Spectator ? s.WinnerText() : s.W.Horde.Active ? (win ? "You held out against all " + s.W.Settings.Waves + " waves." : "You fell in wave " + s.W.Field.State.Wave + " of " + s.W.Settings.Waves + ".") : (win ? "The enemy has been defeated." : "Your forces have been destroyed.");
             GUI.Label(new Rect(r.x + 40, r.y + 100, r.width - 80, 80), "<size=17>" + text + "</size>", UIKit.CenterLabel);
@@ -704,9 +737,10 @@ namespace RTS.Client
             {
                 if (s.Net != null) NetResults(s, new Rect(r.xMax - 300, by, 260, 50));
                 else if (_root.InRun) { if (UIKit.Btn(new Rect(r.xMax - 300, by, 260, 50), "Continue War Run", UIKit.ButtonBig)) { _root.QuitToMenu(false); _root.Go(UiScreen.WarRun); } }
-                else if (_root.CanRestart && UIKit.Btn(new Rect(r.xMax - 300, by, 260, 50), "Play Again", UIKit.ButtonBig)) _root.Restart();
+                else if (_root.CanRestart && UIKit.Btn(new Rect(r.xMax - 300, by, 260, 50), s.Playback != null ? "Watch Again" : "Play Again", UIKit.ButtonBig)) _root.Restart();
                 if (UIKit.Btn(new Rect(r.x + 40, by, 240, 50), "Main Menu", UIKit.ButtonBig)) _root.QuitToMenu();
             }
+            if (s.Net == null && s.Playback == null && s.Mission == null && _root.LastRecording != null && UIKit.Btn(new Rect(r.x + 560, by, 220, 50), "Watch Replay", UIKit.ButtonBig)) _root.Watch(_root.LastRecording);
             if (UIKit.Btn(new Rect(r.x + 300, by, 240, 50), "View Battlefield", UIKit.ButtonBig)) _root.ViewBattlefield();
         }
 

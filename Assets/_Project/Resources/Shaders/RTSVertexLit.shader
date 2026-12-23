@@ -87,13 +87,34 @@ Shader "RTS/VertexLit"
                     gloss = saturate(0.55 + (big.b - 0.5) * 1.4);
                 }
 
+                // The tint's alpha tells how whole a structure is: soot spreads and holes open as it goes down.
+                float hurt = 1 - tint.a, ember = 0;
+                if (hurt > 0.01)
+                {
+                    float3 bn = abs(i.on);
+                    float2 buv = bn.y > max(bn.x, bn.z) ? i.opos.xz : (bn.x > bn.z ? i.opos.zy : i.opos.xy);
+                    float4 patchy = RtsNoise(buv * 0.34 + 0.37);
+                    float4 rough = RtsNoise(buv * 1.9 + 0.71);
+                    float m = patchy.g * 0.62 + rough.r * 0.38;
+                    float edge = lerp(0.72, 0.40, saturate(hurt));
+                    float soot = smoothstep(edge - 0.10, edge + 0.08, m);
+                    float hole = smoothstep(edge + 0.10, edge + 0.125, m) * step(0.3, hurt);
+                    float rim = smoothstep(edge + 0.06, edge + 0.095, m) * (1 - hole) * step(0.3, hurt);
+                    c *= 1 - 0.22 * hurt;
+                    c = lerp(c, float3(0.022, 0.019, 0.017) * (0.6 + rough.b), soot * 0.82);
+                    c = lerp(c, float3(0.20, 0.155, 0.115) * (0.6 + rough.g * 0.8), rim * 0.6);
+                    c = lerp(c, float3(0.004, 0.0035, 0.003), hole);
+                    gloss *= 1 - soot * 0.9;
+                    ember = hole * smoothstep(0.6, 0.85, hurt) * smoothstep(0.45, 0.8, rough.b + 0.12 * sin(_Time.y * 5 + i.wpos.x * 3 + i.wpos.z * 4));
+                }
+
                 float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));
                 float lam = saturate(dot(n, L));
                 float sun = RtsSunlight(i.wpos);
                 float3 lit = c * (RtsAmbient(n) + _RTSSunLin.rgb * lam * sun);
                 // Vertex alpha below 1 marks self-lit parts (lights, glowing panels) in imported models.
                 float glow = (1 - i.color.a) * 6 * _VertexGlow;
-                lit += c * (_Emission + glow);
+                lit += c * (_Emission + glow) + float3(1.3, 0.33, 0.05) * ember;
                 if (_Spec > 0 || _Rim > 0)
                 {
                     float3 V = RtsViewDir(i.wpos);
@@ -202,7 +223,7 @@ Shader "RTS/VertexLit"
                 float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));
                 float lam = saturate(dot(n, L));
                 float3 amb = _RTSAmbient.rgb + max(0, n.y) * 0.08;
-                float3 c = i.color.rgb * tint.rgb;
+                float3 c = i.color.rgb * tint.rgb * lerp(0.45, 1, tint.a);
                 // Vertex alpha below 1 marks self-lit parts (lights, glowing panels) in imported models.
                 float glow = (1 - i.color.a) * 4 * _VertexGlow;
                 float3 lit = c * (amb + _RTSSun.rgb * lam) + c * (_Emission + glow);

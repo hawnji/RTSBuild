@@ -56,6 +56,9 @@ namespace RTS.Sim
         public readonly List<IAIController> AIs = new List<IAIController>();
         public readonly Dictionary<int, TeamBlackboard> TeamBoards = new Dictionary<int, TeamBlackboard>();    // AI teammates' shared plans
         public MissionRunner Mission;
+        public BridgeSystem Bridges;
+        /// <summary>Keeps every order for playback, or null.</summary>
+        public Replay Recorder;
 
         public World(MapData map, GameSettings settings)
         {
@@ -66,6 +69,7 @@ namespace RTS.Sim
             BuildingGrid = new int[map.Width * map.Height];
             Spatial = new SpatialGrid(map.Width, map.Height, 4);
             Pathfinder = new Pathfinder(this);
+            Bridges = new BridgeSystem(this);
             Fog = new FogOfWar(this);
             Combat = new CombatSystem(this);
             Movement = new MovementSystem(this);
@@ -263,7 +267,7 @@ namespace RTS.Sim
             if (e is Building b)
             {
                 RemoveBuildingFootprint(b);
-                if (b.Garrison.Count > 0) Garrisons.Evacuate(b, 0.5f);
+                if (b.Garrison.Count > 0) Garrisons.Evacuate(b);
                 if (victimOwner != null) victimOwner.Stats.BuildingsLost++;
                 Service.Disband(b);
                 Emit(new SimEvent { Type = SimEventType.BuildingDestroyed, Player = e.Owner, EntityId = e.Id, Pos = b.Center, Text = b.DefId, Value = Math.Max(b.W, b.H) });
@@ -361,6 +365,12 @@ namespace RTS.Sim
 
         // ------------------------------------------------------------------ Main loop
         public void Step()
+        {
+            Advance();
+            Recorder?.Stepped(this);
+        }
+
+        void Advance()
         {
             if (GameOver && Mission == null) { Tick++; Time += Dt; FlushDead(); return; }
             Tick++;

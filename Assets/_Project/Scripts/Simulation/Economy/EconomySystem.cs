@@ -116,7 +116,7 @@ namespace RTS.Sim
 
         void RepairTick(Building b, Player p, float dt)
         {
-            if (b.Hp >= b.MaxHp) { b.Repairing = false; return; }
+            if (b.Hp >= b.MaxHp || b.Def.GarrisonSlots > 0) { b.Repairing = false; return; }
             // Full repair costs 25% of the structure's price, over ~20 seconds per 1000 hp.
             float hpPerSec = Math.Max(40f, b.MaxHp / 20f);
             float hp = hpPerSec * dt;

@@ -143,6 +143,7 @@ namespace RTS.Sim
                 case OrderType.Patrol: Patrol(u); break;
                 case OrderType.Attack: AttackTarget(u, o.TargetId, true); break;
                 case OrderType.ForceFireGround:
+                    if (_w.Bridges.BrokenAt(o.Pos)) { _w.Movement.Stop(u); Complete(u); break; }     // the bridge is down
                     if (_w.Combat.EngageGround(u, o.Pos)) _w.Movement.Stop(u);
                     else if (!u.Moving) _w.Movement.RequestMove(u, o.Pos);
                     break;
@@ -156,6 +157,7 @@ namespace RTS.Sim
                 case OrderType.Demolish: AttackTarget(u, o.TargetId, true); break;
                 case OrderType.Garrison: Garrison(u, o.TargetId); break;
                 case OrderType.UseAbility: UseAbility(u); break;
+                case OrderType.RepairBridge: RepairBridge(u); break;
                 default: Complete(u); break;
             }
         }
@@ -454,7 +456,7 @@ namespace RTS.Sim
             Building best = null; float bd = 7f;
             foreach (var b in _w.Buildings)
             {
-                if (b.Dead || b.Selling || b.BuildUp < 1f || b.Hp >= b.MaxHp || !_w.IsAlly(b.Owner, u.Owner)) continue;
+                if (b.Dead || b.Selling || b.BuildUp < 1f || b.Hp >= b.MaxHp || b.Def.GarrisonSlots > 0 || !_w.IsAlly(b.Owner, u.Owner)) continue;
                 float d = b.DistanceTo(u.Pos);
                 if (d < bd) { bd = d; best = b; }
             }
@@ -467,7 +469,7 @@ namespace RTS.Sim
         {
             var b = _w.GetBuilding(buildingId);
             if (b == null || !u.Def.Has(UnitAbility.CaptureRepair)) { Complete(u); return; }
-            if (_w.IsAlly(b.Owner, u.Owner) && b.Hp >= b.MaxHp) { if (u.Moving) _w.Movement.Stop(u); Complete(u); return; }
+            if (_w.IsAlly(b.Owner, u.Owner) && (b.Hp >= b.MaxHp || b.Def.GarrisonSlots > 0)) { if (u.Moving) _w.Movement.Stop(u); Complete(u); return; }
             if (b.DistanceTo(u.Pos) <= ArmsReach)
             {
                 var me = _w.GetPlayer(u.Owner);
@@ -500,6 +502,21 @@ namespace RTS.Sim
             if (!u.Moving || (_w.Tick + u.Id) % 30 == 0) _w.Movement.RequestMove(u, NearestPointOn(b, u.Pos));
         }
 
+        void RepairBridge(Unit u)
+        {
+            var o = u.CurrentOrder;
+            if (!_w.Bridges.NeedsWork(o.TargetId)) { _w.Movement.Stop(u); Complete(u); return; }
+            // Not from on top of it, or the last stretch would be built under their own feet.
+            if (_w.Bridges.At(u.Pos) == 0 && _w.Bridges.InReach(o.TargetId, u.Pos, out var at))
+            {
+                if (u.Moving) _w.Movement.Stop(u);
+                u.Facing = SMath.RotateTowards(u.Facing, (at - u.Pos).Angle, u.Def.TurnRate * World.Dt);
+                if (_w.Bridges.Work(o.TargetId, u, at)) Complete(u);
+                return;
+            }
+            if (!u.Moving || (_w.Tick + u.Id) % 45 == 0) _w.Movement.RequestMove(u, o.Pos);
+        }
+
         void RepairAtDepot(Unit u, int depotId)
         {
             var d = _w.GetBuilding(depotId);
@@ -524,13 +541,16 @@ namespace RTS.Sim
             if (u.AState == AirState.Docked)
             {
                 Rearm(u);
-                bool sortie = o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard;
-                bool go = !_w.Field.Storm && sortie && (!needsAmmo || o.Type == OrderType.Move);
+                bool sortie = o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard
+                    || o.Type == OrderType.ForceFireGround || o.Type == OrderType.AirPatrol;
+                // A patrol only leaves in full order: it is meant to go on for a long time.
+                bool ready = o.Type == OrderType.AirPatrol ? u.Ammo >= u.Def.Ammo && u.Hp >= u.MaxHp : !needsAmmo || o.Type == OrderType.Move;
+                bool go = !_w.Field.Storm && sortie && ready;
                 if (_w.Service.ServiceAircraft(u, go)) return;
                 if (_w.Field.Storm) return;     // nothing takes off in a storm
-                if (o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard)
+                if (sortie)
                 {
-                    if (!needsAmmo || o.Type == OrderType.Move) { u.AState = AirState.TakingOff; if (o.Type == OrderType.Move || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol) _w.Movement.RequestMove(u, o.Pos); }
+                    if (ready) { u.AState = AirState.TakingOff; if (o.Type != OrderType.Attack && o.Type != OrderType.Guard) _w.Movement.RequestMove(u, o.Pos); }
                 }
                 else if (o.Type != OrderType.None && o.Type != OrderType.Rearm) Complete(u);
                 return;
@@ -581,6 +601,8 @@ namespace RTS.Sim
                         }
                     }
                     break;
+                case OrderType.AirPatrol: AirPatrol(u); break;
+                case OrderType.ForceFireGround: BombGround(u, o.Pos); break;
                 case OrderType.Unload: Unload(u); break;
                 case OrderType.UseAbility: UseAbility(u); break;
                 case OrderType.Rearm: ReturnToPad(u); break;
@@ -600,6 +622,62 @@ namespace RTS.Sim
                     break;
                 default: Complete(u); break;
             }
+        }
+
+        public const float PatrolRadius = 4.5f, PatrolReach = 11f;
+
+        /// <summary>
+        /// Circles over a place. Aircraft that can fight others take on enemy aircraft near it and leave the ground alone, the
+        /// rest attack ground targets there. They go home to rearm or for repairs and come back by themselves.
+        /// </summary>
+        void AirPatrol(Unit u)
+        {
+            var o = u.CurrentOrder;
+            if ((u.HpRatio < 0.45f || u.AState == AirState.Landing) && HasPadAvailable(u)) { u.TargetId = 0; ReturnToPad(u); return; }
+            if (u.IsArmed && u.Stance != Stance.HoldFire)
+            {
+                int team = _w.TeamOf(u.Owner);
+                bool fighter = (_w.Combat.TargetMask(u) & TargetLayer.Air) != 0;
+                var t = _w.Get(u.TargetId);
+                if (t != null && (!_w.Combat.CanTarget(u, t) || !_w.Combat.VisibleTo(t, team) || Vec2.Distance(t.Pos, o.Pos) > PatrolReach + 4f || fighter && t.Layer != TargetLayer.Air)) t = null;
+                if (t == null && (_w.Tick + u.Id) % 5 == 0)
+                {
+                    if (!fighter) t = _w.Combat.FindTarget(u, o.Pos, PatrolReach - 2f);
+                    else
+                    {
+                        float best = float.MaxValue;
+                        foreach (var e in _w.Units)
+                        {
+                            if (e.Dead || !e.IsAir || e.Layer != TargetLayer.Air || !_w.IsEnemy(u.Owner, e.Owner) || Vec2.Distance(e.Pos, o.Pos) > PatrolReach) continue;
+                            float d = Vec2.Distance(e.Pos, u.Pos);
+                            if (d < best && _w.Combat.CanTarget(u, e) && _w.Combat.VisibleTo(e, team)) { best = d; t = e; }
+                        }
+                    }
+                }
+                u.TargetId = t?.Id ?? 0;
+                if (t != null) { AirEngage(u, t); return; }
+            }
+            // Always heads for a point further along the circle.
+            var from = u.Pos - o.Pos;
+            float angle = from.SqrLength < 0.5f ? u.Id : from.Angle;
+            var next = o.Pos + Vec2.FromAngle(angle + 0.9f) * PatrolRadius;
+            next = new Vec2(SMath.Clamp(next.X, 1f, _w.Map.Width - 1f), SMath.Clamp(next.Y, 1f, _w.Map.Height - 1f));
+            if (from.Length > PatrolRadius * 2.5f) next = o.Pos;
+            if (!u.Moving || (_w.Tick + u.Id) % 8 == 0) _w.Movement.RequestMove(u, next);
+        }
+
+        /// <summary>Attacks a place on the ground. A bridge is finished when it is down.</summary>
+        void BombGround(Unit u, Vec2 pos)
+        {
+            if (_w.Bridges.BrokenAt(pos)) { Complete(u); return; }
+            if (u.Def.Locomotor == Locomotor.Air)
+            {
+                _w.Movement.RequestMove(u, pos);
+                u.MoveGoal = pos; u.Moving = true;
+                _w.Combat.EngageGround(u, pos, false);
+            }
+            else if (_w.Combat.EngageGround(u, pos)) u.Moving = false;
+            else if (!u.Moving || (_w.Tick + u.Id) % 15 == 0) _w.Movement.RequestMove(u, pos);
         }
 
         void AirEngage(Unit u, Entity t)

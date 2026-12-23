@@ -72,8 +72,8 @@ namespace RTS.Client
             // terrain can change (rubble, destroyed bridges): cheap hash check
             int hsh = 0; for (int i = 0; i < _w.Map.Cells.Length; i += 7) hsh = hsh * 31 + (int)_w.Map.Cells[i];
             if (hsh != _baseHash) { _baseHash = hsh; RebuildBase(); }
-            int team = _w.TeamOf(_s.LocalPlayer);
-            bool fog = _w.Fog.Enabled && !_s.Spectator;
+            int team = _w.TeamOf(_s.Spectator && _s.ViewPlayer >= 0 ? _s.ViewPlayer : _s.LocalPlayer);
+            bool fog = _w.Fog.Enabled && (!_s.Spectator || _s.ViewPlayer >= 0);
             for (int i = 0; i < _px.Length; i++)
             {
                 var c = _base[i];

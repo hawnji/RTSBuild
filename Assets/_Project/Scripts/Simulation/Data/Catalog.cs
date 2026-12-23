@@ -220,7 +220,7 @@ namespace RTS.Sim
             U("ca_bulwark", "Bulwark Trooper", F, I, Locomotor.Foot, 285, 9, 225, ArmorType.HeavyInfantry, 1.15f, 6f, R.Barracks, 1, "inf_heavy", "Armored heavy infantry with a suppressive repeater. Can engage aircraft.", "hmg_ca").Hotkey = "B";
             U("ca_lancer", "Lancer", F, I, Locomotor.Foot, 270, 9, 110, ArmorType.Infantry, 1.3f, 6.5f, R.Barracks, 1, "inf_at", "Anti-armor specialist firing guided rockets at vehicles and aircraft.", "atrocket_ca").Hotkey = "L";
             U("ca_skyguard", "Skyguard", F, I, Locomotor.Foot, 350, 10, 100, ArmorType.Infantry, 1.3f, 8f, R.Barracks, 2, "inf_aa", "Shoulder-launched surface-to-air missiles.", "aamissile_inf_ca").Req(R.Radar).Hotkey = "K";
-            U("ca_engineer", "Field Engineer", F, I, Locomotor.Foot, 500, 12, 80, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
+            U("ca_engineer", "Field Engineer", F, I, Locomotor.Foot, 500, 12, 80, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself. Can rebuild bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("ca_corpsman", "Corpsman", F, I, Locomotor.Foot, 400, 10, 100, ArmorType.Infantry, 1.4f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 12;
             U("ca_scorcher", "Scorcher", F, I, Locomotor.Foot, 335, 10, 130, ArmorType.HeavyInfantry, 1.2f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Close-range incendiary projector that clears entrenched infantry.", "flamer_ca");
             U("ca_marksman", "Marksman", F, I, Locomotor.Foot, 650, 14, 90, ArmorType.Infantry, 1.25f, 10f, R.AdvancedBarracks, 2, "inf_sniper", "Long-range precision rifle eliminates infantry in a single shot. Hidden while stationary.", "sniper_ca").Ab(UnitAbility.Stealth).Hotkey = "M";
@@ -271,7 +271,7 @@ namespace RTS.Sim
             U("id_ironclad", "Ironclad Gunner", F, I, Locomotor.Foot, 300, 8, 240, ArmorType.HeavyInfantry, 1.0f, 5.5f, R.Barracks, 1, "inf_heavy", "Plate-armored gunner with a chaingun. Slow but tough.", "hmg_id").Hotkey = "B";
             U("id_breacher", "Breacher", F, I, Locomotor.Foot, 265, 8, 110, ArmorType.Infantry, 1.3f, 6f, R.Barracks, 1, "inf_at", "RPG-armed anti-vehicle infantry.", "atrocket_id").Hotkey = "L";
             U("id_skyburst", "Skyburst Trooper", F, I, Locomotor.Foot, 280, 8, 110, ArmorType.Infantry, 1.3f, 7f, R.Barracks, 2, "inf_aa", "Fires airburst flak rounds at aircraft.", "flak_inf_id").Req(R.Radar).Hotkey = "K";
-            U("id_sapper", "Combat Sapper", F, I, Locomotor.Foot, 450, 11, 90, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
+            U("id_sapper", "Combat Sapper", F, I, Locomotor.Foot, 450, 11, 90, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself. Can rebuild bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("id_surgeon", "Field Surgeon", F, I, Locomotor.Foot, 350, 9, 110, ArmorType.Infantry, 1.35f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 10;
             U("id_pyre", "Pyre Trooper", F, I, Locomotor.Foot, 325, 9, 150, ArmorType.HeavyInfantry, 1.15f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Flamethrower trooper in a heat suit.", "flamer_id");
             U("id_hunter", "Hunter", F, I, Locomotor.Foot, 600, 13, 95, ArmorType.Infantry, 1.25f, 9.5f, R.AdvancedBarracks, 2, "inf_sniper", "Camouflaged sniper. Hidden while stationary.", "sniper_id").Ab(UnitAbility.Stealth).Hotkey = "M";
@@ -407,6 +407,11 @@ namespace RTS.Sim
             var relay = B("tech_relay", "Comms Relay", F, R.TechStructure, 0, 0, 700, 2, 2, 0, 0, "Capture to reveal a wide area."); relay.Buildable = false; relay.RevealRadius = 12; relay.Model = "tech_relay";
             var depot = B("tech_depot", "Supply Depot", F, R.TechStructure, 0, 0, 1000, 3, 2, 0, 0, "Mission objective storage facility."); depot.Buildable = false; depot.Model = "tech_depot";
             var bunker = B("civ_bunker", "Old Fortification", F, R.Defense, 0, 0, 900, 1, 1, 0, 0, "Abandoned fortification manned by militia."); bunker.Buildable = false; bunker.Capturable = false; bunker.Weapons.Add("civ_militia"); bunker.Model = "mgbunker";
+            // Shelters: infantry fires out of them. All alike in strength, and nobody can repair them.
+            foreach (var (id, name, w, h, text) in new[] { ("shelter_bunker", "Abandoned Bunker", 2, 2, "Concrete bunker with firing slits."), ("shelter_tower", "Old Watchtower", 1, 1, "Fortified lookout."), ("shelter_block", "Ruined Factory Hall", 3, 2, "Brick ruin with sandbagged windows.") })
+            {
+                var s = B(id, name, F, R.Civilian, 0, 0, 1, w, h, 0, 0, text + " Send infantry inside to fire out of it. It cannot be repaired, and when it falls everyone has to get out."); s.Buildable = false; s.Capturable = false; s.Model = id;
+            }
             // Civilians as units
             var civ = U("civ_militia", "Militia", F, UnitCategory.Infantry, Locomotor.Foot, 0, 0, 80, ArmorType.Infantry, 1.3f, 5f, R.Civilian, 0, "inf_rifle", "Local militia.", "civ_militia");
             civ.Prerequisites.Clear();

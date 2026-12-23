@@ -276,14 +276,14 @@ namespace RTS.Sim
             return inRange;
         }
 
-        public bool EngageGround(Entity shooter, Vec2 pos)
+        public bool EngageGround(Entity shooter, Vec2 pos, bool turn = true)
         {
             bool inRange = false;
             float d = Vec2.Distance(shooter.Pos, pos);
             float desired = (pos - shooter.Pos).Angle;
             bool turreted = IsTurreted(shooter);
             if (turreted) shooter.TurretFacing = SMath.RotateTowards(shooter.TurretFacing, desired, 4.5f * World.Dt);
-            else if (shooter is Unit u) { u.Facing = SMath.RotateTowards(u.Facing, desired, u.Def.TurnRate * World.Dt); u.TurretFacing = u.Facing; }
+            else if (turn && shooter is Unit u) { u.Facing = SMath.RotateTowards(u.Facing, desired, u.Def.TurnRate * World.Dt); u.TurretFacing = u.Facing; }
             float facing = turreted ? shooter.TurretFacing : shooter.Facing;
             foreach (var ws in shooter.Weapons)
             {
@@ -421,6 +421,7 @@ namespace RTS.Sim
                     case ProjectileKind.Rail:
                         if (target != null && !target.Dead) ApplyDirect(target, wd, shooter.Id, shooter.Owner, mult);
                         if (wd.Splash > 0) Splash(impact, wd, shooter.Id, shooter.Owner, mult, target);
+                        if (target == null) _w.Bridges.Hit(impact, wd.Splash, wd.Damage * mult, wd.Warhead, shooter.Id);
                         if (wd.Chain > 0 && target != null) ChainLightning(target, wd, shooter, mult);
                         _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = shooter.Owner, Pos = impact, Text = wd.Id, Value = wd.Splash, Height = airH });
                         break;
@@ -429,7 +430,7 @@ namespace RTS.Sim
                         {
                             Id = _nextProjectileId++, Kind = wd.Projectile, Pos = shooter.Pos, Start = shooter.Pos, Target = impact,
                             TargetId = (wd.Projectile == ProjectileKind.Missile || wd.Projectile == ProjectileKind.Torpedo) ? (target?.Id ?? 0) : (wd.Inaccuracy > 0 ? 0 : (target?.Id ?? 0)),
-                            Speed = wd.ProjectileSpeed, WeaponId = wd.Id, Weapon = wd, Owner = shooter.Owner, Team = team, SourceId = shooter.Id, DamageMult = mult,
+                            AtGround = target == null, Speed = wd.ProjectileSpeed, WeaponId = wd.Id, Weapon = wd, Owner = shooter.Owner, Team = team, SourceId = shooter.Id, DamageMult = mult,
                             StartHeight = startH, Height = startH, TargetHeight = targetH
                         };
                         pr.TotalDist = Math.Max(0.1f, Vec2.Distance(pr.Start, pr.Target));
@@ -485,7 +486,7 @@ namespace RTS.Sim
                     }
                     var to = p.Target - p.Pos;
                     float d = to.Length;
-                    if (d <= step + 0.15f) { Impact(p); list.RemoveAt(i); continue; }
+                    if (d <= step + 0.15f) { p.Pos = p.Target; Impact(p); list.RemoveAt(i); continue; }     // reaches it within this step
                     p.Pos += to / d * step;
                     p.Travelled += step;
                     p.Height = SMath.Lerp(p.Height, p.TargetHeight + (p.Kind == ProjectileKind.Missile ? 0.5f : 0), 0.15f);
@@ -535,6 +536,7 @@ namespace RTS.Sim
             }
             if (direct != null) ApplyDirect(direct, wd, p.SourceId, p.Owner, p.DamageMult);
             if (wd.Splash > 0) Splash(p.Pos, wd, p.SourceId, p.Owner, p.DamageMult, direct);
+            if (p.AtGround) _w.Bridges.Hit(p.Pos, wd.Splash, wd.Damage * p.DamageMult, wd.Warhead, p.SourceId);
             if (wd.BurnsGround) _w.Fires.Add(new FireZone { Pos = p.Pos, Radius = Math.Max(0.9f, wd.Splash * 0.7f), TimeLeft = 5f, Dps = 8f, Owner = p.Owner });
             _w.Emit(new SimEvent { Type = SimEventType.Impact, Player = p.Owner, Pos = p.Pos, Text = wd.Id, Value = wd.Splash, OtherId = direct?.Id ?? 0, Height = direct is Unit flyer && flyer.IsAir ? flyer.Height : 0f });
         }

@@ -13,7 +13,8 @@ Bindings are saved with the other settings in `settings.json` in the player's pe
 | Double left click | Select all visible units of the same type |
 | Right click | Context order: move, attack, capture, dock, repair (engineer on a damaged structure, damaged vehicle on a repair pad), rearm, enter transport, guard, harvest, deploy |
 | Shift + right click | Queue the order (waypoints) |
-| Ctrl + right click | Force fire on a unit, structure or the ground |
+| Ctrl + right click | Force fire on a unit, structure or the ground. On a bridge: destroy it |
+| Right click on a damaged or destroyed bridge | Engineers repair or rebuild it |
 | Alt + right click | Force move (ignore enemies on the way) |
 | Middle drag | Pan the camera |
 | Mouse wheel | Zoom (can be inverted in Options → Gameplay) |
@@ -69,7 +70,7 @@ Aiming speed and inverted aiming are in Options → Gameplay.
 | G | Guard area |
 | D | Deploy (mobile HQ, transports unload, troops leave an occupied house, special abilities) |
 | A | Attack-move (then click the destination) |
-| P | Patrol (then click the destination) |
+| P | Patrol (then click the destination). Aircraft circle over the place, attack what comes near and return by themselves after rearming |
 | X | Scatter |
 | C | Take control of the selected unit |
 | E, F, V, Y | Abilities of the selected units (right click on the button: use it automatically) |

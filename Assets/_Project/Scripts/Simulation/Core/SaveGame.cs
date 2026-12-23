@@ -156,7 +156,7 @@ namespace RTS.Sim
     [Serializable]
     public class WorldSnapshot
     {
-        public const int CurrentVersion = 6, OldestVersion = 3;
+        public const int CurrentVersion = 7, OldestVersion = 3;
         public int Version = CurrentVersion;
         public string Label;
         public string SavedAt;
@@ -189,6 +189,7 @@ namespace RTS.Sim
         public List<RevealZone> Reveals = new List<RevealZone>();
         public MissionSaveState Mission;
         [SinceSave(5)] public BattlefieldState Field;
+        [SinceSave(7)] public List<BridgeState> Bridges;
         public float CameraX, CameraY;
     }
 
@@ -221,6 +222,7 @@ namespace RTS.Sim
             s.Strikes.AddRange(w.Powers.Pending);
             s.Reveals.AddRange(w.Fog.RevealZones);
             s.Field = w.Field.State;
+            s.Bridges = w.Bridges.States;
             if (w.Mission != null) s.Mission = w.Mission.Capture();
             return s;
         }
@@ -315,6 +317,7 @@ namespace RTS.Sim
             }
             foreach (var p in s.Projectiles) { p.Weapon = Catalog.Weapons[p.WeaponId]; w.Projectiles.Add(p); }
             w.Fires.AddRange(s.Fires);
+            w.Bridges.Restore(s.Bridges);
             if (s.Field != null) w.Field.State = s.Field;
             w.Powers.Pending.Clear(); w.Powers.Pending.AddRange(s.Strikes);
             w.Fog.RevealZones.Clear(); w.Fog.RevealZones.AddRange(s.Reveals);

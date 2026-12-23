@@ -7,7 +7,7 @@ namespace RTS.Sim
     {
         None, Move, AttackMove, Attack, ForceFireGround, Guard, Patrol, Stop, Harvest, ReturnCargo, Deploy,
         Enter, Unload, Capture, RepairAtDepot, Rearm, Follow, RepairStructure, Demolish,
-        Garrison, UseAbility
+        Garrison, UseAbility, AirPatrol, RepairBridge
     }
 
     public enum Stance { Aggressive, Guard, HoldPosition, HoldFire }
@@ -231,6 +231,7 @@ namespace RTS.Sim
     [Serializable]
     public class Projectile
     {
+        [SinceSave(7)] public bool AtGround;     // aimed at the ground on purpose: can bring down a bridge
         public ProjectileKind Kind;
         public Vec2 Pos;
         public Vec2 Start;

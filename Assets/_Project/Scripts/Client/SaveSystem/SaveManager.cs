@@ -67,6 +67,51 @@ namespace RTS.Client
         }
     }
 
+    /// <summary>Recorded battles on disk. Every battle is kept by itself; the oldest go when there are more than twenty.</summary>
+    public static class ReplayStore
+    {
+        const int Keep = 20;
+        const string Ext = ".replay";
+
+        public static string Dir
+        {
+            get
+            {
+                var d = Path.Combine(Application.persistentDataPath, "Replays");
+                if (!Directory.Exists(d)) Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        public static void Save(Replay r)
+        {
+            try
+            {
+                File.WriteAllBytes(Path.Combine(Dir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + Ext), r.Write());
+                var all = new List<string>(Directory.GetFiles(Dir, "*" + Ext));
+                all.Sort(string.CompareOrdinal);
+                for (int i = 0; i < all.Count - Keep; i++) File.Delete(all[i]);
+            }
+            catch (Exception e) { Debug.LogWarning("Could not keep the replay: " + e.Message); }
+        }
+
+        /// <summary>File names and headers, newest first.</summary>
+        public static List<KeyValuePair<string, Replay>> List()
+        {
+            var l = new List<KeyValuePair<string, Replay>>();
+            foreach (var f in Directory.GetFiles(Dir, "*" + Ext))
+            {
+                try { using (var s = File.OpenRead(f)) l.Add(new KeyValuePair<string, Replay>(f, Replay.Read(s, true))); }
+                catch { /* skip unreadable */ }
+            }
+            l.Sort((a, b) => string.CompareOrdinal(b.Key, a.Key));
+            return l;
+        }
+
+        public static Replay Load(string file) { using (var s = File.OpenRead(file)) return Replay.Read(s); }
+        public static void Delete(string file) { if (File.Exists(file)) File.Delete(file); }
+    }
+
     [Serializable]
     public class SaveMeta
     {

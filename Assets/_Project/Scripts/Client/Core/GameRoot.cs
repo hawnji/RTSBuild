@@ -82,7 +82,7 @@ namespace RTS.Client
             _prevScreen = Screen;
             Screen = s;
             if (s == UiScreen.Campaign && !CampaignProgress.Current.IntroSeen) { StartIntro(); return; }
-            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Multiplayer || s == UiScreen.WarRun) && (_session == null || !_session.Demo)) StartDemo();
+            if ((s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Multiplayer || s == UiScreen.WarRun || s == UiScreen.Replays) && (_session == null || !_session.Demo)) StartDemo();
             if (s == UiScreen.MainMenu || s == UiScreen.Campaign || s == UiScreen.Skirmish || s == UiScreen.Credits || s == UiScreen.Encyclopedia) AudioManager.PlayMusic("menu");
         }
 
@@ -94,9 +94,61 @@ namespace RTS.Client
 
         void EndSession()
         {
+            FinishRecording();
             if (_session != null) { _session.Destroy(); _session = null; }
             _hud = null; _inRun = false;
             AudioManager.StopAllSfx();
+        }
+
+        // ------------------------------------------------------------------ recorded battles
+        Replay _recording, _lastReplay;
+        /// <summary>The battle that was just fought, ready to be watched, or null.</summary>
+        public Replay LastRecording { get; private set; }
+
+        void Record(World w, SkirmishConfig c, byte[] save, int local)
+        {
+            _recording = Replay.Record(w, c, save, local, BuildId, "");
+            LastRecording = null;
+        }
+
+        /// <summary>Closes the recording and keeps it as a file.</summary>
+        void FinishRecording()
+        {
+            var r = _recording;
+            if (r == null) return;
+            _recording = null;
+            var w = _session?.W;
+            if (w == null) return;
+            w.Recorder = null;
+            if (w.Time < 20f) return;       // nothing happened yet
+            var names = w.Players.FindAll(p => !p.IsNeutral && !p.IsHorde).ConvertAll(p => p.Name);
+            string outcome = _session.Spectator ? "" : _session.Result > 0 ? "  -  Victory" : _session.Result < 0 ? "  -  Defeat" : "  -  Left early";
+            r.Title = (MapLibrary.Find(r.Config.MapId)?.Name ?? r.Config.MapId) + ": " + string.Join(" vs ", names) + (w.Horde.Active ? " (Last Stand)" : "") + outcome;
+            r.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            LastRecording = r;
+            if (!PhotoTour.Running) ReplayStore.Save(r);
+        }
+
+        public void WatchFile(string file)
+        {
+            try { Watch(ReplayStore.Load(file)); }
+            catch (Exception ex) { _menus.ShowStatus("Could not open the replay: " + ex.Message); }
+        }
+
+        public void Watch(Replay r)
+        {
+            _lastMission = null; _lastSkirmish = null;
+            BeginLoad("Replay: " + r.Title, () =>
+            {
+                EndSession();
+                _lastReplay = r;
+                var play = new ReplayPlayer(r);
+                _session = new GameSession(play.World, r.LocalPlayer, false, null, AIDifficulty.Normal, r.Config, false, _cam, play);
+                _hud = new Hud(_session) { OnMenu = Pause };
+                _isIntro = false; _viewingBattlefield = false;
+                Screen = UiScreen.InGame;
+                AudioManager.PlayMusic("battle");
+            });
         }
 
         // ------------------------------------------------------------------ online
@@ -107,7 +159,7 @@ namespace RTS.Client
         NetPhase _netPhase;
 
         /// <summary>Two PCs can only play together with the very same build.</summary>
-        static string BuildId => Application.version + "/" + Application.buildGUID;
+        public static string BuildId => Application.version + "/" + Application.buildGUID;
 
         public void OpenNet(INetLink link, SkirmishConfig hostRules)
         {
@@ -160,8 +212,10 @@ namespace RTS.Client
             {
                 // The connection is looked after between the long steps, so nobody takes this PC for gone.
                 EndSession(); net.Update(0);
+                var setup = SimSerializer.Clone(c);
                 var w = GameSetup.CreateSkirmish(c); net.Update(0);
                 if (net.Phase != NetPhase.Loading) { StartDemo(); Screen = UiScreen.Multiplayer; return; }
+                Record(w, setup, null, net.LocalPlayer);
                 _session = new GameSession(w, net.LocalPlayer, false, null, AIDifficulty.Normal, c, false, _cam) { Net = net };
                 _hud = new Hud(_session) { OnMenu = Pause };
                 _isIntro = false; _viewingBattlefield = false;
@@ -242,6 +296,7 @@ namespace RTS.Client
                 foreach (var p in w.Players) if (p.IsHuman) { local = p.Id; break; }
                 _session = new GameSession(w, local, false, null, AIDifficulty.Normal, c, false, _cam);
                 _inRun = IsRunBattle(c);
+                Record(w, _lastSkirmish, null, local);
                 _hud = new Hud(_session) { OnMenu = Pause };
                 _isIntro = false; _viewingBattlefield = false;
                 Screen = UiScreen.InGame;
@@ -260,11 +315,12 @@ namespace RTS.Client
             return c != null && c.Loadout != null && run != null && !run.Over && !run.Complete && run.Offers.Count == 0 && run.NextBattle().MapId == c.MapId;
         }
 
-        public bool CanRestart => _lastMission != null || _lastSkirmish != null;
+        public bool CanRestart => _lastMission != null || _lastSkirmish != null || _session?.Playback != null;
 
         public void Restart()
         {
-            if (_lastMission != null) StartMission(_lastMission, _lastDifficulty);
+            if (_session?.Playback != null) Watch(_lastReplay);
+            else if (_lastMission != null) StartMission(_lastMission, _lastDifficulty);
             else if (_lastSkirmish != null) StartSkirmish(SimSerializer.Clone(_lastSkirmish));
             else QuitToMenu();
         }
@@ -309,7 +365,7 @@ namespace RTS.Client
         // ------------------------------------------------------------------ save / load
         public void SaveTo(string slot, string label)
         {
-            if (_session == null || _session.Demo) return;
+            if (_session == null || _session.Demo || _session.Playback != null) return;
             try
             {
                 var title = _session.Mission != null ? _session.Mission.Title : (MapLibrary.Find(_session.Skirmish?.MapId)?.Name ?? "Skirmish");
@@ -322,8 +378,8 @@ namespace RTS.Client
 
         public void LoadSlot(string slot)
         {
-            WorldSnapshot snap;
-            try { snap = SaveManager.Load(slot); }
+            WorldSnapshot snap; byte[] bytes;
+            try { snap = SaveManager.Load(slot); bytes = SaveGame.Serialize(snap); }
             catch (Exception ex) { _menus.ShowStatus("Could not load: " + ex.Message); return; }
             BeginLoad("Loading saved game", () =>
             {
@@ -335,6 +391,7 @@ namespace RTS.Client
                     _session = new GameSession(w, snap.LocalPlayer, snap.IsMission, def, snap.MissionDifficulty, snap.Skirmish, false, _cam);
                     _session.Cam.LookAt(new Vec2(snap.CameraX, snap.CameraY));
                     _inRun = IsRunBattle(snap.Skirmish);
+                    if (!snap.IsMission && snap.Skirmish != null) Record(w, snap.Skirmish, bytes, snap.LocalPlayer);
                     _hud = new Hud(_session) { OnMenu = Pause };
                     _lastMission = def; _lastDifficulty = snap.MissionDifficulty; _lastSkirmish = snap.Skirmish;
                     _isIntro = false; _viewingBattlefield = false;
@@ -394,7 +451,7 @@ namespace RTS.Client
                     else if (_viewingBattlefield) Screen = UiScreen.Results;
                     else Pause();
                 }
-                if (!Online && keys.Pressed(GameAction.QuickSave) && !_session.W.Cinematic && !_session.Ended) SaveTo("quicksave", "Quick save");
+                if (!Online && keys.Pressed(GameAction.QuickSave) && !_session.W.Cinematic && !_session.Ended && _session.Playback == null) SaveTo("quicksave", "Quick save");
                 if (!Online && keys.Pressed(GameAction.QuickLoad) && SaveManager.Exists("quicksave")) { LoadSlot("quicksave"); return; }
                 if (keys.Pressed(GameAction.ToggleObjectives)) _session.ShowObjectives = !_session.ShowObjectives;
                 if (_session.Mission == null && !Online)
@@ -415,6 +472,7 @@ namespace RTS.Client
                 if (_isIntro) { FinishIntro(); return; }
                 if (_session.Mission != null && _session.Result > 0) CampaignProgress.Current.MarkComplete(_session.Mission, _session.Difficulty);
                 if (InRun) { RunProgress.Current.Finish(_session.W, _session.LocalPlayer, _session.Result > 0); RunProgress.Save(); }
+                FinishRecording();
                 if (!Online) _session.Paused = false;
                 Screen = UiScreen.Results;
             }
@@ -466,6 +524,7 @@ namespace RTS.Client
                     case UiScreen.Skirmish: _menus.SkirmishSetup(); break;
                     case UiScreen.Multiplayer: _menus.Multiplayer(); break;
                     case UiScreen.WarRun: _menus.WarRunScreen(); break;
+                    case UiScreen.Replays: _menus.ReplayScreen(); break;
                     case UiScreen.Load: _menus.LoadScreen(); break;
                     case UiScreen.Save: _menus.SaveScreen(); break;
                     case UiScreen.Options: _menus.Options(); break;
@@ -494,6 +553,6 @@ namespace RTS.Client
             finally { GUI.matrix = Matrix4x4.identity; }
         }
 
-        void OnApplicationQuit() { CloseNet(); ClientSettings.Save(); }
+        void OnApplicationQuit() { FinishRecording(); CloseNet(); ClientSettings.Save(); }
     }
 }

@@ -131,6 +131,24 @@ namespace RTS.Client
                 }
             }
 
+            // ---- places that selected aircraft circle over
+            foreach (var u in _pc.SelectedUnits())
+                if (u.CurrentOrder.Type == OrderType.AirPatrol) PatrolRing(u.CurrentOrder.Pos, 0.35f);
+            if (_pc.Mode == CursorMode.Patrol && _pc.HoverGround.HasValue && _pc.SelectedUnits().Exists(u => u.IsAir)) PatrolRing(Conv.ToSim(_pc.HoverGround.Value), 0.7f);
+
+            // ---- bridges that are damaged, down, or under the mouse
+            for (int n = 1; n <= _w.Bridges.Count; n++)
+            {
+                var st = _w.Bridges.StateOf(n);
+                bool pointed = _pc.HoverBridge == n;
+                if (!pointed && st.Hp >= BridgeSystem.MaxHp) continue;
+                var mid = _w.Bridges.CenterOf(n);
+                if (!_views.RevealAll && !_w.Fog.IsVisible(_views.LocalTeam, mid) && !pointed) continue;
+                var top = new Vector3(mid.X, _w.Map.LevelAt((int)mid.X, (int)mid.Y) * Conv.LevelHeight + 0.9f, mid.Y);
+                if (st.Broken) { if (st.Hp > 0f) SubBar(top, camRight, camUp, 1.2f, st.Hp / BridgeSystem.MaxHp, new Color(0.45f, 0.75f, 1f)); }
+                else Bar(top, camRight, camUp, 1.2f, st.Hp / BridgeSystem.MaxHp, 0.1f);
+            }
+
             // ---- move markers
             for (int i = _markers.Count - 1; i >= 0; i--)
             {
@@ -246,6 +264,13 @@ namespace RTS.Client
                 if (r1 > 1.5f) { p0.y = G(p0.x, p0.z); p1.y = G(p1.x, p1.z); p2.y = G(p2.x, p2.z); p3.y = G(p3.x, p3.z); }
                 _ground.QuadRaw(p0, p1, p2, p3, cc, cc, cc, cc);
             }
+        }
+
+        void PatrolRing(Vec2 c, float a)
+        {
+            var at = new Vector3(c.X, G(c.X, c.Y), c.Y);
+            RingAt(at, UnitBehaviorSystem.PatrolRadius - 0.06f, UnitBehaviorSystem.PatrolRadius, new Color(0.5f, 0.85f, 1f, a));
+            RingAt(at, UnitBehaviorSystem.PatrolReach - 0.05f, UnitBehaviorSystem.PatrolReach, new Color(0.5f, 0.85f, 1f, a * 0.4f));
         }
 
         void RangeRing(Vec2 c, float r, Color col) => RingAt(new Vector3(c.X, G(c.X, c.Y), c.Y), r - 0.05f, r, col);

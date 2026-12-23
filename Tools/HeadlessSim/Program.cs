@@ -18,6 +18,7 @@ namespace RTS.Headless
     ///   net        online matches between simulated PCs with lag, lost players, pauses, cheats and a rematch
     ///   features   promotions, abilities, heroes, deposits, garrisons, salvage, storms and driving a unit
     ///   service    repair pads, airfields, engineers, helicopter guns, the third-person rule
+    ///   frontline  shelters, bridges that fall and are rebuilt, air patrols, recorded battles
     ///   mapgen     generated maps: codes, fairness, neutral buildings
     ///   modes      Last Stand, War Run and soldiers
     ///   aifeatures computer opponents using all of it on generated maps
@@ -51,12 +52,13 @@ namespace RTS.Headless
                 if (mode == "net" || mode == "all") RunNet(filter);
                 if (mode == "features" || mode == "all") RunFeatures();
                 if (mode == "service" || mode == "all") RunService();
+                if (mode == "frontline" || mode == "all") RunFrontline();
                 if (mode == "mapgen" || mode == "all") RunMapGen();
                 if (mode == "modes" || mode == "all") RunModes();
                 if (mode == "aifeatures" || mode == "all") RunAiFeatures();
                 if (mode == "data" || mode == "all") RunDataChecks();
                 if (mode == "maps" || mode == "all") { RunMapChecks(); RunRoadChecks(); }
-                if (mode == "balance") RunBalance();
+                if (mode == "balance") RunBalance(int.Parse(args.FirstOrDefault(a => a.StartsWith("--seed="))?.Substring(7) ?? "300"));
                 if (mode == "slots") RunSlotBias();
                 if (mode == "units") UnitTable();
                 if (mode == "probe") Probe(filter);
@@ -419,7 +421,7 @@ namespace RTS.Headless
             Line(Stats(w));
         }
 
-        static void RunBalance()
+        static void RunBalance(int seed)
         {
             Line("\n## Faction balance (equal difficulty, sides swapped)");
             int ticks = (int)(_minutes * 60 * World.TicksPerSecond);
@@ -430,7 +432,7 @@ namespace RTS.Headless
                     {
                         int swap = rep % 2;
                         var c = new SkirmishConfig { MapId = mapId, Spectator = true };
-                        c.Settings.Seed = 300 + rep * 17 + (int)diff * 7;
+                        c.Settings.Seed = seed + rep * 17 + (int)diff * 7;
                         var fa = swap == 0 ? FactionId.Alliance : FactionId.Dominion; var fb = swap == 0 ? FactionId.Dominion : FactionId.Alliance;
                         c.Slots.Add(new SlotConfig { Faction = fa, Team = 0, Color = 0, Difficulty = diff, Name = fa.ToString() });
                         c.Slots.Add(new SlotConfig { Faction = fb, Team = 1, Color = 1, Difficulty = diff, Name = fb.ToString() });

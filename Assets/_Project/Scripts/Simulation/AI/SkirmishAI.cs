@@ -473,7 +473,7 @@ namespace RTS.Sim
                 if (!u.IsArmedDef())
                 {
                     // Utility units in small numbers
-                    if (u.Has(UnitAbility.CaptureRepair)) w = Profile.CapturesTech && engineers < 2 && TechStructuresKnown() ? 0.6f : 0.02f;
+                    if (u.Has(UnitAbility.CaptureRepair)) w = engineers == 0 && _w.Bridges.AnyBroken ? 2f : Profile.CapturesTech && engineers < 2 && TechStructuresKnown() ? 0.6f : 0.02f;
                     else if (u.Has(UnitAbility.HealInfantry)) w = InfantryCount() > 6 ? 0.3f : 0.02f;
                     else if (u.Has(UnitAbility.RepairVehicles) || u.Has(UnitAbility.RepairNaval)) w = 0.15f;
                     else if (u.Has(UnitAbility.Recon)) w = Profile.ScoutInterval > 0 && _w.UnitsOf(PlayerId).Count(x => x.Def.Has(UnitAbility.Recon)) == 0 ? 0.6f : 0.01f;
@@ -537,6 +537,7 @@ namespace RTS.Sim
                     _w.Commands.Harvest(new[] { u.Id }, PlayerId, Vec2.Zero);
                 if (u.Def.Has(UnitAbility.CaptureRepair) && u.IsIdle)
                 {
+                    if (RebuildBridge(u)) continue;
                     Building best = null; float bd = float.MaxValue;
                     foreach (var b in _w.Buildings)
                     {
@@ -554,6 +555,21 @@ namespace RTS.Sim
                     }
                 }
             }
+        }
+
+        /// <summary>A bridge that is down cuts off the army and the enemy alike: an engineer puts it back.</summary>
+        bool RebuildBridge(Unit engineer)
+        {
+            if (!_w.Bridges.AnyBroken) return false;
+            int best = 0; float bd = float.MaxValue;
+            for (int n = 1; n <= _w.Bridges.Count; n++)
+            {
+                if (!_w.Bridges.StateOf(n).Broken) continue;
+                float d = Vec2.Distance(_w.Bridges.CenterOf(n), engineer.Pos);
+                if (d < bd) { bd = d; best = n; }
+            }
+            if (best != 0) _w.Commands.RepairBridge(new[] { engineer.Id }, PlayerId, best);
+            return !engineer.IsIdle;
         }
 
         bool FindExpansionSite(out Vec2 site)

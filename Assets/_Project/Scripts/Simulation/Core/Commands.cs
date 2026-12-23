@@ -109,7 +109,7 @@ namespace RTS.Sim
 
         public void ForceFire(IEnumerable<int> ids, int player, Vec2 pos)
         {
-            foreach (var u in Owned(ids, player)) if (u.IsArmed && !u.IsAir) _w.Behavior.SetOrder(u, new Order(OrderType.ForceFireGround, pos), false);
+            foreach (var u in Owned(ids, player)) if (u.IsArmed && (!u.IsAir || (_w.Combat.TargetMask(u) & (TargetLayer.Ground | TargetLayer.Structure)) != 0)) _w.Behavior.SetOrder(u, new Order(OrderType.ForceFireGround, pos), false);
         }
 
         public void Guard(IEnumerable<int> ids, int player, Vec2 pos, int guardTarget = 0)
@@ -125,7 +125,8 @@ namespace RTS.Sim
         {
             foreach (var u in Owned(ids, player))
             {
-                var o = new Order(OrderType.Patrol, pos) { Pos2 = u.Pos };
+                // Aircraft circle over the place, everyone else walks between it and here.
+                var o = u.IsAir ? new Order(OrderType.AirPatrol, pos) : new Order(OrderType.Patrol, pos) { Pos2 = u.Pos };
                 _w.Behavior.SetOrder(u, o, false);
             }
         }
@@ -196,6 +197,18 @@ namespace RTS.Sim
             if (b == null) return;
             foreach (var u in Owned(ids, player))
                 if (u.Def.Has(UnitAbility.CaptureRepair)) _w.Behavior.SetOrder(u, new Order(OrderType.Capture, b.Center, buildingId), false);
+        }
+
+        /// <summary>Engineers go to the nearest bank they can reach and repair or rebuild a bridge.</summary>
+        public void RepairBridge(IEnumerable<int> ids, int player, int bridge)
+        {
+            if (!_w.Bridges.NeedsWork(bridge)) return;
+            foreach (var u in Owned(ids, player))
+            {
+                if (!u.Def.Has(UnitAbility.CaptureRepair)) continue;
+                var spot = _w.Bridges.WorkSpot(bridge, u.Pos, u.MoveClass, _w.TeamOf(u.Owner));
+                if (spot.HasValue) _w.Behavior.SetOrder(u, new Order(OrderType.RepairBridge, spot.Value.Center, bridge), false);
+            }
         }
 
         public void Harvest(IEnumerable<int> ids, int player, Vec2 pos)
@@ -310,6 +323,7 @@ namespace RTS.Sim
         public void ToggleRepair(int buildingId, int player)
         {
             var b = _w.GetBuilding(buildingId);
+            if (b != null && b.Def.GarrisonSlots > 0) return;      // shelters are not repaired
             if (b != null && b.Owner == player && b.Hp < b.MaxHp) b.Repairing = !b.Repairing;
             else if (b != null && b.Owner == player) b.Repairing = false;
         }

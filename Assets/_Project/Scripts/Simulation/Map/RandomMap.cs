@@ -215,6 +215,7 @@ namespace RTS.Sim
                     }
                 if (o.Theme != MapTheme.Desert)
                     for (int i = 0; i < 3 + o.Size; i++) if (Spot(4f, 14, out var p)) { Spec.Add(MapFeature.Make(FeatureKind.Forest, _rng.Range(3f, 5f), p)); _taken.Add(new Vec3 { P = p, R = 4 }); }
+                Shelters(centre);
                 foreach (var r in roads) Spec.Add(r);
             }
 
@@ -313,6 +314,31 @@ namespace RTS.Sim
                 Place("civ_house", 2, 2, p + new Vec2(-3.6f, _rng.Range(-1f, 1f)));
                 Place(_rng.Chance(0.5f) ? "civ_barn" : "civ_house", 2, 3, p + new Vec2(3.6f, _rng.Range(-1f, 1f)));
                 _taken.Add(new Vec3 { P = p, R = 5 });
+            }
+
+            /// <summary>
+            /// Empty bunkers, towers and ruins to fight over: one watches the main road, the rest stand wherever there is room.
+            /// Comes last and rolls its own dice, so that the land of an older map code stays as it was.
+            /// </summary>
+            void Shelters(Vec2 centre)
+            {
+                var rng = new SimRandom(_o.Seed * 53 + 301);
+                int placed = 0, wanted = 2 + _o.Size + (_o.FourPlayers ? 0 : 1);
+                for (int tries = 0; tries < 160 && placed < wanted; tries++)
+                {
+                    bool watch = placed == 0 && tries < 60;
+                    string kind = watch ? "shelter_bunker" : rng.Pick(new[] { "shelter_tower", "shelter_bunker", "shelter_block" });
+                    var def = Catalog.Building(kind);
+                    float r = def.Width > 2 ? 2.6f : 2f;
+                    Vec2 p = watch ? Vec2.Lerp(_lines[2], _lines[3], rng.Range(0.1f, 0.75f)) + (_lines[3] - _lines[2]).Normalized.Perp * (rng.Chance(0.5f) ? 3.4f : -3.4f)
+                        : new Vec2(rng.Range(r + 3f, _o.FourPlayers ? W / 2f - r - 1 : W - r - 3f), rng.Range(r + 3f, H / 2f - r - 1));
+                    if (p.X < r + 2 || p.Y < r + 2 || p.X > (_o.FourPlayers ? W / 2f - r - 0.5f : W - r - 2) || p.Y > H / 2f - r - 0.5f) continue;
+                    if (Vec2.Distance(p, _start) < 16f || RoadDistance(p) < r + 0.8f) continue;
+                    if (_taken.Exists(t => Vec2.Distance(t.P, p) < t.R + r)) continue;
+                    Place(kind, def.Width, def.Height, p);
+                    _taken.Add(new Vec3 { P = p, R = r + 5f });
+                    placed++;
+                }
             }
 
             void Place(string def, int w, int h, Vec2 p)

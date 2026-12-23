@@ -50,6 +50,29 @@ namespace RTS.Client
         /// <summary>The online game this match belongs to, or null. It then decides when the battle moves on.</summary>
         public NetGame Net;
 
+        /// <summary>The recorded battle that is being watched, or null.</summary>
+        public readonly ReplayPlayer Playback;
+        /// <summary>Whose eyes a spectator looks through: a player, or -1 to see everything.</summary>
+        public int ViewPlayer { get; private set; } = -1;
+        bool _divergedTold;
+
+        /// <summary>Switches a spectator to the next side that has a view of its own, and back to seeing everything.</summary>
+        public void CycleView()
+        {
+            do ViewPlayer++; while (ViewPlayer < W.Players.Count && (W.Players[ViewPlayer].IsNeutral || W.Players[ViewPlayer].IsHorde));
+            if (ViewPlayer >= W.Players.Count) ViewPlayer = -1;
+            LookThrough(ViewPlayer);
+        }
+
+        public void LookThrough(int player)
+        {
+            ViewPlayer = player;
+            Views.LookThrough(player);
+            Fog.RevealAll = player < 0;
+            if (player >= 0) Fog.Team = W.TeamOf(player);
+            Fog.Update(1f, true);
+        }
+
         public bool Paused;
         public float Speed = 1f;
         float _acc;
@@ -69,10 +92,11 @@ namespace RTS.Client
 
         public Player Me => W.GetPlayer(LocalPlayer);
 
-        public GameSession(World w, int localPlayer, bool isMission, MissionDef mission, AIDifficulty diff, SkirmishConfig sk, bool demo, Camera cam)
+        public GameSession(World w, int localPlayer, bool isMission, MissionDef mission, AIDifficulty diff, SkirmishConfig sk, bool demo, Camera cam, ReplayPlayer playback = null)
         {
             W = w; LocalPlayer = localPlayer; IsMission = isMission; Mission = mission; Difficulty = diff; Skirmish = sk; Demo = demo;
-            Spectator = demo || (sk != null && sk.Spectator);
+            Playback = playback;
+            Spectator = demo || playback != null || (sk != null && sk.Spectator);
             Root = new GameObject(demo ? "DemoSession" : "GameSession");
             SceneLighting.Apply(w.Map.Theme);
             PostFx.Apply(cam, w.Map.Theme);
@@ -153,7 +177,9 @@ namespace RTS.Client
                 int steps = 0;
                 while (_acc >= World.Dt && steps < 8)
                 {
-                    W.Step();
+                    if (Playback == null) W.Step();
+                    else if (Playback.AtEnd) { _acc = 0; break; }
+                    else Playback.Step();
                     ProcessEvents();
                     _acc -= World.Dt;
                     steps++;
@@ -316,14 +342,25 @@ namespace RTS.Client
                 if (Random.value > (e.IsBuilding ? 0.6f : 0.3f)) continue;
                 var p = v.Go.transform.position + Vector3.up * v.Parts.Height * 0.7f + Random.insideUnitSphere * (e.IsBuilding ? e.Radius * 0.5f : 0.1f);
                 Fx.Smoke(p, e.IsBuilding ? 0.3f : 0.15f, new Color(0.15f, 0.14f, 0.13f, 0.55f));
-                if (e.HpRatio < 0.25f) Fx.Fire(p, e.IsBuilding ? 0.25f : 0.12f);
+                if (!e.IsBuilding) { if (e.HpRatio < 0.25f) Fx.Fire(p, 0.12f); continue; }
+                // Fires stay in one place: one below half health, four when it is about to fall.
+                int fires = e.HpRatio > 0.38f ? 1 : e.HpRatio > 0.2f ? 2 : 4;
+                var size = (Building)e;
+                for (int i = 0; i < fires; i++)
+                {
+                    float hx = Mathf.Repeat(Mathf.Sin(e.Id * 7.1f + i * 31.7f) * 4375.85f, 1f) - 0.5f, hz = Mathf.Repeat(Mathf.Sin(e.Id * 3.3f + i * 17.9f) * 9631.7f, 1f) - 0.5f;
+                    var at = v.Go.transform.position + new Vector3(hx * size.W * 0.6f, v.Parts.Height * (0.25f + 0.4f * Mathf.Abs(hx + hz)), hz * size.H * 0.6f);
+                    Fx.Fire(at, 0.2f + 0.1f * i % 0.2f);
+                    if (Random.value < 0.5f) Fx.Smoke(at + Vector3.up * 0.25f, 0.26f, new Color(0.1f, 0.095f, 0.09f, 0.6f));
+                }
             }
         }
 
         void CheckEnd(float dt)
         {
+            if (Playback != null && Playback.Diverged && !_divergedTold) { _divergedTold = true; Notify("This recording no longer matches the battle that was played.", new Color(1f, 0.6f, 0.3f), 10f); }
             if (Ended || Demo) return;
-            bool over = W.GameOver || (W.Mission != null && W.Mission.Result != 0);
+            bool over = W.GameOver || (Playback != null && Playback.AtEnd) || (W.Mission != null && W.Mission.Result != 0);
             if (!over) return;
             if (EndTimer < 0)
             {
@@ -355,7 +392,7 @@ namespace RTS.Client
         Vector3 WP(Vec2 p, float h = 0.3f) => new Vector3(p.X, Conv.Ground(W.Map, p) + h, p.Y);
         /// <summary>Where a shot ends: on the ground, or at the aircraft it was aimed at (drawn at 0.9 of its height, see ViewManager.Target).</summary>
         static float HitHeight(SimEvent e, float ground) => e.Height > 0.5f ? e.Height * 0.9f : ground;
-        bool Seen(Vec2 p) => Spectator || W.Fog.IsVisible(W.TeamOf(LocalPlayer), p);
+        bool Seen(Vec2 p) => Spectator ? ViewPlayer < 0 || W.Fog.IsVisible(W.TeamOf(ViewPlayer), p) : W.Fog.IsVisible(W.TeamOf(LocalPlayer), p);
 
         void ProcessEvents()
         {
@@ -626,7 +663,24 @@ namespace RTS.Client
                     Notify(e.Text + (e.Value > 0 ? " is gone. The computer takes over." : " has left the battle."), new Color(1f, 0.85f, 0.5f), 8f);
                     break;
                 case SimEventType.BridgeDestroyed:
-                    if (Seen(e.Pos)) { Fx.Explosion(WP(e.Pos), 1.5f); Notify("A bridge has been destroyed.", new Color(1f, 0.8f, 0.5f)); }
+                {
+                    if (!Spectator && !W.Fog.IsExplored(W.TeamOf(LocalPlayer), Int2.Floor(e.Pos))) break;
+                    Notify("A bridge has been destroyed.", new Color(1f, 0.8f, 0.5f)); Minimap.Ping(e.Pos, new Color(1f, 0.6f, 0.2f));
+                    if (!Seen(e.Pos)) break;
+                    int k = 0;
+                    foreach (var c in W.Bridges.CellsOf(e.OtherId))
+                    {
+                        if (k++ % 3 != 0) continue;
+                        var at = new Vector3(c.X + 0.5f, W.Map.LevelAt(c.X, c.Y) * Conv.LevelHeight, c.Y + 0.5f);
+                        Fx.Explosion(at + Vector3.up * 0.2f, 0.9f); Fx.Debris(at + Vector3.up * 0.2f, 6, 1.2f); Fx.Splash(at, 1f);
+                    }
+                    AudioManager.PlayAt("building_collapse", WP(e.Pos), 1f, 1f, 8); Cam.Shake(0.3f);
+                    break;
+                }
+                case SimEventType.BridgeRebuilt:
+                    if (!Spectator && !W.Fog.IsExplored(W.TeamOf(LocalPlayer), Int2.Floor(e.Pos))) break;
+                    Notify("A bridge has been rebuilt.", new Color(0.6f, 1f, 0.6f)); Minimap.Ping(e.Pos, new Color(0.4f, 1f, 0.4f));
+                    if (Seen(e.Pos)) AudioManager.PlayAt("place", WP(e.Pos), 1f);
                     break;
                 case SimEventType.TreeDestroyed:
                     if (Seen(e.Pos)) Fx.Smoke(WP(e.Pos, 0.4f), 0.3f, new Color(0.3f, 0.28f, 0.2f, 0.5f));

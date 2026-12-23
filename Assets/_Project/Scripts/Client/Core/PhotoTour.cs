@@ -7,10 +7,11 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService]" plays computer-only battles, saves a set of
+    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService | -tourFrontline]" plays computer-only battles, saves a set of
     /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. With -tourField it shows
     /// the driven unit, promotions, abilities, storms, Last Stand and the War Run instead. Muted, and it never
-    /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel.
+    /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel. With -tourFrontline: shelters, a bridge that falls and is rebuilt, an air patrol,
+    /// damaged structures and a replay.
     /// </summary>
     public class PhotoTour : MonoBehaviour
     {
@@ -18,7 +19,7 @@ namespace RTS.Client
         public static bool Running { get; private set; }
 
         string _dir;
-        bool _field, _service;
+        bool _field, _service, _frontline;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -32,6 +33,7 @@ namespace RTS.Client
             DontDestroyOnLoad(t.gameObject);
             t._dir = args[i + 1];
             t._service = Array.IndexOf(args, "-tourService") >= 0;
+            t._frontline = Array.IndexOf(args, "-tourFrontline") >= 0;
             t._field = Array.IndexOf(args, "-tourField") >= 0;
             int m = Array.IndexOf(args, "-tourMaps");
             if (m >= 0 && m + 1 < args.Length) t._maps = args[m + 1].Split(',');
@@ -51,7 +53,8 @@ namespace RTS.Client
             GameRoot.I.SkirmishPreset(4, true);
             yield return new WaitForSecondsRealtime(1f);
             yield return Shot("menu_watch_ai");
-            if (_service) yield return ServiceTour();
+            if (_frontline) yield return FrontlineTour();
+            else if (_service) yield return ServiceTour();
             else if (_field) yield return FieldTour();
             else foreach (var map in _maps) yield return Tour(map);
             Application.Quit();
@@ -248,6 +251,124 @@ namespace RTS.Client
             yield return Wait(() => hornet.SinceFired < 0.3f && hornet.AState == AirState.Flying, 20f);
             s.Controller.Selection.Clear(); s.Controller.Selection.Add(hornet.Id);
             for (int i = 0; i < 3; i++) yield return View(s, (hornet.Pos + foe.Pos) * 0.5f, 7f, "service_g_duel" + i);
+        }
+
+        // ------------------------------------------------------------------ shelters, bridges, air patrols, damage, replays
+        IEnumerator FrontlineTour()
+        {
+            IEnumerator Wait(Func<bool> done, float seconds)
+            {
+                float end = Time.realtimeSinceStartup + seconds;
+                while (!done() && Time.realtimeSinceStartup < end) yield return null;
+            }
+            SkirmishConfig Rules(FactionId me)
+            {
+                var c = new SkirmishConfig { MapId = RandomMap.MapId(new RandomMapOptions { Size = 1, Theme = MapTheme.Temperate, Water = 2, Seed = 77 }) };
+                c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartUnits = StartingUnits.Heavy; c.Settings.StartingCredits = 25000;
+                c.Slots.Add(new SlotConfig { Human = true, Faction = me, Team = 0, Color = 0, Name = "Commander" });
+                c.Slots.Add(new SlotConfig { Faction = FactionId.Dominion, Team = 1, Color = 1, Difficulty = AIDifficulty.Easy, Name = "Dominion AI" });
+                return c;
+            }
+            var rules = Rules(FactionId.Alliance); rules.Settings.Fog = RTS.Sim.FogMode.Off;
+            GameRoot.I.StartSkirmish(rules);
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            var s = GameRoot.I.Session; var w = s.W;
+            Unit Put(string id, int owner, Vec2 at)
+            {
+                var cell = w.FindFreeCellNear(at, MoveClass.Vehicle, 8);
+                return w.SpawnUnit(id, owner, cell.HasValue ? cell.Value.Center : at);
+            }
+            var shown = new System.Collections.Generic.HashSet<string>();
+            foreach (var b in w.Buildings.ToArray())
+            {
+                if (!b.DefId.StartsWith("shelter_") || !shown.Add(b.DefId)) continue;
+                yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_empty");
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < 4; i++) ids.Add(Put("ca_rifleman", 0, b.Center + Vec2.FromAngle(i * 1.5f) * 3f).Id);
+                w.Orders.Garrison(ids, 0, b.Id);
+                yield return Wait(() => b.Garrison.Count >= Mathf.Min(4, b.Def.GarrisonSlots), 8f);
+                var foe = Put("id_ravager", 1, b.Center + new Vec2(5f, 0f)); foe.MaxHp = foe.Hp = 3000;
+                w.Orders.Attack(new[] { foe.Id }, 1, b.Id);
+                s.Controller.Selection.Clear(); s.Controller.Selection.Add(b.Id);
+                yield return Wait(() => foe.Hp < foe.MaxHp, 6f);
+                yield return View(s, b.Center, 7f, "front_a_" + b.DefId + "_firing");
+                if (!foe.Dead) w.Kill(foe, 0);
+                b.Hp = b.MaxHp * 0.2f;
+                yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_battered");
+                w.Kill(b, 0);
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_all_out");
+            }
+            s.Controller.Selection.Clear();
+            foreach (var hp in new[] { 0.7f, 0.45f, 0.15f })
+            {
+                foreach (var b in w.BuildingsOf(0)) { b.Repairing = false; b.Hp = b.MaxHp * hp; }
+                yield return new WaitForSecondsRealtime(2f);
+                yield return View(s, BaseOf(s, 0), 9f, "front_b_base_at_" + Mathf.RoundToInt(hp * 100));
+            }
+            foreach (var b in w.BuildingsOf(0)) b.Hp = b.MaxHp;
+
+            if (w.Bridges.Count > 0)
+            {
+                var mid = w.Bridges.CenterOf(1);
+                yield return View(s, mid, 9f, "front_c_bridge");
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < 3; i++) ids.Add(Put("ca_sabre", 0, mid + new Vec2(i * 1.5f - 1.5f, -7f)).Id);
+                w.Orders.ForceFire(ids, 0, mid);
+                yield return Wait(() => w.Bridges.StateOf(1).Hp < BridgeSystem.MaxHp * 0.6f, 25f);
+                yield return View(s, mid, 9f, "front_c_bridge_under_fire");
+                w.Bridges.Damage(1, 99999f, 0);
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Shot("front_c_bridge_falls");
+                yield return new WaitForSecondsRealtime(4f);
+                yield return Shot("front_c_bridge_down");
+                var e = Put("ca_engineer", 0, mid + new Vec2(0f, -8f));
+                w.Orders.RepairBridge(new[] { e.Id }, 0, 1);
+                yield return Wait(() => w.Bridges.StateOf(1).Hp > BridgeSystem.MaxHp * 0.4f, 40f);
+                s.Controller.Selection.Clear(); s.Controller.Selection.Add(e.Id);
+                yield return View(s, mid, 8f, "front_c_bridge_rebuilding");
+                yield return Wait(() => !w.Bridges.StateOf(1).Broken, 30f);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return View(s, mid, 9f, "front_c_bridge_rebuilt");
+            }
+
+            var post = BaseOf(s, 0) + (new Vec2(w.Map.Width * 0.5f, w.Map.Height * 0.5f) - BaseOf(s, 0)).Normalized * 10f;
+            var jets = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 2; i++) { var j = w.SpawnUnit("ca_falcon", 0, post + new Vec2(i * 4f, 0f)); j.AState = AirState.Flying; jets.Add(j.Id); }
+            w.Orders.Patrol(jets, 0, post);
+            s.Controller.Selection.Clear(); s.Controller.Selection.AddRange(jets);
+            yield return new WaitForSecondsRealtime(4f);
+            yield return View(s, post, 13f, "front_d_patrol");
+            var raider = w.SpawnUnit("id_firebomber", 1, post + new Vec2(9f, 2f)); raider.AState = AirState.Flying;
+            w.Orders.Patrol(new[] { raider.Id }, 1, post);
+            yield return Wait(() => raider.Hp < raider.MaxHp, 12f);
+            yield return View(s, post, 11f, "front_d_patrol_fight");
+
+            // A short battle without any help from outside, so that its recording is true to it.
+            GameRoot.I.StartSkirmish(Rules(FactionId.Alliance));
+            yield return null;
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            s = GameRoot.I.Session; w = s.W; s.Speed = 6f;
+            var army = new System.Collections.Generic.List<int>();
+            foreach (var u in w.UnitsOf(0)) if (u.IsArmed) army.Add(u.Id);
+            w.Orders.AttackMove(army, 0, w.GetPlayer(1).StartCell.Center);
+            yield return Wait(() => w.Time > 100f || w.GameOver, 60f);
+            GameRoot.I.QuitToMenu();
+            GameRoot.I.Go(UiScreen.Replays);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot("front_e_replay_list");
+            var tape = GameRoot.I.LastRecording;
+            if (tape == null) yield break;
+            GameRoot.I.Watch(tape);
+            yield return null;
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            s = GameRoot.I.Session; s.Speed = 8f;
+            yield return Wait(() => s.W.Time > 60f, 40f);
+            yield return Shot("front_e_replay_all");
+            for (int i = 0; i < 2; i++) { s.CycleView(); yield return new WaitForSecondsRealtime(0.8f); yield return Shot("front_e_replay_side" + i); }
+            yield return Wait(() => GameRoot.I.Screen == UiScreen.Results, 60f);
+            yield return Shot("front_e_replay_end");
+            File.AppendAllText(Path.Combine(_dir, "replay.txt"), "end tick " + s.W.Tick + " of " + tape.EndTick + ", orders " + tape.Orders.Count + ", differs: " + s.Playback.Diverged + "\n");
         }
 
         IEnumerator Selected(GameSession s, Unit u, string name)

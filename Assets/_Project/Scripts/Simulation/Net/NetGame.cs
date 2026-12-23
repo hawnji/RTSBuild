@@ -577,7 +577,7 @@ namespace RTS.Sim
         public void ContinueOffline()
         {
             if (Phase != NetPhase.Closed || _world == null) return;
-            foreach (var p in _world.Players) if (p.Id != LocalPlayer) Departure.HandToComputer(_world, p);
+            foreach (var p in _world.Players) if (p.Id != LocalPlayer && p.IsHuman) new PlayerCommand { Kind = CommandKind.Leave, Player = p.Id }.Apply(_world);
         }
     }
 }

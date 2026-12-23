@@ -21,7 +21,7 @@ TEAMS = {"ca": (0.20, 0.45, 0.85), "id": (0.80, 0.15, 0.12), "ne": (0.75, 0.7, 0
 
 def factions_for(key, wanted):
     """Civilian and tech structures belong to the neutral side and get one '_ne' model."""
-    if key.startswith(("civ_", "tech_")):
+    if key.startswith(("civ_", "tech_", "shelter_")):
         return ["ne"]
     return [f for f in wanted if f != "ne"]
 

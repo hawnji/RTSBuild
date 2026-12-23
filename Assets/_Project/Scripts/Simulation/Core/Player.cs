@@ -173,7 +173,7 @@ namespace RTS.Sim
         GameOver, CannotPlace, UnitLost, BuildingLost, SuperweaponDetected, Healed, Repairing, Paradrop, EmpHit, Crushed, Deployed,
         CameraPan, CinematicStart, CinematicEnd, TimerStarted, Unloaded, Loaded, BridgeDestroyed, TreeDestroyed, Intercepted, Hint, PlayerLeft,
         AbilityUsed, PathChosen, Salvaged, WreckLeft, Garrisoned, StormWarning, StormStarted, StormEnded, WaveIncoming, WaveCleared,
-        CommanderPoint, DepositChanged, SoldierReady, ChainLightning
+        CommanderPoint, DepositChanged, SoldierReady, ChainLightning, BridgeRebuilt
     }
 
     [Serializable]

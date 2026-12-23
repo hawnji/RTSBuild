@@ -31,6 +31,8 @@ namespace RTS.Client
         public Vector2 DragStart;
         public Entity Hover;
         public Vector3? HoverGround;
+        /// <summary>Number of the bridge under the mouse, standing or not, or 0.</summary>
+        public int HoverBridge;
         public string CursorLabel;
         public Color CursorColor = Color.white;
         public bool ShowAllHealth;
@@ -113,6 +115,7 @@ namespace RTS.Client
             bool overUI = InputState.OverUI;
             HoverGround = overUI ? null : _cam.ScreenToGround(InputState.MouseScreen);
             Hover = overUI ? null : PickAt(mouse);
+            HoverBridge = Hover == null && HoverGround.HasValue && _w.Bridges.CanFall && _w.Fog.IsExplored(me.Team, Int2.Floor(Conv.ToSim(HoverGround.Value))) ? _w.Bridges.At(Conv.ToSim(HoverGround.Value)) : 0;
             var k = Keys;
 
             // ----- keyboard
@@ -243,7 +246,7 @@ namespace RTS.Client
 
             // cursor feedback
             if (Mode == CursorMode.AttackMove) { CursorLabel = "Attack-Move"; CursorColor = new Color(1f, 0.5f, 0.3f); }
-            else if (Mode == CursorMode.Patrol) { CursorLabel = "Patrol"; CursorColor = new Color(0.6f, 0.8f, 1f); }
+            else if (Mode == CursorMode.Patrol) { CursorLabel = units.Exists(u => u.IsAir) ? "Patrol over this area" : "Patrol"; CursorColor = new Color(0.6f, 0.8f, 1f); }
             else if (units.Count > 0) DescribeContext(units);
             else if (ownBuilding && bsel.HasRally || ownBuilding && IsProducer(bsel)) { CursorLabel = "Set Rally"; CursorColor = new Color(0.7f, 1f, 0.7f); }
 
@@ -350,7 +353,7 @@ namespace RTS.Client
         {
             var t = Hover;
             bool ctrl = InputState.Ctrl, alt = InputState.Alt;
-            if (ctrl) { CursorLabel = "Force Fire"; CursorColor = new Color(1f, 0.3f, 0.2f); return; }
+            if (ctrl) { CursorLabel = HoverBridge != 0 && !_w.Bridges.StateOf(HoverBridge).Broken ? "Destroy bridge" : "Force Fire"; CursorColor = new Color(1f, 0.3f, 0.2f); return; }
             if (alt) { CursorLabel = "Force Move"; CursorColor = new Color(0.6f, 1f, 0.6f); return; }
             if (t != null)
             {
@@ -378,6 +381,12 @@ namespace RTS.Client
                     if (units.Count == 1 && units[0].Id == tu.Id && tu.Def.Has(UnitAbility.DeployToHQ)) { CursorLabel = "Deploy"; return; }
                     if (tu.Id != units[0].Id) { CursorLabel = "Guard"; CursorColor = new Color(0.6f, 0.8f, 1f); return; }
                 }
+            }
+            if (HoverBridge != 0)
+            {
+                if (_w.Bridges.NeedsWork(HoverBridge) && units.Exists(u => u.Def.Has(UnitAbility.CaptureRepair))) { CursorLabel = _w.Bridges.StateOf(HoverBridge).Broken ? "Rebuild bridge" : "Repair bridge"; CursorColor = new Color(1f, 0.9f, 0.3f); return; }
+                if (!_w.Bridges.StateOf(HoverBridge).Broken && units.Exists(u => u.IsArmed)) { CursorLabel = "Move   (Ctrl: destroy bridge)"; return; }
+                if (_w.Bridges.StateOf(HoverBridge).Broken && !units.Exists(u => u.IsAir)) { CursorLabel = "Destroyed bridge: an engineer can rebuild it"; CursorColor = new Color(0.8f, 0.8f, 0.8f); return; }
             }
             if (HoverGround.HasValue)
             {
@@ -461,6 +470,17 @@ namespace RTS.Client
             if (!HoverGround.HasValue) return;
             var p = Conv.ToSim(HoverGround.Value);
             var cell = Int2.Floor(p);
+            if (HoverBridge != 0 && !InputState.Alt && _w.Bridges.NeedsWork(HoverBridge))
+            {
+                var builders = units.FindAll(u => u.Def.Has(UnitAbility.CaptureRepair));
+                if (builders.Count > 0)
+                {
+                    _w.Orders.RepairBridge(builders.ConvertAll(u => u.Id), Player, HoverBridge);
+                    var rest = units.FindAll(u => !u.Def.Has(UnitAbility.CaptureRepair));
+                    if (rest.Count > 0) _w.Orders.Move(rest.ConvertAll(u => u.Id), Player, p, queue);
+                    Ack("ack"); return;
+                }
+            }
             if (_w.Map.HasOre(cell.X, cell.Y))
             {
                 var hv = units.FindAll(u => u.Def.Has(UnitAbility.Harvester));

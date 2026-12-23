@@ -67,6 +67,7 @@ namespace RTS.Client
         const int Chunk = 32;
         readonly MapData _m;
         readonly int[] _buildings;      // building id on each cell, 0 = none
+        readonly BridgeSystem _bridges;
         readonly Transform _root;
         readonly TerrainHeights _h;
         readonly int _cw, _ch;
@@ -89,6 +90,7 @@ namespace RTS.Client
             var m = w.Map;
             _m = m;
             _buildings = w.BuildingGrid;
+            _bridges = w.Bridges;
             _root = new GameObject("Terrain").transform;
             _root.SetParent(parent, false);
             _h = new TerrainHeights(m);
@@ -340,6 +342,18 @@ namespace RTS.Client
                             }
                             break;
                         }
+                        case Terrain.Water:
+                        {
+                            // What is left of a bridge that was shot down: the piers, and pieces of the deck in the water.
+                            if (!_bridges.BrokenAt(x, y)) break;
+                            float deck = _m.LevelAt(x, y) * Conv.LevelHeight + 0.1f;
+                            var burnt = Palette.TerrainColor(Terrain.Bridge, _m.Theme).Mul(0.5f);
+                            bool along = BridgeAlongX(x, y);
+                            float r = Hash(x, y, 160);
+                            if (((along ? x : y) & 1) == 0) Piece("bridge_pier", 0, new Vector3(gx, deck - 0.03f - r * 0.12f, gy), along ? 0f : 90f, 1f, burnt, burnt);
+                            if (r > 0.45f) Piece("bridge_deck", 0, new Vector3(gx + r * 0.3f - 0.2f, deck - 0.17f - r * 0.05f, gy), (along ? 0f : 90f) + (Hash(x, y, 161) - 0.5f) * 70f, 0.75f, burnt, burnt, 0.6f);
+                            break;
+                        }
                         case Terrain.Rubble:
                         {
                             if (Piece("rubble", Hash(x, y, 100), new Vector3(gx, gh - 0.01f, gy), Hash(x, y, 101) * 360f, 1f, Color.gray, Color.gray)) break;
@@ -426,7 +440,7 @@ namespace RTS.Client
             return score >= 0;
         }
 
-        bool IsBridge(int x, int y) => _m.Get(x, y) == Terrain.Bridge;
+        bool IsBridge(int x, int y) => _m.Get(x, y) == Terrain.Bridge || _bridges.At(x, y) != 0;
 
         /// <summary>Shared-vertex grid with smooth normals; the terrain shader paints and blends the ground types.</summary>
         void BuildGroundTextured(ChunkData c, int x1, int y1)
