@@ -338,9 +338,10 @@ namespace RTS.Client
             if (icon1 != null) GUI.DrawTexture(new Rect(ir.x + 2, ir.y + 2, 96, 96), icon1, ScaleMode.ScaleAndCrop);
             var owner = W.GetPlayer(e0.Owner);
             string ownerName = owner == null ? "" : owner.Id == me.Id ? "" : " <size=12>(" + owner.Name + ")</size>";
-            GUI.Label(new Rect(r.x + 120, r.y + 8, 300, 26), "<b>" + e0.Name + "</b>" + ownerName, UIKit.Label);
+            float shownHp = e0 is Building fake && _s.LooksAs(fake) != fake.Def ? _s.LooksAs(fake).Health : e0.MaxHp;
+            GUI.Label(new Rect(r.x + 120, r.y + 8, 300, 26), "<b>" + _s.NameOf(e0) + "</b>" + ownerName, UIKit.Label);
             UIKit.ProgressBar(new Rect(r.x + 120, r.y + 36, 220, 12), e0.HpRatio, e0.HpRatio > 0.6f ? new Color(0.3f, 0.9f, 0.3f) : e0.HpRatio > 0.3f ? Color.yellow : Color.red);
-            GUI.Label(new Rect(r.x + 346, r.y + 32, 120, 20), "<size=12>" + Mathf.CeilToInt(e0.Hp) + " / " + Mathf.CeilToInt(e0.MaxHp) + "</size>", UIKit.LabelSmall);
+            GUI.Label(new Rect(r.x + 346, r.y + 32, 120, 20), "<size=12>" + Mathf.CeilToInt(e0.HpRatio * shownHp) + " / " + Mathf.CeilToInt(shownHp) + "</size>", UIKit.LabelSmall);
             string info = "";
             if (e0 is Unit u1)
             {
@@ -352,14 +353,17 @@ namespace RTS.Client
                 if (u1.Salvage > 0) info += "   Salvage " + u1.Salvage + "/" + BattlefieldSystem.MaxSalvage;
                 if (u1.IsAir && u1.Owner == me.Id) info += "   " + AirStatus(u1);
                 else if (u1.ServiceStep == ServiceSystem.Inside) info += "   <color=#80ff80>On the repair pad</color>";
+                if (u1.CopyTimer > 0 && W.IsAlly(me.Id, u1.Owner)) info += "   <color=#70f0ff>Copy, gone in " + Mathf.CeilToInt(u1.CopyTimer) + " s</color>";
+                if (u1.HackTimer > 0) info += "   <color=#d0a0ff>Hacked, " + Mathf.CeilToInt(u1.HackTimer) + " s left</color>";
                 if (e0.Disabled) info += "   <color=#80a0ff>EMP</color>";
                 GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + u1.Def.Description + "</color></size>", UIKit.LabelSmall);
                 if (u1.Owner == me.Id) DrawUnitCommands(new Rect(r.xMax - 200, r.y + 8, 192, r.height - 16), units);
             }
             else if (e0 is Building b)
             {
-                info = (b.Def.Power != 0 ? "Power " + (b.Def.Power > 0 ? "+" : "") + b.Def.Power + "   " : "") + (b.Operational ? "" : b.BuildUp < 1 ? "Under construction   " : b.Selling ? "Selling   " : "Offline   ") + (!b.Powered && b.Def.Power < 0 ? "<color=#ff8060>Unpowered</color>" : "");
-                GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + b.Def.Description + "</color></size>", UIKit.LabelSmall);
+                int power = _s.LooksAs(b).Power;
+                info = (b.HackTimer > 0 ? "<color=#d0a0ff>Hacked, " + Mathf.CeilToInt(b.HackTimer) + " s left</color>   " : "") + (power != 0 ? "Power " + (power > 0 ? "+" : "") + power + "   " : "") + (b.Operational ? "" : b.BuildUp < 1 ? "Under construction   " : b.Selling ? "Selling   " : "Offline   ") + (!b.Powered && b.Def.Power < 0 ? "<color=#ff8060>Unpowered</color>" : "");
+                GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + _s.LooksAs(b).Description + "</color></size>", UIKit.LabelSmall);
                 if (b.Def.GarrisonSlots > 0)
                 {
                     var gr = new Rect(r.xMax - 200, r.y + 10, 192, 30);

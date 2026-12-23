@@ -50,7 +50,7 @@ namespace RTS.Sim
         // ------------------------------------------------------------------ Wrecks
         public void LeaveWreck(Unit u)
         {
-            if (u.Def.Category != UnitCategory.Vehicle || u.Def.Cost < 350) return;
+            if (u.Def.Category != UnitCategory.Vehicle || u.Def.Cost < 350 || u.Def.Has(UnitAbility.Kamikaze)) return;
             var c = Int2.Floor(u.Pos);
             if (!MapData.IsLandPassable(_w.Map.Get(c))) return;
             if (State.Wrecks.Count >= 60) State.Wrecks.RemoveAt(0);
@@ -73,7 +73,7 @@ namespace RTS.Sim
                     var p = _w.GetPlayer(u.Owner);
                     if (u.Def.Category != UnitCategory.Vehicle || u.Def.Has(UnitAbility.Harvester) || p == null || p.IsNeutral || p.IsHorde) continue;
                     // The Dominion wants a gun that can still be improved to have it.
-                    if (by == null || p.Faction == FactionId.Dominion && u.IsArmed && u.Salvage < MaxSalvage && !(by.IsArmed && by.Salvage < MaxSalvage)) by = u;
+                    if (by == null || KeepsGuns(p) && u.IsArmed && u.Salvage < MaxSalvage && !(by.IsArmed && by.Salvage < MaxSalvage)) by = u;
                 }
                 if (by == null) continue;
                 Take(by, wr);
@@ -81,18 +81,21 @@ namespace RTS.Sim
             }
         }
 
+        /// <summary>Some sides bolt salvaged guns onto their tanks, the others sell the metal.</summary>
+        static bool KeepsGuns(Player p) => !Catalog.Faction(p.Faction).Precise;
+
         void Take(Unit u, Wreck wr)
         {
             var p = _w.GetPlayer(u.Owner);
             var e = new SimEvent { Type = SimEventType.Salvaged, Player = u.Owner, EntityId = u.Id, Pos = wr.Pos, Text = wr.DefId };
-            if (p.Faction == FactionId.Dominion && u.IsArmed && u.Salvage < MaxSalvage)
+            if (KeepsGuns(p) && u.IsArmed && u.Salvage < MaxSalvage)
             {
                 u.Salvage++;
                 u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.1f);
             }
             else
             {
-                float value = (Catalog.Unit(wr.DefId)?.Cost ?? 0) * (p.Faction == FactionId.Alliance ? 0.2f : 0.15f);
+                float value = (Catalog.Unit(wr.DefId)?.Cost ?? 0) * (KeepsGuns(p) ? 0.15f : 0.2f);
                 p.Credits += value;
                 e.Value = value;
             }

@@ -17,7 +17,10 @@ namespace RTS.Sim
         Rally,          // friends nearby fire faster and shrug off suppression
         Heal,           // repairs and heals friends nearby
         Reveal,         // lifts the fog at a point
-        Tunnel          // moves friends nearby to a point
+        Tunnel,         // moves friends nearby to a point
+        Mines,          // lays mines at a point
+        Copies,         // projects copies of tanks
+        Hack            // an enemy turret or vehicle changes sides for a while
     }
 
     public enum AbilityTarget { Self, Point, Enemy }
@@ -79,12 +82,12 @@ namespace RTS.Sim
         {
             EnsureBuilt();
             if (u == null || u.Weapons.Count == 0 || u.Has(UnitAbility.Harvester) || u.Has(UnitAbility.Hero)) return null;
-            if (_paths.TryGetValue((u.Faction == FactionId.Alliance ? "ca:" : "id:") + u.Model, out var p)) return p;
+            if (_paths.TryGetValue((Factions[u.Faction].Precise ? "ca:" : "id:") + u.Model, out var p)) return p;
             if (_paths.TryGetValue(u.Model, out p)) return p;
             return _paths[u.Category.ToString()];
         }
 
-        public static UnitDef HeroOf(FactionId f) { EnsureBuilt(); return Units[f == FactionId.Alliance ? "ca_hero" : "id_hero"]; }
+        public static UnitDef HeroOf(FactionId f) { EnsureBuilt(); return Units[Factions[f].Prefix + "hero"]; }
 
         // ---------------------------------------------------------------- Units and deposits
         static UnitDef Act(this UnitDef u, params string[] abilities) { u.Actives.AddRange(abilities); return u; }
@@ -197,6 +200,9 @@ namespace RTS.Sim
             Abl("thermite_salvo", "Thermite Salvo", AbilityEffect.Blast, P, 30, "A salvo that burns a wide area.", 12f, 3f, 130, 0, "Flame").Burns();
             Abl("veil_field", "Veil Field", AbilityEffect.Cloak, S, 35, "Hides every friendly unit nearby for 16 seconds, until it fires.", radius: 5f, duration: 16);
             Abl("tunnel", "Tunnel", AbilityEffect.Tunnel, P, 45, "Takes up to 12 friendly ground units nearby to a place you have explored.", 40f, 3.5f);
+            Abl("mines", "Lay Mines", AbilityEffect.Mines, P, 40, "Lays five hidden mines that go off under enemy troops and vehicles.", 2f, 1.3f);
+            Abl("decoys", "Projection", AbilityEffect.Copies, S, 50, "Projects four copies of tanks for 40 seconds. They do no damage, but the enemy cannot tell.", duration: TrickSystem.CopyTime);
+            Abl("hack", "Hack", AbilityEffect.Hack, E, 40, "Takes over an enemy turret or vehicle for 20 seconds. Heroes and champions resist.", 6.5f, duration: TrickSystem.HackTime);
             // ---- Heroes
             Abl("overcharge", "Overcharge Shot", AbilityEffect.Shot, E, 15, "Both railguns fire at full power.", 8.5f, 0, 520, 0, "Rail");
             Abl("aegis", "Aegis Screen", AbilityEffect.Smoke, S, 30, "Halves the damage to every friend nearby for 9 seconds.", radius: 4.5f, duration: 9);
@@ -272,6 +278,18 @@ namespace RTS.Sim
                 K("perk_shells"), K("perk_engines"), W(SupportPowerKind.FieldRepair), W(SupportPowerKind.Bombardment), K("perk_logistics"), W(SupportPowerKind.ArmorDrop));
             Cmd("id_horde", FactionId.Dominion, "Commissar Yelena Dray", "Massed infantry", "More soldiers than you have bullets.", "perk_barracks",
                 K("perk_drill"), K("perk_drills"), W(SupportPowerKind.Paradrop), W(SupportPowerKind.FieldRepair), K("perk_optics"), W(SupportPowerKind.Bombardment));
+            Cmd("fm_hills", FactionId.Militia, "Old Tamsin", "Ambush", "Knows every cave in the hills.", "perk_optics",
+                K("perk_barracks"), K("perk_drill"), W(SupportPowerKind.Paradrop), W(SupportPowerKind.FieldRepair), K("perk_logistics"), W(SupportPowerKind.EmberStorm));
+            Cmd("fm_wheels", FactionId.Militia, "Red Orrin", "Raiders", "If it has wheels, he can use it.", "perk_engines",
+                K("perk_shells"), K("perk_drills"), W(SupportPowerKind.Airstrike), W(SupportPowerKind.SkyeyeReveal), K("perk_plating"), W(SupportPowerKind.ArmorDrop));
+            Cmd("mc_stage", FactionId.Mirror, "Madame Vesper", "Illusion", "You are looking at the wrong army.", "perk_logistics",
+                K("perk_optics"), K("perk_engines"), W(SupportPowerKind.VeilShroud), W(SupportPowerKind.FieldRepair), K("perk_shells"), W(SupportPowerKind.EmpPulse));
+            Cmd("mc_cipher", FactionId.Mirror, "Doctor Quill", "Signals", "Your computers already work for him.", "perk_drills",
+                K("perk_plating"), K("perk_wings"), W(SupportPowerKind.SkyeyeReveal), W(SupportPowerKind.Airstrike), K("perk_logistics"), W(SupportPowerKind.VoltSurge));
+            Cmd("wl_shield", FactionId.Warlords, "Lord Hakon", "The Shield", "His champions come home.", "perk_plating",
+                K("perk_drills"), K("perk_logistics"), W(SupportPowerKind.FieldRepair), W(SupportPowerKind.SkyeyeReveal), K("perk_shells"), W(SupportPowerKind.WarBanner));
+            Cmd("wl_sword", FactionId.Warlords, "Lady Morrigan", "The Sword", "First in, last out.", "perk_shells",
+                K("perk_engines"), K("perk_drill"), W(SupportPowerKind.Airstrike), W(SupportPowerKind.FieldRepair), K("perk_plating"), W(SupportPowerKind.Bombardment));
         }
     }
 }

@@ -1109,3 +1109,50 @@ def tech_depot(P, info):
     box((0.2, 0.2, 0.18), (0.97, -0.2, b + 0.27), mat("crate", (0.45, 0.36, 0.2), 0.8), bevel=0.01, name="crate")
     lamp(P, info, -0.4, 0.2 - 0.58, b + 0.42, rate=0.5, colour=(1.0, 0.8, 0.2))
     info.height = 1.0
+
+
+@model("tunnel", footprint=(2, 2))
+def tunnel(P, info):
+    """Free Militia tunnel entrance: a timbered hole in a heap of earth."""
+    earth, earth_dk = mat("earth", (0.40, 0.31, 0.21), 0.95), mat("earth_dk", (0.30, 0.23, 0.16), 0.95)
+    black = mat("hole", (0.03, 0.03, 0.03), 1.0)
+    r = random.Random(4)
+    for x, y, rad, h in ((0, 0.18, 0.78, 0.62), (-0.42, 0.25, 0.5, 0.42), (0.45, 0.2, 0.48, 0.46), (0.05, 0.5, 0.45, 0.5)):
+        sphere(rad, (x, y, 0), earth, seg=18, rings=10, scale=(1, 0.8, h / rad), half=True, name="heap")
+    for k in range(16):
+        a = r.uniform(0, 2 * math.pi)
+        x, y = math.cos(a) * 0.8, 0.1 + math.sin(a) * 0.66
+        if y < -0.25 and abs(x) < 0.45:
+            continue
+        s = r.uniform(0.06, 0.13)
+        box((s, s * 1.2, s * 0.8), (x, y, s * 0.3), P.concrete_dk if k % 3 else earth_dk, bevel=0.02, rot=(r.uniform(-20, 20), r.uniform(-20, 20), r.uniform(0, 90)), name="rock")
+    # the shaft: dark opening, timber frames, planks and rails
+    box((0.62, 0.8, 0.50), (0, -0.18, 0.25), earth_dk, bevel=0.03, name="porch")
+    box((0.48, 0.02, 0.42), (0, -0.585, 0.21), black, bevel=0, name="hole")
+    for y in (-0.6, -0.72, -0.84):
+        for s in (-1, 1):
+            box((0.06, 0.06, 0.48), (s * 0.27, y, 0.24), P.leather, bevel=0.008, name="post")
+        box((0.68, 0.07, 0.07), (0, y, 0.5), P.leather, bevel=0.008, name="lintel")
+    for k in range(5):
+        box((0.12, 0.34, 0.02), (-0.26 + 0.13 * k, -0.73, 0.545), P.accent if k % 2 else P.leather, bevel=0.003, rot=(0, 0, r.uniform(-3, 3)), name="roof_plank")
+    for k in range(6):
+        box((0.42, 0.04, 0.02), (0, -0.93 + 0.07 * k, 0.012), P.leather, bevel=0.003, name="sleeper")
+    for s in (-1, 1):
+        box((0.02, 0.42, 0.02), (s * 0.12, -0.76, 0.03), P.metal, bevel=0, name="rail")
+    # lantern, sandbags, spoil and a hidden hatch at the back
+    cyl(0.01, 0.08, (0.2, -0.86, 0.43), P.metal_dk, seg=6, bevel=0, name="lantern_hook")
+    glow = info.animate(BLINK, 0.6, (0.2, -0.86, 0.37))
+    cyl(0.03, 0.06, (0.2, -0.86, 0.37), P.light, part=glow, seg=8, bevel=0.004, name="lantern")
+    sand = mat("sand", (0.62, 0.54, 0.36), 0.95)
+    for s in (-1, 1):
+        for row in range(4):
+            for k in range(4 - row // 2):
+                box((0.12, 0.07, 0.05), (s * (0.4 + 0.12 * k + 0.06 * (row % 2)), -0.82, 0.03 + row * 0.045), sand, bevel=0.016, seg=1, rot=(0, 0, r.uniform(-4, 4)), name="sandbag")
+    cyl(0.17, 0.05, (0.35, 0.3, 0.45), P.metal, seg=16, bevel=0.01, name="hatch")
+    cyl(0.03, 0.03, (0.35, 0.3, 0.485), P.accent, axis="X", seg=8, name="hatch_grip")
+    # a net over poles with the team colour on it
+    for s in (-1, 1):
+        cyl(0.012, 0.62, (s * 0.72, -0.5, 0.31), P.leather, seg=6, bevel=0, name="net_pole")
+    flag(P, info, -0.72, -0.5, 0.0, h=0.95)
+    box((0.3, 0.02, 0.1), (0, -0.885, 0.505), P.team, bevel=0.003, name="team_board")
+    info.height = 0.8

@@ -7,10 +7,14 @@ namespace RTS.Sim
     {
         None, Move, AttackMove, Attack, ForceFireGround, Guard, Patrol, Stop, Harvest, ReturnCargo, Deploy,
         Enter, Unload, Capture, RepairAtDepot, Rearm, Follow, RepairStructure, Demolish,
-        Garrison, UseAbility, AirPatrol, RepairBridge
+        Garrison, UseAbility, AirPatrol, RepairBridge,
+        Hijack, Tunnel
     }
 
     public enum Stance { Aggressive, Guard, HoldPosition, HoldFire }
+
+    /// <summary>How something came to a new owner.</summary>
+    public enum Takeover { Captured, Hacked, Returned, Stolen }
 
     public enum HarvestState { Idle, Seeking, Moving, Harvesting, Returning, Docking, Unloading }
 
@@ -60,6 +64,8 @@ namespace RTS.Sim
         public float SinceFired = 100;
         public List<WeaponState> Weapons = new List<WeaponState>();
         public bool Invulnerable;
+        [SinceSave(9)] public float HackTimer;       // under somebody else's control for this long
+        [SinceSave(9)] public int HackedFrom;
 
         public abstract bool IsBuilding { get; }
         public abstract float Radius { get; }
@@ -130,6 +136,7 @@ namespace RTS.Sim
         [SinceSave(5)] public float HasteTimer, SmokeTimer, RapidTimer, ChargeTimer, CloakTimer;
         [SinceSave(5)] public bool DugIn;
         [SinceSave(5)] public int Salvage;             // gun upgrades taken from wrecks
+        [SinceSave(9)] public float CopyTimer;       // a projection, gone when this reaches zero
         // Direct control: somebody drives this unit in third person
         [SinceSave(5)] public bool Driven;
         [SinceSave(5)] public int DriveForward, DriveSide;     // -1, 0 or 1

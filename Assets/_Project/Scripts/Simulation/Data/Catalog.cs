@@ -5,7 +5,7 @@ using R = RTS.Sim.BuildingRole;
 namespace RTS.Sim
 {
     /// <summary>
-    /// The authoritative, data-driven content database for both factions: warheads, weapons, units, buildings,
+    /// The authoritative, data-driven content database for all sides: warheads, weapons, units, buildings,
     /// research and support powers. Definitions are plain serializable classes so they can be exported to
     /// ScriptableObjects in the Unity editor (RTS ▸ Export Definition Assets) and overridden from there.
     /// </summary>
@@ -35,6 +35,7 @@ namespace RTS.Sim
             BuildTechs();
             BuildPowers();
             BuildSpecialPowers();
+            BuildNewFactions();
             BuildFactions();
             BuildAbilities();
             BuildCommanders();
@@ -461,36 +462,6 @@ namespace RTS.Sim
             Powers[SupportPowerKind.Bombardment] = new SupportPowerDef { Kind = SupportPowerKind.Bombardment, Name = "Grand Battery Bombardment", Description = "A barrage of heavy shells across the target area.", ChargeTime = 240, Radius = 7, Damage = 160, Warhead = "HE", WarningTime = 3 };
             Powers[SupportPowerKind.SkyeyeReveal] = new SupportPowerDef { Kind = SupportPowerKind.SkyeyeReveal, Name = "Skyeye Reveal", Description = "Satellite scan reveals a large area for 25 seconds.", ChargeTime = 150, Radius = 18, Damage = 0, WarningTime = 0 };
             Powers[SupportPowerKind.Paradrop] = new SupportPowerDef { Kind = SupportPowerKind.Paradrop, Name = "Airborne Drop", Description = "Drops a squad of infantry anywhere you have explored.", ChargeTime = 180, Radius = 2, Damage = 0, WarningTime = 3 };
-        }
-
-        static void BuildFactions()
-        {
-            var ca = new FactionDef
-            {
-                Id = FactionId.Alliance, Name = "Continental Alliance", ShortName = "Alliance", Motto = "Precision. Unity. Resolve.",
-                Description = "A technologically advanced coalition fielding precise, expensive high-performance forces, superior aircraft and formidable defenses.",
-                PrimaryColor = new[] { 0.22f, 0.45f, 0.85f }, SecondaryColor = new[] { 0.85f, 0.88f, 0.92f },
-                StartingVehicle = "ca_mhq", HarvesterUnit = "ca_prospector", MusicTheme = "alliance", VoiceStyle = "alliance",
-                Powers = { SupportPowerKind.OrbitalLance, SupportPowerKind.EmpPulse, SupportPowerKind.SkyeyeReveal }
-            };
-            var id = new FactionDef
-            {
-                Id = FactionId.Dominion, Name = "Iron Dominion", ShortName = "Dominion", Motto = "Steel Without End.",
-                Description = "An industrial war empire of heavy armor, massed infantry, crushing artillery and destructive siege weapons.",
-                PrimaryColor = new[] { 0.80f, 0.16f, 0.12f }, SecondaryColor = new[] { 0.35f, 0.33f, 0.28f },
-                StartingVehicle = "id_foundry", HarvesterUnit = "id_hauler", MusicTheme = "dominion", VoiceStyle = "dominion",
-                Powers = { SupportPowerKind.HammerfallMissile, SupportPowerKind.Bombardment, SupportPowerKind.Paradrop }
-            };
-            var neutral = new FactionDef { Id = FactionId.Neutral, Name = "Civilians", ShortName = "Civilian", PrimaryColor = new[] { 0.7f, 0.7f, 0.6f }, SecondaryColor = new[] { 0.5f, 0.5f, 0.5f } };
-            foreach (var u in Units.Values)
-                (u.Faction == FactionId.Alliance ? ca : u.Faction == FactionId.Dominion ? id : neutral).Units.Add(u.Id);
-            foreach (var b in Buildings.Values)
-                (b.Faction == FactionId.Alliance ? ca : b.Faction == FactionId.Dominion ? id : neutral).Buildings.Add(b.Id);
-            foreach (var t in Techs.Values)
-                (t.Faction == FactionId.Alliance ? ca : id).Techs.Add(t.Id);
-            Factions[FactionId.Alliance] = ca;
-            Factions[FactionId.Dominion] = id;
-            Factions[FactionId.Neutral] = neutral;
         }
 
         /// <summary>Find the faction's building with a given role (first match).</summary>

@@ -103,10 +103,13 @@ namespace RTS.Client
 
         static void Style(FactionId f, Color team)
         {
-            CA = f != FactionId.Dominion;
+            CA = f != FactionId.Dominion && f != FactionId.Militia && f != FactionId.Warlords;
             Team = team;
             if (f == FactionId.Alliance) { Hull = new Color(0.66f, 0.69f, 0.72f); Dark = new Color(0.36f, 0.39f, 0.43f); Accent = new Color(0.85f, 0.87f, 0.9f); }
             else if (f == FactionId.Dominion) { Hull = new Color(0.40f, 0.39f, 0.29f); Dark = new Color(0.24f, 0.22f, 0.18f); Accent = new Color(0.55f, 0.32f, 0.18f); }
+            else if (f == FactionId.Militia) { Hull = new Color(0.47f, 0.44f, 0.33f); Dark = new Color(0.26f, 0.22f, 0.17f); Accent = new Color(0.55f, 0.30f, 0.16f); }
+            else if (f == FactionId.Mirror) { Hull = new Color(0.40f, 0.50f, 0.56f); Dark = new Color(0.13f, 0.19f, 0.25f); Accent = new Color(0.20f, 0.72f, 0.74f); }
+            else if (f == FactionId.Warlords) { Hull = new Color(0.25f, 0.235f, 0.245f); Dark = new Color(0.13f, 0.12f, 0.13f); Accent = new Color(0.80f, 0.58f, 0.18f); }
             else { Hull = new Color(0.70f, 0.64f, 0.55f); Dark = new Color(0.40f, 0.33f, 0.27f); Accent = new Color(0.62f, 0.25f, 0.2f); }
             Glass = new Color(0.25f, 0.45f, 0.6f);
             Metal = new Color(0.28f, 0.28f, 0.30f);

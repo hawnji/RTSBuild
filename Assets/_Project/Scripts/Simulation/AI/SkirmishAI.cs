@@ -290,8 +290,9 @@ namespace RTS.Sim
             foreach (var id in Catalog.Faction(F).Buildings)
             {
                 var d = Catalog.Building(id);
-                if (d.Role != BuildingRole.Defense || !CanBuild(d)) continue;
+                if (d.Role != BuildingRole.Defense && d.Role != BuildingRole.Decoy || !CanBuild(d)) continue;
                 float w = 1f;
+                if (d.Role == BuildingRole.Decoy && _w.BuildingsOf(PlayerId).Any(b => b.DefId == d.Id)) continue;
                 if (d.Weapons.Count > 0)
                 {
                     var wd = Catalog.Weapon(d.Weapons[0]);
@@ -478,6 +479,7 @@ namespace RTS.Sim
                     else if (u.Has(UnitAbility.RepairVehicles) || u.Has(UnitAbility.RepairNaval)) w = 0.15f;
                     else if (u.Has(UnitAbility.Recon)) w = Profile.ScoutInterval > 0 && _w.UnitsOf(PlayerId).Count(x => x.Def.Has(UnitAbility.Recon)) == 0 ? 0.6f : 0.01f;
                     else if (u.Deposit != DepositKind.None) w = _w.CountUnits(PlayerId, u.Id) == 0 ? 0.8f : 0.03f;
+                    else if (u.Actives.Count > 0) w = _w.CountUnits(PlayerId, u.Id) < 2 ? 0.8f : 0.03f;
                     else if (u.Has(UnitAbility.Transport)) w = 0.05f;
                     else w = 0.05f;
                     opts.Add((u, w));
@@ -494,6 +496,7 @@ namespace RTS.Sim
                 if (u.Model == "inf_rifle") w *= 1.4f;
                 if (u.Model == "tank_mbt") w *= 1.6f;
                 if (u.Has(UnitAbility.Hero)) w *= 2f;
+                if (u.Has(UnitAbility.Hijack) || u.Actives.Contains("hack") && !u.Has(UnitAbility.Hero)) w *= _w.CountUnits(PlayerId, u.Id) < 3 ? 1.2f : 0.02f;
                 opts.Add((u, w));
             }
             return Pick(opts);
@@ -1059,6 +1062,7 @@ namespace RTS.Sim
                         }
                         break;
                     case SupportPowerKind.Paradrop:
+                    case SupportPowerKind.TunnelRaid:
                         {
                             var kb = Intel.Buildings.Values.Where(b => b.Role == BuildingRole.Refinery || b.Role == BuildingRole.Power).OrderBy(b => _rng.NextFloat()).FirstOrDefault();
                             if (kb != null) _w.Commands.LaunchPower(PlayerId, kind, kb.Pos + (_baseCenter - kb.Pos).Normalized * 4f);

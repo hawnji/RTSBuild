@@ -374,7 +374,7 @@ namespace RTS.Sim
             int i = Seats.FindIndex(s => s.Peer == p.Id);
             if (Phase != NetPhase.Lobby || i < 0) return;
             var c = Config.Slots[i];
-            if (f == FactionId.Alliance || f == FactionId.Dominion) c.Faction = f;
+            if (Catalog.IsPlayable(f)) c.Faction = f;
             if (team >= 0 && team < Seats.Count) c.Team = team;
             if (color >= 0 && color < 7) c.Color = FreeColor(i, color);
             if (start >= -1 && start < Seats.Count) c.StartIndex = start;

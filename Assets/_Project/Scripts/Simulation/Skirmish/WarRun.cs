@@ -72,7 +72,8 @@ namespace RTS.Sim
             // From the third battle on, some have a special rule.
             var twists = new[] { Twist.Storms, Twist.LivingAurite, Twist.Darkness, Twist.FastProduction, Twist.QuickPromotion, Twist.HeavyFire };
             if (Won >= 2 && rng.Chance(0.65f)) c.Settings.Twists = rng.Pick(twists);
-            var enemy = Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance;
+            var others = new List<FactionId>(Catalog.Playable); others.Remove(Faction);
+            var enemy = others[rng.Range(0, others.Count)];
             if (rng.Chance(0.25f)) enemy = Faction;
             c.Slots.Add(new SlotConfig { Human = true, Faction = Faction, Team = 0, Color = Faction == FactionId.Alliance ? 0 : 1, Name = "Commander", Commander = Commander });
             c.Slots.Add(new SlotConfig { Faction = enemy, Team = 1, Color = Faction == FactionId.Alliance ? 1 : 0, Difficulty = (AIDifficulty)Math.Min(3, Won / 2), Commander = rng.Range(0, 2) });

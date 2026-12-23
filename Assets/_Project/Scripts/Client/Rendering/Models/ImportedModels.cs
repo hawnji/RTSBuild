@@ -52,14 +52,28 @@ namespace RTS.Client
             set { _enabled = value; PlayerPrefs.SetInt("rts_imported_models", value ? 1 : 0); ModelLibrary.ClearCache(); }
         }
 
-        static string Suffix(FactionId f) => f == FactionId.Dominion ? "_id" : f == FactionId.Neutral ? "_ne" : "_ca";
+        static string Suffix(FactionId f)
+        {
+            switch (f)
+            {
+                case FactionId.Dominion: return "_id";
+                case FactionId.Neutral: return "_ne";
+                case FactionId.Militia: return "_fm";
+                case FactionId.Mirror: return "_mc";
+                case FactionId.Warlords: return "_wl";
+                default: return "_ca";
+            }
+        }
+
+        /// <summary>The older side a younger one takes its shape from, for models that it does not have itself.</summary>
+        static string Parent(FactionId f) => f == FactionId.Militia || f == FactionId.Warlords ? "_id" : f == FactionId.Mirror ? "_ca" : null;
 
         static Source Find(string key, FactionId f)
         {
             if (string.IsNullOrEmpty(key) || !Enabled) return null;
             string id = key + Suffix(f);
             if (_sources.TryGetValue(id, out var s)) return s;
-            s = LoadBytes(key + Suffix(f)) ?? LoadBytes(key) ?? LoadPrefab(key + Suffix(f)) ?? LoadPrefab(key);
+            s = LoadBytes(key + Suffix(f)) ?? LoadBytes(key) ?? LoadPrefab(key + Suffix(f)) ?? LoadPrefab(key) ?? (Parent(f) != null ? LoadBytes(key + Parent(f)) : null);
             _sources[id] = s;
             return s;
         }

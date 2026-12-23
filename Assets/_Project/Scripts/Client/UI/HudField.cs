@@ -60,6 +60,18 @@ namespace RTS.Client
                 if (ready == 0) UIKit.ProgressBar(new Rect(r.x + 3, r.yMax - 5, r.width - 6, 3), 1f - left / Mathf.Max(0.1f, def.Cooldown), new Color(0.4f, 0.6f, 0.9f));
                 x += 156;
             }
+            var champions = units.FindAll(TrickSystem.CanTrain);
+            if (champions.Count > 0)
+            {
+                // The cheapest step first, one champion for each click.
+                champions.Sort((a, b) => TrickSystem.TrainCost(a).CompareTo(TrickSystem.TrainCost(b)));
+                var c = champions[0]; int cost = TrickSystem.TrainCost(c);
+                var r = new Rect(x, y - 42, 150, 38); UIKit.Block(r);
+                bool rich = me.Credits >= cost;
+                if (r.Contains(Event.current.mousePosition)) _tooltip = "<b>Train " + c.Name + "</b>\nMakes this champion " + (c.Rank == 0 ? "a veteran" : "elite") + " at once: stronger, tougher and faster at shooting. An elite champion also heals in battle." + (champions.Count > 1 ? "\n<size=11><color=#a0a0a0>" + champions.Count + " of the selected champions can be trained. The cheapest goes first.</color></size>" : "");
+                if (UIKit.Btn(r, "<b>Train</b>  " + (rich ? "<color=#ffd040>" : "<color=#ff8060>") + UIKit.Money(cost) + "</color>\n<size=10>" + c.Name + ": " + (c.Rank == 0 ? "veteran" : "elite") + "</size>", UIKit.ButtonSmall, rich)) W.Orders.Train(new List<int> { c.Id }, me.Id);
+                x += 156;
+            }
             DrawPromotion(new Rect(10, y - (x > 10 ? 48 : 4), 0, 0), me, units);
         }
 

@@ -81,6 +81,7 @@ namespace RTS.Client
                         Bar(top, right, up, b.W * 0.45f, e.HpRatio, 0.09f);
                         if (b.Repairing) Billboard(_top, top + up * 0.25f + right * (b.W * 0.45f + 0.2f), right, up, 0.1f, new Color(1f, 0.9f, 0.2f, Mathf.PingPong(time * 2, 1)));
                     }
+                    if (b.HackTimer > 0) SubBar(pos + Vector3.up * (v.Parts.Height + 0.55f * size), right, up, 0.4f, b.HackTimer / TrickSystem.TakeoverTime, new Color(0.8f, 0.5f, 1f));
                     if (b.Garrison.Count > 0 && (showBar || b.Owner == _pc.Player))
                     {
                         // one block for each soldier inside
@@ -117,6 +118,8 @@ namespace RTS.Client
                     if (u.Owner == _pc.Player && u.NeedsPath) Diamond(over + up * (0.05f + 0.04f * Mathf.Sin(time * 5f)), right, up, 0.11f, new Color(1f, 0.82f, 0.25f));
                     else if (u.Def.Has(UnitAbility.Hero)) { Diamond(over, right, up, 0.12f, new Color(1f, 0.85f, 0.3f)); Diamond(over, right, up, 0.06f, ringCol); }
                     if (showBar) for (int i = 0; i < u.Salvage; i++) Billboard(_top, over - up * 0.1f - right * (0.1f * (u.Salvage - 1) * 0.5f - 0.1f * i), right, up, 0.032f, new Color(0.95f, 0.55f, 0.25f));
+                    if (u.CopyTimer > 0 && _w.TeamOf(u.Owner) == _views.LocalTeam) SubBar(over + up * 0.08f, right, up, 0.3f, u.CopyTimer / 40f, new Color(0.4f, 0.95f, 1f));
+                    if (u.HackTimer > 0) SubBar(over + up * 0.08f, right, up, 0.35f, u.HackTimer / TrickSystem.TakeoverTime, new Color(0.8f, 0.5f, 1f));
                     if (u.DugIn) RingAt(new Vector3(pos.x, G(pos.x, pos.z), pos.z), r + 0.08f, r + 0.16f, new Color(0.45f, 0.36f, 0.24f, 0.85f));
                     if (selected && u.Owner == _pc.Player)
                     {
@@ -129,6 +132,17 @@ namespace RTS.Client
                         if (tgt != null && _views.IsVisible(tgt)) GroundLine(u.Pos, tgt.Pos, new Color(1f, 0.3f, 0.25f, 0.35f), 0.025f);
                     }
                 }
+            }
+
+            // ---- mines
+            foreach (var m in _w.Tricks.Mines)
+            {
+                if (!_views.RevealAll && !_w.Tricks.MineVisible(m, _views.LocalTeam)) continue;
+                var c = new Vector3(m.Pos.X, G(m.Pos.X, m.Pos.Y), m.Pos.Y);
+                bool foe = _w.TeamOf(m.Owner) != _views.LocalTeam;
+                RingAt(c, 0.05f, 0.15f, new Color(0.16f, 0.15f, 0.13f, 0.95f));
+                RingAt(c, 0.15f, 0.19f, new Color(0.45f, 0.40f, 0.28f, 0.95f));
+                RingAt(c + Vector3.up * 0.02f, 0f, 0.05f, (foe ? new Color(1f, 0.2f, 0.12f) : new Color(0.4f, 1f, 0.4f)).WithA(m.Arming > 0 ? 0.3f : 0.55f + 0.45f * Mathf.Sin(time * 4f + m.Id)));
             }
 
             // ---- places that selected aircraft circle over

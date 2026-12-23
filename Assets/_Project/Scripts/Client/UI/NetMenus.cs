@@ -16,7 +16,7 @@ namespace RTS.Client
             if (_root.Net == null) NetStart();
             else if (_root.Net.Phase == NetPhase.Connecting) NetConnecting();
             else NetLobby(_root.Net);
-            DrawStatus();
+            DrawStatus(); DrawSideHint();
         }
 
         // ================================================================== host or join
@@ -59,7 +59,7 @@ namespace RTS.Client
             var c = new SkirmishConfig { MapId = Skirmish.MapId, Settings = SimSerializer.Clone(Skirmish.Settings) };
             var spec = MapLibrary.Find(c.MapId) ?? MapLibrary.Skirmish[0];
             for (int i = 0; i < Mathf.Max(2, spec.MaxPlayers); i++)
-                c.Slots.Add(new SlotConfig { Faction = i % 2 == 0 ? FactionId.Alliance : FactionId.Dominion, Team = i, Color = i, Name = "" });
+                c.Slots.Add(new SlotConfig { Faction = Catalog.Playable[i % Catalog.Playable.Length], Team = i, Color = i, Name = "" });
             _root.OpenNet(link, c);
         }
 
@@ -155,7 +155,8 @@ namespace RTS.Client
                 if (!s.Enabled) continue;
                 bool edit = mine || (host && !person);
                 bool changed = false;
-                if (UIKit.Btn(new Rect(x, y, 170, 34), s.Faction == FactionId.Alliance ? "Alliance" : "Iron Dominion", UIKit.ButtonSmall, edit)) { s.Faction = s.Faction == FactionId.Alliance ? FactionId.Dominion : FactionId.Alliance; s.Commander = -1; changed = true; }
+                if (UIKit.Btn(new Rect(x, y, 170, 34), Catalog.Faction(s.Faction).Name, UIKit.ButtonSmall, edit)) { s.Faction = Catalog.NextPlayable(s.Faction, InputState.Shift ? -1 : 1); s.Commander = -1; changed = true; }
+                SideTooltip(new Rect(x, y, 170, 34), s.Faction);
                 x += 176;
                 if (UIKit.Btn(new Rect(x, y, 80, 34), "Team " + (s.Team + 1), UIKit.ButtonSmall, edit || host)) { s.Team = (s.Team + 1) % c.Slots.Count; changed = true; }
                 x += 86;

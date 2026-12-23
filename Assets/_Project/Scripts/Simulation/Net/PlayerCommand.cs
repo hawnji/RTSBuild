@@ -9,6 +9,7 @@ namespace RTS.Sim
         Move, AttackMove, Attack, ForceFire, Guard, GuardHere, Patrol, Stop, Scatter, SetStance, Deploy, Enter, Capture, Harvest,
         ReturnCargo, RepairAtDepot, ReturnToBase, Sell, ToggleRepair, SetRally, Enqueue, Cancel, Hold, Place, LaunchPower,
         ChoosePath, UseAbility, SetAutoCast, Garrison, Evacuate, Drive, Steer, PickCommander, ChooseKit, RepairBridge,
+        Hijack, Tunnel, Train,
         Leave,          // a person left an online match (Flag: by choice). Only the host may add this one
         Count
     }
@@ -53,6 +54,9 @@ namespace RTS.Sim
                 case CommandKind.Enter: c.Enter(Ids, Player, Target); return true;
                 case CommandKind.Capture: c.Capture(Ids, Player, Target); return true;
                 case CommandKind.RepairBridge: c.RepairBridge(Ids, Player, Target); return true;
+                case CommandKind.Hijack: c.Hijack(Ids, Player, Target); return true;
+                case CommandKind.Tunnel: c.Tunnel(Ids, Player, Target); return true;
+                case CommandKind.Train: return c.Train(Ids, Player);
                 case CommandKind.Harvest: c.Harvest(Ids, Player, Pos); return true;
                 case CommandKind.ReturnCargo: c.ReturnCargo(Ids, Player, Target); return true;
                 case CommandKind.RepairAtDepot: c.RepairAtDepot(Ids, Player, Target); return true;
@@ -167,6 +171,9 @@ namespace RTS.Sim
         public void Enter(IEnumerable<int> ids, int player, int transport) => Units(CommandKind.Enter, ids, player, default(Vec2), transport);
         public void Capture(IEnumerable<int> ids, int player, int building) => Units(CommandKind.Capture, ids, player, default(Vec2), building);
         public void RepairBridge(IEnumerable<int> ids, int player, int bridge) => Units(CommandKind.RepairBridge, ids, player, default(Vec2), bridge);
+        public void Hijack(IEnumerable<int> ids, int player, int vehicle) => Units(CommandKind.Hijack, ids, player, default(Vec2), vehicle);
+        public void Tunnel(IEnumerable<int> ids, int player, int exit) => Units(CommandKind.Tunnel, ids, player, default(Vec2), exit);
+        public void Train(IEnumerable<int> ids, int player) => Units(CommandKind.Train, ids, player);
         public void Harvest(IEnumerable<int> ids, int player, Vec2 pos) => Units(CommandKind.Harvest, ids, player, pos);
         public void ReturnCargo(IEnumerable<int> ids, int player, int refinery = 0) => Units(CommandKind.ReturnCargo, ids, player, default(Vec2), refinery);
         public void RepairAtDepot(IEnumerable<int> ids, int player, int depot) => Units(CommandKind.RepairAtDepot, ids, player, default(Vec2), depot);
@@ -261,10 +268,11 @@ namespace RTS.Sim
             foreach (var u in w.Units)
             {
                 I(u.Id); F(u.Pos.X); F(u.Pos.Y); F(u.Facing); F(u.Hp); F(u.Cargo); I((int)u.CurrentOrder.Type); I(u.TargetId); I((int)u.Stance);
-                I(u.Rank); I(u.PathChoice); I(u.Salvage); I(u.CarrierId); I(u.Driven ? 1 : 0); I(u.DugIn ? 1 : 0);
+                I(u.Rank); I(u.PathChoice); I(u.Salvage); I(u.CarrierId); I(u.Driven ? 1 : 0); I(u.DugIn ? 1 : 0); F(u.HackTimer); F(u.CopyTimer);
                 foreach (var cd in u.ActiveCooldowns) F(cd);
             }
-            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); I(b.Garrison.Count); F(b.FallTimer); }
+            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); I(b.Garrison.Count); F(b.FallTimer); F(b.HackTimer); }
+            foreach (var m in w.Tricks.Mines) { I(m.Owner); F(m.Pos.X); F(m.Pos.Y); }
             foreach (var s in w.Bridges.States) { F(s.Hp); I(s.Broken ? 1 : 0); }
             var field = w.Field.State;
             I(field.Wrecks.Count); F(field.StormLeft); F(field.NextStorm); I(field.Wave); F(field.NextWave);

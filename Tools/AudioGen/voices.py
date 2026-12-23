@@ -16,6 +16,12 @@ CAST = {
     "alliance_naval": ("en-GB", 0.86, 1.02), "alliance_eva": ("en-GB", 1.0, 1.0),
     "dominion_infantry": ("awb", 0.9, 1.1), "dominion_vehicle": ("rms", 0.83, 1.08), "dominion_pilot": ("awb", 1.0, 1.15),
     "dominion_naval": ("awb", 0.8, 1.0), "dominion_eva": ("en-US", 0.84, 0.98),
+    "militia_infantry": ("kal", 1.02, 1.15), "militia_vehicle": ("rms", 1.0, 1.16), "militia_pilot": ("slt", 0.94, 1.14),
+    "militia_naval": ("kal", 0.86, 1.05), "militia_eva": ("slt", 0.92, 1.04),
+    "mirror_infantry": ("slt", 1.06, 1.1), "mirror_vehicle": ("en-GB", 1.1, 1.06), "mirror_pilot": ("en-US", 1.1, 1.1),
+    "mirror_naval": ("slt", 0.9, 1.0), "mirror_eva": ("en-GB", 1.14, 1.0),
+    "warlords_infantry": ("awb", 0.8, 1.06), "warlords_vehicle": ("rms", 0.74, 1.02), "warlords_pilot": ("en-GB", 0.8, 1.06),
+    "warlords_naval": ("awb", 0.72, 0.98), "warlords_eva": ("rms", 0.72, 0.94),
 }
 
 LINES = {
@@ -43,6 +49,42 @@ LINES = {
     "dominion_naval": {"select": ("Fleet ready.", "The sea is ours.", "Captain listening.", "Guns manned."),
                        "move": ("Full steam ahead.", "Cutting the waves.", "At once.", "New course."),
                        "attack": ("Sink them!", "All guns, fire!", "Send them to the bottom!", "Broadside!")},
+    "militia_infantry": {"select": ("Who's asking?", "We know these hills.", "Quiet now.", "Locals ready."),
+                         "move": ("Stay low.", "Through the back door.", "Nobody saw us.", "Going round."),
+                         "attack": ("Now! Get them!", "Off our land!", "Surprise!", "Light them up!")},
+    "militia_vehicle": {"select": ("She still runs.", "Fixed it myself.", "Got fuel for a day.", "What do you need?"),
+                        "move": ("Hold on to something.", "Taking the farm road.", "If nothing falls off.", "Let's roll."),
+                        "attack": ("Ram them if you have to!", "Give them the lot!", "This one's for the farm!", "Hit and run!")},
+    "militia_pilot": {"select": ("Still in one piece.", "Dusting crops today?", "Wings are taped on.", "Go ahead, neighbor."),
+                      "move": ("Over the tree line.", "Keeping low.", "There in a minute.", "Following the river."),
+                      "attack": ("Bombs over the side!", "Coming in low!", "Special delivery!", "Watch this!")},
+    "militia_naval": {"select": ("Nets are in.", "Nothing to declare.", "Boat's ready.", "Tide's with us."),
+                      "move": ("Slipping out.", "No lights.", "I know a channel.", "Casting off."),
+                      "attack": ("Gone fishing!", "Hole them!", "Up close!", "Give them the harpoon!")},
+    "mirror_infantry": {"select": ("Which one of us?", "You see me.", "Masks on.", "I was here all along."),
+                        "move": ("Look away.", "Already gone.", "Step by step.", "Nobody will notice."),
+                        "attack": ("Now you see it.", "Shatter them.", "They never saw us.", "Curtain up.")},
+    "mirror_vehicle": {"select": ("Reflection stable.", "Am I the real one?", "Light bends for us.", "Focus ready."),
+                       "move": ("Shifting.", "Moving the image.", "Follow the wrong one.", "Refracting."),
+                       "attack": ("Break the glass.", "Beam aligned.", "Real enough for you?", "Show them the truth.")},
+    "mirror_pilot": {"select": ("Just a glint.", "Nothing on their radar.", "Silver and silent.", "Above the clouds."),
+                     "move": ("Chasing the light.", "Fading out.", "New angle.", "Vanishing."),
+                     "attack": ("Flash and gone.", "Out of the sun.", "Stars are falling.", "They look up too late.")},
+    "mirror_naval": {"select": ("Mist is rising.", "Calm water.", "Only a ripple.", "Beneath the surface."),
+                     "move": ("Drifting.", "Into the fog.", "Leaving no wake.", "Slowly now."),
+                     "attack": ("Break the calm.", "Drown the image.", "Out of the mist.", "Focus the beam.")},
+    "warlords_infantry": {"select": ("My blade is yours.", "Name my enemy.", "I do not kneel.", "Speak, my lord."),
+                          "move": ("I go alone.", "Let them hear me.", "They will remember this.", "Without fear."),
+                          "attack": ("Face me!", "For glory!", "Another trophy!", "Bring me their best!")},
+    "warlords_vehicle": {"select": ("The champion listens.", "My name is known.", "The engine hungers.", "Sworn to you."),
+                         "move": ("Make way.", "The ground will shake.", "I lead.", "Raise the banner."),
+                         "attack": ("Kneel!", "None shall stand!", "I will break them!", "Their line ends here!")},
+    "warlords_pilot": {"select": ("The sky is my hall.", "Undefeated.", "I hunt.", "Give me a rival."),
+                       "move": ("On black wings.", "Storm with me.", "I am the wind.", "To the hunt."),
+                       "attack": ("Fall before me!", "From the sun!", "Burn, all of you!", "The dragon strikes!")},
+    "warlords_naval": {"select": ("The longship waits.", "Drums ready.", "The sea obeys.", "Oars and thunder."),
+                       "move": ("Beat the drums.", "To the horizon.", "Through any storm.", "Raise the sails."),
+                       "attack": ("Take their ship!", "Feed them to the deep!", "Raid!", "Let the kraken eat!")},
 }
 
 EVA = {
@@ -54,6 +96,21 @@ EVA = {
     "captured": "Structure captured.", "lost_capture": "The enemy has captured our structure.", "reinforcements": "Reinforcements have arrived.",
     "cannot_build": "Cannot build there.", "victory": "Mission accomplished.", "defeat": "Mission failed.", "new_objective": "New objective received.",
     "battle_control": "Battle control online.",
+}
+
+# What the announcer of a younger side says in its own way; everything else is as in EVA.
+EVA_OWN = {
+    "militia": {"construction_complete": "It stands. Mostly.", "unit_ready": "New volunteer.", "insufficient_funds": "We're broke.", "silos_needed": "No room left. Build a cache.",
+                "low_power": "Lights are going out.", "power_restored": "Lights are back on.", "base_attack": "They found our home!", "harvester_attack": "They're after the tractor!",
+                "building_lost": "We lost a building.", "unit_lost": "We lost one of ours.", "victory": "Our land is free.", "defeat": "Scatter! We try again tomorrow.",
+                "cannot_build": "Not on that ground.", "battle_control": "Free radio, on the air."},
+    "mirror": {"construction_complete": "The image is complete.", "unit_ready": "Another reflection is ready.", "low_power": "The light is fading.", "power_restored": "The light returns.",
+               "base_attack": "They have found the real base.", "unit_lost": "That one was real.", "building_lost": "A mirror has shattered.", "victory": "They never knew what was real.",
+               "defeat": "The illusion is broken.", "battle_control": "The show begins."},
+    "warlords": {"construction_complete": "The hall is built.", "unit_ready": "A champion answers your call.", "insufficient_funds": "The treasury is empty.", "silos_needed": "The vaults are full.",
+                 "low_power": "The fires burn low.", "power_restored": "The fires burn again.", "base_attack": "They dare attack our halls!", "harvester_attack": "They steal our tribute!",
+                 "building_lost": "A hall has fallen.", "unit_lost": "A champion has fallen.", "victory": "Victory! Sing of this day.", "defeat": "Our banners have fallen.",
+                 "cannot_build": "The ground refuses.", "battle_control": "Raise the banners."},
 }
 
 
@@ -112,8 +169,8 @@ def jobs():
         for kind, texts in kinds.items():
             for i, s in enumerate(texts):
                 yield f"{who}_{kind}_{i}", who, s
-    for side in ("alliance", "dominion"):
-        for key, s in EVA.items():
+    for side in ("alliance", "dominion", "militia", "mirror", "warlords"):
+        for key, s in {**EVA, **EVA_OWN.get(side, {})}.items():
             yield f"{side}_eva_{key}", f"{side}_eva", s
 
 

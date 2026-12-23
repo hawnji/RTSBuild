@@ -141,11 +141,11 @@ namespace RTS.Client
                 var spot = w.Production.FindPlacement(me.Id, Catalog.Building(me.Ready[q]), me.StartCell.Center, 12, new SimRandom(w.Tick), 1);
                 if (spot.HasValue) w.Orders.Place(me.Id, (ProductionQueueType)q, spot.Value, false);
             }
-            bool ca = me.Faction == FactionId.Alliance;
-            foreach (var id in ca ? new[] { "ca_power", "ca_barracks", "ca_refinery" } : new[] { "id_power", "id_barracks", "id_refinery" })
+            var side = Catalog.Faction(me.Faction);
+            foreach (var id in new[] { side.Prefix + "power", side.Prefix + "barracks", side.Prefix + "refinery" })
                 if (!w.BuildingsOf(me.Id).Any(b => b.DefId == id) && me.Queues[(int)ProductionQueueType.Structures].Count == 0 && me.Ready[(int)ProductionQueueType.Structures] == null)
                 { w.Orders.Enqueue(me.Id, id); break; }
-            w.Orders.Enqueue(me.Id, ca ? "ca_rifleman" : "id_levy");
+            w.Orders.Enqueue(me.Id, side.Rifle);
         }
     }
 }

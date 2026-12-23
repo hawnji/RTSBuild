@@ -32,7 +32,7 @@ namespace RTS.Sim
             return -1;
         }
 
-        public static bool Ready(Unit u, int index) => index >= 0 && index < u.ActiveCooldowns.Length && u.ActiveCooldowns[index] <= 0 && !u.Disabled;
+        public static bool Ready(Unit u, int index) => u.CopyTimer <= 0 && index >= 0 && index < u.ActiveCooldowns.Length && u.ActiveCooldowns[index] <= 0 && !u.Disabled;
 
         // ------------------------------------------------------------------ Paths
         public bool ChoosePath(Unit u, int path)
@@ -129,6 +129,9 @@ namespace RTS.Sim
                 case AbilityEffect.Tunnel:
                     if (!Tunnel(u, def, pos, team)) return false;
                     break;
+                case AbilityEffect.Mines: if (!_w.Tricks.LayMines(u, pos)) return false; break;
+                case AbilityEffect.Copies: _w.Tricks.Project(u, def.Duration); break;
+                case AbilityEffect.Hack: if (!_w.Tricks.Hack(target, u.Owner, def.Duration)) return false; break;
             }
             u.ActiveCooldowns[index] = def.Cooldown;
             _w.Emit(new SimEvent { Type = SimEventType.AbilityUsed, Player = u.Owner, EntityId = u.Id, OtherId = targetId, Pos = u.Pos, Pos2 = pos, Text = def.Id, Value = def.Radius });
@@ -195,6 +198,17 @@ namespace RTS.Sim
                     return Worth(u, t, def.Radius) >= 500 && Use(u, index, t.Pos, 0);
                 case AbilityEffect.Shot:
                     return t is Unit tu && (tu.Def.Cost >= 600 || (u.Def.Category == UnitCategory.Infantry && tu.Def.Category == UnitCategory.Vehicle)) && Use(u, index, t.Pos, t.Id);
+                case AbilityEffect.Hack:
+                    return t != null && _w.Tricks.CanHack(t) && (t is Building || t.Cost >= 600) && Vec2.Distance(u.Pos, t.Pos) <= def.Range && Use(u, index, t.Pos, t.Id);
+                case AbilityEffect.Mines:
+                    // Around the base while there is nothing else to do.
+                    if (t != null || !u.IsIdle || _w.Tricks.MinesOf(u.Owner) >= TrickSystem.MaxMines) return false;
+                    var spot = u.Pos + Vec2.FromAngle(u.Facing) * 1.5f;
+                    return !_w.Tricks.Mines.Exists(m => m.Owner == u.Owner && Vec2.Distance(m.Pos, spot) < 4f) && Use(u, index, spot, 0);
+                case AbilityEffect.Copies:
+                    if (fighting) return Use(u, index, u.Pos, 0);
+                    foreach (var o in Friends(u, 7f)) if (o.IsArmed && (o.TargetId != 0 || _w.Time - o.LastDamagedTime < 2f)) return Use(u, index, u.Pos, 0);
+                    return false;
                 case AbilityEffect.Haste: return hurt && u.HpRatio < 0.5f && u.Moving && Use(u, index, u.Pos, 0);
                 case AbilityEffect.Smoke: return hurt && u.HpRatio < 0.8f && Use(u, index, u.Pos, 0);
                 case AbilityEffect.RapidFire:

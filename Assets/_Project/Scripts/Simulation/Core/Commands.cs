@@ -269,6 +269,30 @@ namespace RTS.Sim
             foreach (var u in Owned(ids, player)) u.AutoCast = on;
         }
 
+        public void Hijack(IEnumerable<int> ids, int player, int targetId)
+        {
+            var t = _w.GetUnit(targetId);
+            foreach (var u in Owned(ids, player))
+                if (_w.Tricks.CanHijack(u, t)) _w.Behavior.SetOrder(u, new Order(OrderType.Hijack, t.Pos, targetId), false);
+        }
+
+        /// <summary>Through the nearest tunnel entrance and out at this one. Units that do not fit walk there.</summary>
+        public void Tunnel(IEnumerable<int> ids, int player, int exitId)
+        {
+            var exit = _w.GetBuilding(exitId);
+            if (!_w.Tricks.IsTunnel(exit, player)) return;
+            foreach (var u in Owned(ids, player))
+                if (TrickSystem.FitsTunnel(u)) _w.Behavior.SetOrder(u, new Order(OrderType.Tunnel, exit.Center, exitId), false);
+                else Move(new[] { u.Id }, player, exit.ExitCell.Center);
+        }
+
+        public bool Train(IEnumerable<int> ids, int player)
+        {
+            bool any = false;
+            foreach (var u in Owned(ids, player)) any |= _w.Tricks.Train(u);
+            return any;
+        }
+
         public void Garrison(IEnumerable<int> ids, int player, int buildingId)
         {
             var b = _w.GetBuilding(buildingId);
@@ -317,7 +341,7 @@ namespace RTS.Sim
         public void Sell(int buildingId, int player)
         {
             var b = _w.GetBuilding(buildingId);
-            if (b != null && b.Owner == player && b.BuildUp >= 1f && b.Def.Role != BuildingRole.Civilian && b.Def.Deposit == DepositKind.None) _w.Economy.StartSale(b);
+            if (b != null && b.Owner == player && b.BuildUp >= 1f && b.HackTimer <= 0 && b.Def.Role != BuildingRole.Civilian && b.Def.Deposit == DepositKind.None) _w.Economy.StartSale(b);
         }
 
         public void ToggleRepair(int buildingId, int player)

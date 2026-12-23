@@ -104,10 +104,11 @@ namespace RTS.Client
         void NewRun(Rect r)
         {
             GUI.Label(new Rect(r.x + 26, r.y + 62, r.width - 52, 60), "Seven battles in a row on maps nobody has seen before, each harder than the last. After every win you pick one of three rewards, and up to " + WarRun.MaxVeterans + " of your veterans march on with you. You can make up for one defeat. The second one ends the run.", UIKit.Label);
-            for (int i = 0; i < 2; i++)
+            float fw = (r.width - 48) / Catalog.Playable.Length;
+            for (int i = 0; i < Catalog.Playable.Length; i++)
             {
-                var f = (FactionId)i;
-                if (UIKit.Btn(new Rect(r.x + 24 + i * 320, r.y + 150, 310, 46), Catalog.Faction(f).Name, _runFaction == f ? UIKit.TabOn : UIKit.Tab)) { _runFaction = f; _runCommander = 0; }
+                var f = Catalog.Playable[i];
+                if (UIKit.Btn(new Rect(r.x + 24 + i * fw, r.y + 150, fw - 6, 46), Catalog.Faction(f).Name, _runFaction == f ? UIKit.TabOn : UIKit.Tab)) { _runFaction = f; _runCommander = 0; }
             }
             var list = Catalog.CommandersOf(_runFaction);
             for (int i = 0; i < list.Count; i++)
@@ -157,7 +158,7 @@ namespace RTS.Client
             var c = Catalog.CommandersOf(run.Faction)[run.Commander];
             GUI.Label(new Rect(col.x + 16, col.y + 12, col.width - 32, 50), "<size=20><b>" + c.Name + "</b></size>   <color=#a0a0a0>" + Catalog.Faction(run.Faction).Name + "</color>     " + (run.Retries > 0 ? "<color=#80ff80>One defeat can still be made up for</color>" : "<color=#ff8060>The next defeat ends the run</color>"), UIKit.Label);
             GUI.Label(new Rect(col.x + 16, col.y + 58, 500, 24), "<b>Veterans</b>  <size=12><color=#a0a0a0>The best units that survive a battle come along.</color></size>", UIKit.Label);
-            int color = run.Faction == FactionId.Alliance ? 0 : 1;
+            int color = IconColor(run.Faction);
             for (int i = 0; i < WarRun.MaxVeterans; i++)
             {
                 var b = new Rect(col.x + 16 + i * 97, col.y + 88, 92, 92);
@@ -196,7 +197,7 @@ namespace RTS.Client
                 float y = b.y + 60;
                 if (o.Kind == RewardKind.Unit)
                 {
-                    var icon = IconCache.Get(o.Id, run.Faction == FactionId.Alliance ? 0 : 1);
+                    var icon = IconCache.Get(o.Id, IconColor(run.Faction));
                     if (icon != null) GUI.DrawTexture(new Rect(b.center.x - 60, y, 120, 120), icon, ScaleMode.ScaleAndCrop);
                     y += 130;
                 }
@@ -222,12 +223,77 @@ namespace RTS.Client
             "<b>Take control.</b> Select an armed unit and press C to drive it from behind: the mouse aims, the left button fires, the right button zooms, WASD moves. A tank takes the most damage from behind. Your army keeps following its orders. C or Esc brings you back. The rule Control: Full RTS turns this off for everyone in the battle.\n\n" +
             "<b>Promotions.</b> A unit that becomes a veteran can take one of two paths, each with its own strength. Pick on the card above the command bar, or let one choice count for the whole type.\n\n" +
             "<b>Abilities.</b> Some units and every hero have abilities: E, F, V and Y, or the buttons. Right-click a button to let the unit use it by itself.\n\n" +
+            "<b>Five sides.</b> The Free Militia, the Mirror Corps and the Warlords play very differently from the first two. Their tricks are explained under Overview in this manual.\n\n" +
             "<b>Deposits.</b> Volt (blue), Ember (red) and Veil (violet) deposits unlock a special unit and a support power for whoever holds them. Capture them with an engineer.\n\n" +
             "<b>Commanders.</b> A commander gives a bonus from the start. Fighting earns points, and each point buys one of two upgrades.\n\n" +
-            "<b>Salvage and houses.</b> Wrecks of heavy vehicles can be picked up by tanks: money for the Alliance, better armor and guns for the Dominion. Infantry can occupy houses, bunkers, towers and ruins with a right click and fire from inside; when it is about to collapse they run out on their own. These cannot be repaired, and everyone gets out when one falls.\n\n" +
+            "<b>Salvage and houses.</b> Wrecks of heavy vehicles can be picked up by tanks: money for the Alliance and the Mirror Corps, better armor and guns for the Dominion, the Free Militia and the Warlords. Infantry can occupy houses, bunkers, towers and ruins with a right click and fire from inside; when it is about to collapse they run out on their own. These cannot be repaired, and everyone gets out when one falls.\n\n" +
             "<b>Bridges.</b> Ctrl and right click makes tanks, artillery and bombers fire at a bridge until it falls. An engineer rebuilds it with a right click. <b>Air patrol:</b> press P and click a place, and aircraft circle there, fight what comes near and rearm by themselves.\n\n" +
             "<b>Last Stand</b> is everyone together against waves from all sides. <b>War Run</b> is seven battles in a row with rewards in between. <b>Soldier</b> is a role in skirmish and multiplayer for someone who would rather fight than build: they drive one unit in a teammate's army.\n\n" +
             "<b>Twists</b> in the rules change a battle: storms, darkness, growing aurite, faster production, faster promotion, heavier fire.";
+
+        // ================================================================== the five sides
+        static int IconColor(FactionId f) => f == FactionId.Dominion || f == FactionId.Warlords ? 1 : f == FactionId.Militia ? 2 : 0;
+
+        string _sideHint;
+
+        /// <summary>Drawn last, over everything else on the screen.</summary>
+        void DrawSideHint()
+        {
+            if (_sideHint == null) return;
+            var m = Event.current.mousePosition;
+            float h = UIKit.Tooltip.CalcHeight(new GUIContent(_sideHint), 320);
+            GUI.Box(new Rect(m.x + 16, Mathf.Min(m.y + 14, UIKit.VH - 4 - h), 320, h), _sideHint, UIKit.Tooltip);
+            _sideHint = null;
+        }
+
+        void SideTooltip(Rect r, FactionId f)
+        {
+            if (r.Contains(Event.current.mousePosition)) _sideHint = "<b>" + Catalog.Faction(f).Name + "</b>\n" + SideShort(f) + "\n<size=11><color=#a0a0a0>Click: next side. Shift and click: previous side.</color></size>";
+        }
+
+        static string SideShort(FactionId f)
+        {
+            switch (f)
+            {
+                case FactionId.Alliance: return "Precise and modern: long range, strong aircraft, guided weapons.";
+                case FactionId.Dominion: return "Heavy armor, rockets and fire. Simple and hard to stop.";
+                case FactionId.Militia: return "Ambush and sabotage: hidden troops, tunnels, mines, fake buildings and stolen tanks. Weak in an open fight.";
+                case FactionId.Mirror: return "Illusions: copies of tanks, cloaked tanks, and hackers who turn enemy turrets and vehicles.";
+                default: return "Few units, but every one a champion who heals, can be trained and hurts to lose.";
+            }
+        }
+
+        static string SideGuide(FactionId f)
+        {
+            string text = "<size=16>" + SideShort(f) + "</size>\n\n<size=14>";
+            switch (f)
+            {
+                case FactionId.Alliance:
+                    return text + "<b>Strong:</b> long range artillery and missiles, aircraft, drones that repair.\n\n<b>Weak:</b> expensive, and thin armor when the enemy gets close.\n\n<b>Try this:</b> keep Thunderheads and Arbiters behind a line of Sabres, scout for them with an Owl, and strike harvesters from the air.</size>";
+                case FactionId.Dominion:
+                    return text + "<b>Strong:</b> thick armor, cheap infantry, rocket artillery and flame weapons.\n\n<b>Weak:</b> slow and short sighted.\n\n<b>Try this:</b> roll Ravagers and Behemoths forward together with Hailstorms behind them. Tanks grow stronger from the wrecks they pick up.</size>";
+                case FactionId.Militia:
+                    return text + "<b>Tunnels.</b> Dig a Tunnel Entrance from the Defenses tab. The first can stand anywhere next to your own troops, even behind enemy lines. Right-click a tunnel with infantry or light vehicles: they go in at the nearest entrance and come out at that one.\n\n" +
+                        "<b>Hiding.</b> Fighters, Gun Teams, Rocketeers and Ambush Guns vanish when they stand still. The first shot from hiding does 50% more damage.\n\n" +
+                        "<b>Mines.</b> A Saboteur lays five at a time. The enemy sees them only with units that detect hidden things.\n\n" +
+                        "<b>Fake buildings</b> look real to the enemy and blow up when they are destroyed.\n\n" +
+                        "<b>Hijackers</b> are hidden and take an enemy vehicle for good: right-click it, or leave them close to where vehicles pass. <b>Car Bombs</b> drive into what you right-click.\n\n" +
+                        "<b>Smuggler Trucks</b> let the infantry inside shoot. <b>Weak:</b> thin armor. Do not meet a tank army in the open.</size>";
+                case FactionId.Mirror:
+                    return text + "<b>Copies.</b> A Phantom Projector makes four tanks that look and shoot like real ones for 40 seconds, but do no damage and break easily. You see them in pale blue, the enemy cannot tell. Send them in first and let the enemy waste its fire.\n\n" +
+                        "<b>Hackers</b> take over an enemy turret or vehicle for 20 seconds. It fights for you, then goes back. Champions, heroes and headquarters cannot be hacked.\n\n" +
+                        "<b>Mirage Tanks</b> are cloaked and only seen just after they fire.\n\n" +
+                        "<b>System Takeover</b> (support power) hacks everything in an area at once.\n\n" +
+                        "<b>Weak:</b> the real army is small and thinly armored. Bring units that detect hidden things when you play against it.</size>";
+                default:
+                    return text + "<b>Champions</b> cost about twice as much as other units and are much stronger. They heal by themselves when nobody shoots at them. You can have 10 at first, 14 and 18 with a Hall of Deeds and a Rune Laboratory.\n\n" +
+                        "<b>Training.</b> Select a champion and press Train: credits buy the next rank, twice. A trained champion shoots faster and harder and holds out longer.\n\n" +
+                        "<b>Drive them yourself</b> with C. A champion in good hands wins fights it should not.\n\n" +
+                        "<b>War Banner</b> (support power) heals an area by half and speeds up fire for 15 seconds.\n\n" +
+                        "<b>Retainers</b> are cheap and do not count toward the limit. Use them to hold ground.\n\n" +
+                        "<b>Weak:</b> every loss hurts. Pull a wounded champion back in time, and beware of being in two places at once.</size>";
+            }
+        }
 
         // ================================================================== twists
         static readonly Twist[] AllTwists = { Twist.Storms, Twist.LivingAurite, Twist.Darkness, Twist.FastProduction, Twist.QuickPromotion, Twist.HeavyFire };

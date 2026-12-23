@@ -1,8 +1,8 @@
 # AURITE FRONT: War for Veldmark
 
 An original real-time strategy game in the classic base-building tradition, built in **Unity 6000.6.9f1** with the
-Universal Render Pipeline and an isometric camera. Two original factions — the **Continental Alliance** and the
-**Iron Dominion** — fight over Aurite, a crystalline ore, across the fictional region of Veldmark.
+Universal Render Pipeline and an isometric camera. Five original factions — the **Continental Alliance**, the
+**Iron Dominion**, the **Free Militia**, the **Mirror Corps** and the **Warlords** — fight over Aurite, a crystalline ore, across the fictional region of Veldmark.
 
 All art, audio, names, maps and story are original and made for this project: models are built by the Blender
 scripts in `Tools/BlenderModels`, textures are generated in code, sound and music are rendered by `Tools/AudioGen`, and nothing is taken from any existing game.
@@ -17,6 +17,9 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 
 ## What the spin-off adds
 
+* **Three more factions**, playable in skirmish, online, War Run and by the computer (the campaign stays with the first two):
+  the **Free Militia** (tunnels, hidden troops, mines, fake buildings, stolen vehicles), the **Mirror Corps** (projected copies,
+  cloaked tanks, hacked turrets) and the **Warlords** (few champions who heal, can be trained for credits and are limited in number).
 * **Shelters** on every generated map: bunkers, towers and ruins that infantry can occupy and fire out of. All are equally strong,
   nobody can repair them, and everyone runs out two seconds before one falls.
 * **Bridges** that can be shot down and rebuilt by engineers; **air patrols**; structures that look as damaged as they are.
@@ -34,7 +37,7 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 
 | | |
 |---|---|
-| Factions | 2, each with 37 units (infantry, vehicles, aircraft, naval) and 28 structures |
+| Factions | 5, each with 39 to 41 units (infantry, vehicles, aircraft, naval) and 28 to 31 structures |
 | Skirmish maps | 7: four 1v1 maps and three 4-player maps (2v2 or free-for-all) |
 | Multiplayer | 1v1, 2v2 and free for all for up to 4 people, with computers in empty seats: over the internet with a join code, or directly on one network |
 | Campaign | Prologue cinematic, 12 Alliance missions and 12 Dominion missions with briefings, debriefings and scripting |

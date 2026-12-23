@@ -129,7 +129,7 @@ namespace RTS.Sim
             var p = _w.GetPlayer(player);
             if (p == null || !p.PowerReady[(int)kind]) return false;
             var def = Def(kind);
-            if ((kind == SupportPowerKind.Paradrop || kind == SupportPowerKind.ArmorDrop) && _w.Fog.Enabled && !_w.Fog.IsExplored(p.Team, Int2.Floor(target))) return false;
+            if ((kind == SupportPowerKind.Paradrop || kind == SupportPowerKind.TunnelRaid || kind == SupportPowerKind.ArmorDrop) && _w.Fog.Enabled && !_w.Fog.IsExplored(p.Team, Int2.Floor(target))) return false;
             p.PowerReady[(int)kind] = false;
             p.PowerCharge[(int)kind] = 0;
             var s = new PendingStrike { Kind = kind, Target = target, TimeLeft = def.WarningTime, Owner = player };
@@ -149,7 +149,7 @@ namespace RTS.Sim
                 if (b.Dead || b.Def.Role != BuildingRole.Countermeasure || !b.Operational || !_w.IsEnemy(b.Owner, attacker)) continue;
                 var op = _w.GetPlayer(b.Owner);
                 if (op != null && op.LowPower) continue;
-                bool applies = b.Def.Faction == FactionId.Alliance
+                bool applies = Catalog.Faction(b.Def.Faction).Precise
                     ? (kind == SupportPowerKind.HammerfallMissile || kind == SupportPowerKind.Bombardment)
                     : (kind == SupportPowerKind.OrbitalLance || kind == SupportPowerKind.EmpPulse);
                 if (!applies) continue;
@@ -236,7 +236,7 @@ namespace RTS.Sim
                     break;
                 case SupportPowerKind.ArmorDrop:
                     {
-                        string tank = _w.GetPlayer(s.Owner)?.Faction == FactionId.Alliance ? "ca_sabre" : "id_ravager";
+                        string tank = Catalog.Faction(_w.GetPlayer(s.Owner).Faction).Tank;
                         for (int i = 0; i < 2; i++)
                         {
                             var c = _w.FindFreeCellNear(s.Target + new Vec2(i * 1.4f - 0.7f, 0), MoveClass.Vehicle, 4);
@@ -249,20 +249,40 @@ namespace RTS.Sim
                     }
                     break;
                 case SupportPowerKind.Paradrop:
+                case SupportPowerKind.TunnelRaid:
                     {
                         var p = _w.GetPlayer(s.Owner);
-                        string a = "id_levy", b = "id_breacher";
-                        if (p != null && p.Faction == FactionId.Alliance) { a = "ca_rifleman"; b = "ca_lancer"; }
-                        for (int i = 0; i < 8; i++)
+                        var side = Catalog.Faction(p.Faction);
+                        bool dig = s.Kind == SupportPowerKind.TunnelRaid;
+                        // Champions come at the price of several soldiers, so fewer of them jump.
+                        int men = dig ? 10 : 8, special = Catalog.Unit(side.AntiTank).Has(UnitAbility.Champion) ? 7 : 6;
+                        for (int i = 0; i < men; i++)
                         {
                             var c = _w.FindFreeCellNear(s.Target + _w.Rng.InsideCircle(1.5f), MoveClass.Foot, 4);
                             if (!c.HasValue) continue;
-                            var u = _w.SpawnUnit(i < 6 ? a : b, s.Owner, c.Value.Center);
-                            u.Paradropped = true;
+                            var u = _w.SpawnUnit(i < special ? side.Rifle : side.AntiTank, s.Owner, c.Value.Center);
+                            u.Paradropped = !dig;
                             u.GuardPos = u.Pos; u.HasGuardPos = true;
                         }
-                        _w.Emit(new SimEvent { Type = SimEventType.Paradrop, Player = s.Owner, Pos = s.Target });
+                        _w.Emit(new SimEvent { Type = SimEventType.Paradrop, Player = s.Owner, Pos = s.Target, Text = dig ? "tunnel" : null });
                     }
+                    break;
+                case SupportPowerKind.SystemTakeover:
+                    _w.Spatial.UnitsNear(s.Target, def.Radius, _units);
+                    foreach (var u in _units.ToArray()) _w.Tricks.Hack(u, s.Owner, TrickSystem.TakeoverTime);
+                    _w.Spatial.BuildingsNear(s.Target, def.Radius, _blds);
+                    foreach (var b in _blds.ToArray()) _w.Tricks.Hack(b, s.Owner, TrickSystem.TakeoverTime);
+                    _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = -1, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
+                    break;
+                case SupportPowerKind.WarBanner:
+                    _w.Spatial.UnitsNear(s.Target, def.Radius, _units);
+                    foreach (var u in _units)
+                    {
+                        if (!_w.IsAlly(s.Owner, u.Owner)) continue;
+                        u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.5f);
+                        u.RapidTimer = Math.Max(u.RapidTimer, 15f); u.SuppressedTimer = 0;
+                    }
+                    _w.Emit(new SimEvent { Type = SimEventType.SupportPowerImpact, Player = s.Owner, Pos = s.Target, Text = s.Kind.ToString(), Value = def.Radius });
                     break;
             }
         }
@@ -270,8 +290,10 @@ namespace RTS.Sim
         public void AreaDamage(Vec2 pos, float radius, float damage, string warhead, int owner, int sourceId, bool friendly)
         {
             var wd = new WeaponDef { Id = "area_" + warhead, Warhead = warhead, Damage = damage, Splash = radius, FriendlyFire = friendly, Targets = TargetLayer.All };
-            _w.Spatial.UnitsNear(pos, radius, _units);
-            foreach (var u in _units)
+            // Own lists: one explosion can set off another (fake buildings, car bombs).
+            var units = new List<Unit>(); var blds = new List<Building>();
+            _w.Spatial.UnitsNear(pos, radius, units);
+            foreach (var u in units)
             {
                 if (u.IsInside) continue;
                 if (u.IsAir && u.AState == AirState.Flying && warhead != "Super") continue;
@@ -280,8 +302,8 @@ namespace RTS.Sim
                 float f = SMath.Clamp01(1f - d / radius) * 0.7f + 0.3f;
                 _w.Combat.Damage(u, damage * f, wd, sourceId, owner, 1f);
             }
-            _w.Spatial.BuildingsNear(pos, radius, _blds);
-            foreach (var b in _blds)
+            _w.Spatial.BuildingsNear(pos, radius, blds);
+            foreach (var b in blds)
             {
                 if (!friendly && !_w.IsEnemy(owner, b.Owner)) continue;
                 float d = b.DistanceTo(pos);

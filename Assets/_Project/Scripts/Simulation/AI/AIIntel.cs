@@ -74,7 +74,8 @@ namespace RTS.Sim
                     kb = new KnownBuilding { Id = b.Id };
                     Buildings[b.Id] = kb;
                 }
-                kb.Owner = b.Owner; kb.DefId = b.DefId; kb.Pos = b.Center; kb.LastSeen = _w.Time; kb.Role = b.Def.Role; kb.IsDefense = b.IsDefense; kb.Cost = b.Def.Cost;
+                kb.Owner = b.Owner; kb.DefId = b.DefId; kb.Pos = b.Center; kb.LastSeen = _w.Time; var looks = b.Def.LooksLike != null ? Catalog.Building(b.Def.LooksLike) : b.Def;     // fakes fool the computer too
+                kb.Role = looks.Role; kb.IsDefense = b.IsDefense; kb.Cost = looks.Cost;
             }
             // Forget buildings whose location is visible but which no longer exist there.
             var remove = new List<int>();

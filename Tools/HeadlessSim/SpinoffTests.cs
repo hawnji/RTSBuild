@@ -51,7 +51,7 @@ namespace RTS.Headless
             }
             foreach (var u in Catalog.Units.Values) foreach (var a in u.Actives) if (Catalog.Ability(a) == null) Fail($"{u.Id} has no ability {a}");
             foreach (var c in Catalog.Commanders.Values) foreach (var tier in c.Tiers) foreach (var k in tier) if (k.Perk != null && Catalog.Tech(k.Perk) == null) Fail($"{c.Id} has no perk {k.Perk}");
-            foreach (var f in new[] { FactionId.Alliance, FactionId.Dominion }) foreach (var t in Catalog.Faction(f).Techs) if (t.StartsWith("perk")) Fail("perks show up as research");
+            foreach (var f in Catalog.Playable) foreach (var t in Catalog.Faction(f).Techs) if (t.StartsWith("perk")) Fail("perks show up as research");
             {
                 var w = Arena();
                 var t = Put(w, "ca_sabre", 0, 40, 40);
@@ -170,7 +170,7 @@ namespace RTS.Headless
                     int units = w.UnitsOf(0).Count();
                     if (!w.Orders.LaunchPower(0, kind, e.Pos)) { Fail($"{kind} cannot be launched"); continue; }
                     Steps(w, 75);
-                    bool ok = kind == SupportPowerKind.VeilShroud ? mine.CloakTimer > 0 : kind == SupportPowerKind.FieldRepair ? mine.Hp > mh : kind == SupportPowerKind.ArmorDrop ? w.UnitsOf(0).Count() == units + 2 : e.Dead || e.Hp < e.MaxHp;
+                    bool ok = kind == SupportPowerKind.VeilShroud ? mine.CloakTimer > 0 : kind == SupportPowerKind.FieldRepair || kind == SupportPowerKind.WarBanner ? mine.Hp > mh : kind == SupportPowerKind.SystemTakeover ? e.Owner == 0 : kind == SupportPowerKind.ArmorDrop ? w.UnitsOf(0).Count() == units + 2 : e.Dead || e.Hp < e.MaxHp;
                     Check(ok, kind + " works");
                     foreach (var u in w.Units.Where(u => u.Pos.X > 30 && u.Pos.X < 66 && u.Pos.Y > 30 && u.Pos.Y < 66).ToList()) if (!u.Dead) w.Kill(u, 0);
                     w.Fires.Clear(); w.Field.State.Wrecks.Clear(); Steps(w, 1);
@@ -341,7 +341,7 @@ namespace RTS.Headless
             }
 
             Line("\n## War Run");
-            foreach (var faction in new[] { FactionId.Alliance, FactionId.Dominion })
+            foreach (var faction in Catalog.Playable)
             {
                 var run = WarRun.Start(faction, 0, 777);
                 while (!run.Complete && !run.Over)

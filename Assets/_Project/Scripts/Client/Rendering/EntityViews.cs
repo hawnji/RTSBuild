@@ -473,7 +473,7 @@ namespace RTS.Client
             v.NextPuff = time + Random.Range(0.35f, 0.6f);
             var role = b.Def.Role;
             Color c; float size = 0.16f;
-            if (role == BuildingRole.Power || role == BuildingRole.AdvancedPower) { if (b.Def.Faction != FactionId.Dominion) return; c = new Color(0.9f, 0.92f, 0.94f, 0.4f); size = 0.24f; }
+            if (role == BuildingRole.Power || role == BuildingRole.AdvancedPower) { if (b.Def.Faction != FactionId.Dominion && b.Def.Faction != FactionId.Militia && b.Def.Faction != FactionId.Warlords) return; c = new Color(0.9f, 0.92f, 0.94f, 0.4f); size = 0.24f; }
             else if (role == BuildingRole.Refinery) c = new Color(0.42f, 0.39f, 0.35f, 0.4f);
             else if (role == BuildingRole.Factory || role == BuildingRole.AdvancedFactory) c = new Color(0.4f, 0.4f, 0.41f, 0.3f);
             else return;
@@ -544,6 +544,9 @@ namespace RTS.Client
             }
             if (e is Unit su && su.Def.Locomotor == Locomotor.Submarine && su.Submerged) tint *= 0.55f;
             else if (e is Unit st && _w.Combat.IsStealthed(st)) tint = new Color(tint.r * 0.6f, tint.g * 0.7f, tint.b * 0.9f);
+            // Projected copies: only their own side sees that they are not real.
+            if (e is Unit copy && copy.CopyTimer > 0 && (RevealAll || _w.TeamOf(e.Owner) == LocalTeam)) { float k = 1f + 0.12f * Mathf.Sin(time * 7f + e.Id); tint = new Color(0.55f * k, 1.25f * k, 1.35f * k); }
+            else if (e.HackTimer > 0) { float k = 0.5f + 0.5f * Mathf.Sin(time * 9f); tint = Color.Lerp(tint, new Color(1.1f, 0.7f, 1.5f), 0.25f + 0.35f * k); }
             if (e is Building hurt && hurt.BuildUp >= 1f) Batter(v, hurt);
             v.SetTint(tint, v.Damage);
 

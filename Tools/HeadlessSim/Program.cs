@@ -53,6 +53,8 @@ namespace RTS.Headless
                 if (mode == "features" || mode == "all") RunFeatures();
                 if (mode == "service" || mode == "all") RunService();
                 if (mode == "frontline" || mode == "all") RunFrontline();
+                if (mode == "factions" || mode == "all") { RunFactions(); RunFactionBattle(); }
+                if (mode == "sides") RunSides(args);
                 if (mode == "mapgen" || mode == "all") RunMapGen();
                 if (mode == "modes" || mode == "all") RunModes();
                 if (mode == "aifeatures" || mode == "all") RunAiFeatures();
@@ -107,7 +109,7 @@ namespace RTS.Headless
         }
 
         static readonly HashSet<string> _reported = new HashSet<string>();
-        static int Inv(string msg) { if (_reported.Add(msg)) Fail("invariant: " + msg); return 1; }
+        static int Inv(string msg) { lock (_reported) if (_reported.Add(msg)) Fail("invariant: " + msg); return 1; }
 
         static int CheckInvariants(World w)
         {
@@ -457,7 +459,7 @@ namespace RTS.Headless
         {
             var armors = new[] { ArmorType.Infantry, ArmorType.Light, ArmorType.Medium, ArmorType.Heavy, ArmorType.Aircraft, ArmorType.Building };
             Line("id                 tier cost   hp   armor     spd  | dps inf light med heavy air bld | hp*dps(mix)/cost^2*1e3");
-            foreach (var f in new[] { FactionId.Alliance, FactionId.Dominion })
+            foreach (var f in Catalog.Playable)
             {
                 foreach (var u in Catalog.Units.Values.Where(x => x.Faction == f).OrderBy(x => x.Category).ThenBy(x => x.Cost))
                 {
@@ -477,7 +479,7 @@ namespace RTS.Headless
             int ticks = (int)(_minutes * 60 * World.TicksPerSecond);
             int s0 = 0, s1 = 0, none = 0;
             foreach (var mapId in new[] { "twin_rivers", "dust_basin", "iron_strait", "frostbite_pass" })
-                foreach (var f in new[] { FactionId.Alliance, FactionId.Dominion })
+                foreach (var f in Catalog.Playable)
                     for (int seed = 0; seed < 2; seed++)
                     {
                         var c = new SkirmishConfig { MapId = mapId, Spectator = true };
@@ -518,10 +520,11 @@ namespace RTS.Headless
 
         static void Profile(string mapId, string[] args)
         {
+            FactionId Side(string k, FactionId d) { var v = args.FirstOrDefault(x => x.StartsWith(k)); return v == null ? d : Enum.Parse<FactionId>(v.Substring(k.Length)); }
             var c = new SkirmishConfig { MapId = mapId, Spectator = true };
             c.Settings.Seed = 1002;
-            c.Slots.Add(new SlotConfig { Faction = FactionId.Alliance, Team = 0, Color = 0, Difficulty = AIDifficulty.Normal, Name = "A" });
-            c.Slots.Add(new SlotConfig { Faction = FactionId.Dominion, Team = 1, Color = 1, Difficulty = AIDifficulty.Hard, Name = "B" });
+            c.Slots.Add(new SlotConfig { Faction = Side("--a=", FactionId.Alliance), Team = 0, Color = 0, Difficulty = AIDifficulty.Normal, Name = "A" });
+            c.Slots.Add(new SlotConfig { Faction = Side("--b=", FactionId.Dominion), Team = 1, Color = 1, Difficulty = AIDifficulty.Hard, Name = "B" });
             var w = GameSetup.CreateSkirmish(c);
             var names = new[] { "spatial", "ai", "economy", "production", "behavior", "movement", "combatB", "projectiles", "fires", "powers", "fog", "victory" };
             var t = new double[names.Length]; var sw = new Stopwatch();
@@ -666,7 +669,7 @@ namespace RTS.Headless
                 if (b.Health <= 0) { Fail($"building {b.Id} health {b.Health}"); issues++; }
                 foreach (var wid in b.Weapons ?? new List<string>()) if (Catalog.Weapon(wid) == null) { Fail($"building {b.Id} references missing weapon {wid}"); issues++; }
             }
-            foreach (var f in new[] { FactionId.Alliance, FactionId.Dominion })
+            foreach (var f in Catalog.Playable)
             {
                 int units = Catalog.Units.Values.Count(u => u.Faction == f);
                 int blds = Catalog.Buildings.Values.Count(b => b.Faction == f);

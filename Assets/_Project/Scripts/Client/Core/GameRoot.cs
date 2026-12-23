@@ -76,6 +76,7 @@ namespace RTS.Client
         public void HostNet(INetLink link) => _menus.HostNet(link);
         public void SkirmishPreset(int players, bool freeForAll) => _menus.Preset(players, freeForAll);
         public void SkirmishMap(string id) => _menus.SelectMap(MapLibrary.Find(id));
+        public void OpenManual(FactionId side, int tab) { _menus.ShowManual(side, tab); Go(UiScreen.Encyclopedia); }
 
         public void Go(UiScreen s)
         {
@@ -220,7 +221,7 @@ namespace RTS.Client
                 _hud = new Hud(_session) { OnMenu = Pause };
                 _isIntro = false; _viewingBattlefield = false;
                 Screen = UiScreen.InGame;
-                AudioManager.PlayMusic(w.GetPlayer(net.LocalPlayer).Faction == FactionId.Dominion ? "dominion" : "alliance");
+                AudioManager.PlayMusic(Catalog.Faction(w.GetPlayer(net.LocalPlayer).Faction).MusicTheme);
                 net.WorldReady(w);
             });
         }
@@ -243,8 +244,10 @@ namespace RTS.Client
                 var c = new SkirmishConfig { MapId = "twin_rivers", Spectator = true };
                 c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartUnits = StartingUnits.Heavy; c.Settings.StartingCredits = 15000;
                 c.Settings.Seed = UnityEngine.Random.Range(1, 100000); c.Settings.Fog = FogMode.Off;
-                c.Slots.Add(new SlotConfig { Human = false, Faction = FactionId.Alliance, Team = 0, Color = 0, Difficulty = AIDifficulty.Hard, Name = "Alliance AI" });
-                c.Slots.Add(new SlotConfig { Human = false, Faction = FactionId.Dominion, Team = 1, Color = 1, Difficulty = AIDifficulty.Hard, Name = "Dominion AI" });
+                // two different sides, chosen at random
+                int one = UnityEngine.Random.Range(0, Catalog.Playable.Length), two = (one + UnityEngine.Random.Range(1, Catalog.Playable.Length)) % Catalog.Playable.Length;
+                c.Slots.Add(new SlotConfig { Human = false, Faction = Catalog.Playable[one], Team = 0, Color = 0, Difficulty = AIDifficulty.Hard, Name = Catalog.Faction(Catalog.Playable[one]).Name });
+                c.Slots.Add(new SlotConfig { Human = false, Faction = Catalog.Playable[two], Team = 1, Color = 1, Difficulty = AIDifficulty.Hard, Name = Catalog.Faction(Catalog.Playable[two]).Name });
                 var w = GameSetup.CreateSkirmish(c);
                 _session = new GameSession(w, 0, false, null, AIDifficulty.Normal, c, true, _cam);
                 _session.Cam.TargetZoom = _session.Cam.Zoom = 9f;
@@ -301,7 +304,7 @@ namespace RTS.Client
                 _isIntro = false; _viewingBattlefield = false;
                 Screen = UiScreen.InGame;
                 var me = w.GetPlayer(local);
-                AudioManager.PlayMusic(me != null && me.Faction == FactionId.Dominion ? "dominion" : c.Spectator ? "battle" : "alliance");
+                AudioManager.PlayMusic(c.Spectator || me == null ? "battle" : Catalog.Faction(me.Faction).MusicTheme);
             });
         }
 

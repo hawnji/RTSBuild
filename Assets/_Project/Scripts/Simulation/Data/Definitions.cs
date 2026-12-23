@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RTS.Sim
 {
-    public enum FactionId { Alliance = 0, Dominion = 1, Neutral = 2 }
+    public enum FactionId { Alliance = 0, Dominion = 1, Neutral = 2, Militia = 3, Mirror = 4, Warlords = 5 }
 
     public enum ArmorType { Infantry, HeavyInfantry, Light, Medium, Heavy, Aircraft, Naval, Building, Wall }
 
@@ -24,7 +24,7 @@ namespace RTS.Sim
         Hangar, AdvancedHangar, Shipyard, AdvancedShipyard,
         TechCenter, ResearchLab, Radar, CommCenter, Superweapon,
         Defense, Wall, Gate, SpecialPower, Countermeasure,
-        Civilian, TechStructure
+        Civilian, TechStructure, Tunnel, Decoy
     }
 
     /// <summary>Production tabs on the sidebar.</summary>
@@ -33,7 +33,8 @@ namespace RTS.Sim
     public enum UnitAbility
     {
         None, Harvester, DeployToHQ, CaptureRepair, HealInfantry, RepairVehicles, Transport,
-        Stealth, Detector, Demolition, Recon, Submerge, RepairNaval, Paradrop, EmpShot, Hero
+        Stealth, Detector, Demolition, Recon, Submerge, RepairNaval, Paradrop, EmpShot, Hero,
+        Ambush, Hijack, Kamikaze, Champion
     }
 
     public enum SupportPowerKind
@@ -41,6 +42,7 @@ namespace RTS.Sim
         OrbitalLance, HammerfallMissile, EmpPulse, Bombardment, SkyeyeReveal, Paradrop,
         VoltSurge, EmberStorm, VeilShroud,          // granted by holding a special deposit
         Airstrike, FieldRepair, ArmorDrop,          // granted by a commander or won in a War Run
+        TunnelRaid, SystemTakeover, WarBanner,      // the special powers of the three younger sides
         Count
     }
 
@@ -132,6 +134,7 @@ namespace RTS.Sim
         public string Hotkey;
         public float CruiseHeight;
         public string DeploysInto;
+        public bool FiringPorts;         // infantry inside can fire out
         public DepositKind Deposit;      // special deposit the owner has to hold to build this unit
         public List<string> Actives = new List<string>();   // abilities used with a button (AbilityDef ids)
         public string Role => Category.ToString();
@@ -186,13 +189,14 @@ namespace RTS.Sim
         public float RevealRadius;
         public int Docks;                // aircraft pads
         public bool Selectable = true;
+        public string LooksLike;         // a fake: what the enemy takes it for
         public bool Buildable = true;    // false for civilian/tech structures
         public float AntiSuperweapon;    // countermeasure strength (0..1 damage reduction / intercept)
         public float CountermeasureRadius;
         public DepositKind Deposit;      // special aurite this structure draws from
         public int GarrisonSlots;        // infantry that can fire out of this structure
         public string Hotkey;
-        public ProductionQueueType Queue => Role == BuildingRole.Defense || Role == BuildingRole.Wall || Role == BuildingRole.Gate
+        public ProductionQueueType Queue => Role == BuildingRole.Defense || Role == BuildingRole.Wall || Role == BuildingRole.Gate || Role == BuildingRole.Tunnel || Role == BuildingRole.Decoy
             ? ProductionQueueType.Defenses : ProductionQueueType.Structures;
     }
 
@@ -242,6 +246,10 @@ namespace RTS.Sim
         public FactionId Id;
         public string Name;
         public string ShortName;
+        public string Prefix;            // of all its unit and building ids
+        public bool Precise;             // built like the Alliance (true) or like the Dominion
+        public string Rifle, AntiTank, Tank;     // the usual infantry and tank
+        public string[] LightStart, HeavyStart, Kits, Leaders;
         public string Motto;
         public string Description;
         public float[] PrimaryColor;   // rgb 0..1 used for faction branding

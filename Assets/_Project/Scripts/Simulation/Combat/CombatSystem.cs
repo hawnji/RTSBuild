@@ -41,6 +41,7 @@ namespace RTS.Sim
             var p = _w.GetPlayer(e.Owner);
             if (e is Unit u)
             {
+                if (u.CopyTimer > 0) return 0;          // only light
                 if (p != null) m *= p.Mods.UnitMult(TechEffectKind.DamageMult, u.Def, wd.Warhead);
                 if (u.Rank == 1) m *= 1.15f; else if (u.Rank >= 2) m *= 1.3f;
                 if (u.PathChoice != 0) m *= u.PathDef.Damage;
@@ -116,6 +117,7 @@ namespace RTS.Sim
             if (!(e is Unit u)) return false;
             if (u.CloakTimer > 0) return true;
             if (u.Def.Locomotor == Locomotor.Submarine) return u.Submerged;
+            if (u.Def.Has(UnitAbility.Ambush)) return u.StillTime > 2f && u.SinceFired > 4f && !u.IsInside;
             if (!u.Def.Has(UnitAbility.Stealth)) return false;
             if (u.Def.Model == "inf_sniper" || u.Def.Model == "inf_specialist")
                 return u.StillTime > 2f && u.SinceFired > 3f;
@@ -392,15 +394,16 @@ namespace RTS.Sim
             var wd = ws.Def;
             ws.Cooldown = wd.Cooldown;
             if (wd.Clip > 0) ws.ClipLeft--;
-            shooter.SinceFired = 0;
             var su = shooter as Unit;
+            bool ambush = su != null && su.Def.Has(UnitAbility.Ambush) && IsStealthed(su);
+            shooter.SinceFired = 0;
             if (su != null)
             {
                 su.CloakTimer = 0;
                 if (su.Def.Ammo > 0 && wd.AmmoCost > 0) su.Ammo -= wd.AmmoCost;
                 if (su.Def.Locomotor == Locomotor.Submarine) { su.Submerged = false; su.SurfaceTimer = 4f; }
             }
-            float mult = DamageMultOf(shooter, wd);
+            float mult = DamageMultOf(shooter, wd) * (ambush ? TrickSystem.AmbushBonus : 1f);
             int team = _w.TeamOf(shooter.Owner);
             float dist = Vec2.Distance(shooter.Pos, aimPos);
             float startH = su != null ? su.Height + (su.IsAir ? 0 : 0.5f) : 0.8f;
@@ -442,6 +445,7 @@ namespace RTS.Sim
                         break;
                 }
             }
+            if (su != null && su.Def.Has(UnitAbility.Kamikaze)) _w.Kill(su, 0);
         }
 
         /// <summary>Lightning jumps to the closest enemy it has not hit yet and loses a third of its strength each time.</summary>
@@ -614,7 +618,7 @@ namespace RTS.Sim
 
         public void Damage(Entity target, float baseDamage, WeaponDef wd, int sourceId, int owner, float mult)
         {
-            if (target.Dead || target.Invulnerable || target is Building { FallTimer: > 0 }) return;
+            if (mult <= 0 || target.Dead || target.Invulnerable || target is Building { FallTimer: > 0 }) return;
             float dmg = baseDamage * mult * Catalog.Warhead(wd?.Warhead ?? "Super").Get(target.Armor);
             if (target is Unit u)
             {
@@ -629,6 +633,7 @@ namespace RTS.Sim
                 if (u.PathChoice != 0) dmg *= u.PathDef.Taken;
                 if (u.DugIn) dmg *= 0.75f;
                 if (u.SmokeTimer > 0) dmg *= 0.5f;
+                if (u.CopyTimer > 0) dmg *= TrickSystem.CopyFragility;
                 if (wd != null && wd.EmpSeconds > 0 && u.Def.Category == UnitCategory.Vehicle) u.EmpTimer = Math.Max(u.EmpTimer, wd.EmpSeconds);
                 if (u.Def.Has(UnitAbility.Harvester) && _w.IsEnemy(owner, u.Owner)) NotifyAttack(u, true);
                 else if (_w.IsEnemy(owner, u.Owner)) NotifyAttack(u, false);

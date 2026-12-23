@@ -65,9 +65,15 @@ class Palette:
 
     def __init__(self, faction):
         self.faction = faction
-        self.ca = faction != "id"
+        self.ca = faction not in ("id", "fm", "wl")      # which of the two shape families the model functions build
         if faction == "ca":
             hull, dark, accent = (0.54, 0.585, 0.64), (0.27, 0.30, 0.35), (0.80, 0.83, 0.87)
+        elif faction == "fm":
+            hull, dark, accent = (0.47, 0.44, 0.33), (0.26, 0.22, 0.17), (0.55, 0.30, 0.16)
+        elif faction == "mc":
+            hull, dark, accent = (0.40, 0.50, 0.56), (0.13, 0.19, 0.25), (0.20, 0.72, 0.74)
+        elif faction == "wl":
+            hull, dark, accent = (0.25, 0.235, 0.245), (0.13, 0.12, 0.13), (0.80, 0.58, 0.18)
         elif faction == "ne":
             hull, dark, accent = (0.70, 0.64, 0.55), (0.40, 0.33, 0.27), (0.62, 0.25, 0.20)
         else:
@@ -89,7 +95,13 @@ class Palette:
         self.concrete_dk = mat("concrete_dk", (0.40, 0.41, 0.42) if self.ca else (0.28, 0.27, 0.24), 0.9)
         self.yellow = mat("yellow", (0.90, 0.72, 0.15), 0.5)
         self.white = mat("white", (0.92, 0.92, 0.9), 0.6)
-        if self.ca:
+        if faction == "fm":
+            self.uniform = mat("uniform", (0.36, 0.40, 0.24), 0.8)
+        elif faction == "mc":
+            self.uniform = mat("uniform", (0.62, 0.70, 0.74), 0.7)
+        elif faction == "wl":
+            self.uniform = mat("uniform", (0.24, 0.20, 0.20), 0.8)
+        elif self.ca:
             self.uniform = mat("uniform", (0.42, 0.48, 0.42), 0.8)
         else:
             self.uniform = mat("uniform", (0.38, 0.33, 0.24), 0.8)

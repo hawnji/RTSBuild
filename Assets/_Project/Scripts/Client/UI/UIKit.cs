@@ -174,7 +174,8 @@ namespace RTS.Client
             return s >= 3600 ? $"{s / 3600}:{(s / 60) % 60:00}:{s % 60:00}" : $"{s / 60:00}:{s % 60:00}";
         }
 
-        public static Color FactionColor(FactionId f) => f == FactionId.Alliance ? AccentAlliance : f == FactionId.Dominion ? AccentDominion : Accent;
+        public static Color FactionColor(FactionId f) => f == FactionId.Alliance ? AccentAlliance : f == FactionId.Dominion ? AccentDominion : f == FactionId.Neutral ? Accent : ClientFactionColor(f);
+        static Color ClientFactionColor(FactionId f) { var c = Catalog.Faction(f).PrimaryColor; return new Color(c[0], c[1], c[2]); }
     }
 
     /// <summary>
@@ -269,7 +270,7 @@ namespace RTS.Client
         static Texture2D TechIcon(TechDef t)
         {
             var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-            var col = t.Faction == FactionId.Alliance ? UIKit.AccentAlliance : UIKit.AccentDominion;
+            var col = UIKit.FactionColor(t.Faction);
             int h = t.Id.GetHashCode();
             for (int y = 0; y < 64; y++)
                 for (int x = 0; x < 64; x++)

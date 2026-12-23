@@ -608,9 +608,12 @@ namespace RTS.Client
                     if (e.Player == local) { Fx.Sparks(WP(e.Pos, 0.6f), 8, new Color(1f, 0.9f, 0.3f)); AudioManager.PlayAt("promote", WP(e.Pos), 0.6f); }
                     break;
                 case SimEventType.Captured:
+                {
+                    if ((Takeover)(int)e.Value != Takeover.Captured) { ShowTakeover(e, (Takeover)(int)e.Value); break; }
                     if (e.Player == local) { Notify((Catalog.Building(e.Text)?.Name ?? "Structure") + " captured.", new Color(0.5f, 0.9f, 1f)); Announce("captured"); }
                     else if (e.OtherId == local) { Notify("Structure captured by the enemy!", new Color(1f, 0.4f, 0.3f)); Announce("lost_capture"); Controller.AddAlert(e.Pos); }
                     break;
+                }
                 case SimEventType.Sold:
                     if (e.Player == local) AudioManager.PlayAt("sell", WP(e.Pos), 0.8f);
                     break;
@@ -644,7 +647,8 @@ namespace RTS.Client
                     Fx.Sparks(WP(e.Pos, 0.4f), 6, new Color(0.5f, 0.7f, 1f));
                     break;
                 case SimEventType.Paradrop:
-                    if (e.Player == local) Notify("Airborne troops deployed.", new Color(0.6f, 1f, 0.6f));
+                    if (e.Text == "tunnel") ShowDigging(e.Pos);
+                    if (e.Player == local) Notify(e.Text == "tunnel" ? "Your fighters are out of the tunnel." : "Airborne troops deployed.", new Color(0.6f, 1f, 0.6f));
                     break;
                 case SimEventType.Reinforcements:
                     if (e.Player == local) { Notify("Reinforcements have arrived.", new Color(0.6f, 1f, 0.6f)); Announce("reinforcements"); Minimap.Ping(e.Pos, new Color(0.4f, 1f, 0.4f)); Controller.AddAlert(e.Pos); }

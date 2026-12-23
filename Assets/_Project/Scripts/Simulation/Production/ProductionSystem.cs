@@ -131,6 +131,7 @@ namespace RTS.Sim
             else ok = CanBuildStructure(p, Catalog.Building(defId));
             if (!ok) return false;
             if (Catalog.Unit(defId)?.Has(UnitAbility.Hero) == true && p.Queues[(int)QueueFor(defId, tech)].Exists(it => it.DefId == defId)) return false;
+            if (Catalog.Unit(defId)?.Has(UnitAbility.Champion) == true && _w.Tricks.Champions(playerId) >= _w.Tricks.ChampionLimit(playerId)) return false;
             if (IsAircraft(defId) && _w.Service.FreeSlots(p) <= 0) return false;      // every aircraft needs a place on a runway
             int total = 0; foreach (var it in p.Queues[(int)QueueFor(defId, tech)]) total += it.Count;
             return total < MaxQueue;
@@ -411,11 +412,12 @@ namespace RTS.Sim
             // Must be near an existing friendly structure.
             float reach = def.Role == BuildingRole.Wall || def.Role == BuildingRole.Gate ? 6f : def.OnWater ? 9f : 5.5f;
             var center = new Vec2(origin.X + w * 0.5f, origin.Y + h * 0.5f);
+            if (def.Role == BuildingRole.Tunnel && _w.Tricks.CanDigAt(playerId, center)) return true;
             foreach (var b in _w.Buildings)
             {
                 if (b.Dead || b.Owner != playerId) continue;
                 if (b.IsWallLike && def.Role != BuildingRole.Wall && def.Role != BuildingRole.Gate) continue;
-                if (b.Def.Role == BuildingRole.Civilian) continue;
+                if (b.Def.Role == BuildingRole.Civilian || b.Def.Role == BuildingRole.Tunnel || b.HackTimer > 0) continue;
                 if (b.DistanceTo(center) - Math.Max(w, h) * 0.5f <= reach) return true;
             }
             return false;

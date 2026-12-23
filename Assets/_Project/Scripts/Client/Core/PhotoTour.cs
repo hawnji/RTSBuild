@@ -13,13 +13,13 @@ namespace RTS.Client
     /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel. With -tourFrontline: shelters, a bridge that falls and is rebuilt, an air patrol,
     /// damaged structures and a replay.
     /// </summary>
-    public class PhotoTour : MonoBehaviour
+    public partial class PhotoTour : MonoBehaviour
     {
         /// <summary>True while a tour drives the camera, so a mouse at the window edge must not scroll it.</summary>
         public static bool Running { get; private set; }
 
         string _dir;
-        bool _field, _service, _frontline;
+        bool _field, _service, _frontline, _sides;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -34,6 +34,7 @@ namespace RTS.Client
             t._dir = args[i + 1];
             t._service = Array.IndexOf(args, "-tourService") >= 0;
             t._frontline = Array.IndexOf(args, "-tourFrontline") >= 0;
+            t._sides = Array.IndexOf(args, "-tourSides") >= 0;
             t._field = Array.IndexOf(args, "-tourField") >= 0;
             int m = Array.IndexOf(args, "-tourMaps");
             if (m >= 0 && m + 1 < args.Length) t._maps = args[m + 1].Split(',');
@@ -53,7 +54,8 @@ namespace RTS.Client
             GameRoot.I.SkirmishPreset(4, true);
             yield return new WaitForSecondsRealtime(1f);
             yield return Shot("menu_watch_ai");
-            if (_frontline) yield return FrontlineTour();
+            if (_sides) yield return SidesTour();
+            else if (_frontline) yield return FrontlineTour();
             else if (_service) yield return ServiceTour();
             else if (_field) yield return FieldTour();
             else foreach (var map in _maps) yield return Tour(map);

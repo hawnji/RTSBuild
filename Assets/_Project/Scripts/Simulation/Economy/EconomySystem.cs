@@ -154,7 +154,7 @@ namespace RTS.Sim
             _w.Service.Disband(b);
             if (military && !p.IsNeutral)
             {
-                string inf = p.Faction == FactionId.Alliance ? "ca_rifleman" : "id_levy";
+                string inf = Catalog.Faction(p.Faction).Rifle;
                 int n = Math.Max(1, Math.Min(3, b.Def.Cost / 800));
                 for (int i = 0; i < n; i++)
                 {

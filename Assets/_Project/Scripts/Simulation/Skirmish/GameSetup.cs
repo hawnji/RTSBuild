@@ -30,13 +30,10 @@ namespace RTS.Sim
         public bool Spectator;         // no human slot: watch AI vs AI
         [SinceSave(5)] public Loadout Loadout;         // War Run: what the human player brings along
 
-        static readonly string[] AllianceNames = { "Alliance General", "Alliance Colonel", "Alliance Major", "Alliance Captain" };
-        static readonly string[] DominionNames = { "Iron Marshal", "Iron Warlord", "Iron Commissar", "Iron Baron" };
-
         public void NameComputers()
         {
             for (int i = 0; i < Slots.Count; i++)
-                if (!Slots[i].Human) Slots[i].Name = (Slots[i].Faction == FactionId.Alliance ? AllianceNames : DominionNames)[i % 4];
+                if (!Slots[i].Human) Slots[i].Name = Catalog.Faction(Slots[i].Faction).Leaders[i % 4];
         }
 
         public static SkirmishConfig Default1v1()
@@ -160,21 +157,20 @@ namespace RTS.Sim
         {
             var f = Catalog.Faction(p.Faction);
             var c = p.StartCell;
-            bool ca = p.Faction == FactionId.Alliance;
             switch (s.StartBase)
             {
                 case StartingBase.MCV:
                     w.SpawnUnit(f.StartingVehicle, p.Id, c.Center);
                     break;
                 case StartingBase.ConstructionYard:
-                    w.SpawnBuilding(ca ? "ca_hq" : "id_hq", p.Id, new Int2(c.X - 1, c.Y - 1));
+                    w.SpawnBuilding(f.Prefix + "hq", p.Id, new Int2(c.X - 1, c.Y - 1));
                     break;
                 case StartingBase.SmallBase:
-                    w.SpawnBuilding(ca ? "ca_hq" : "id_hq", p.Id, new Int2(c.X - 1, c.Y - 1));
-                    TryBuild(w, p, ca ? "ca_power" : "id_power", c, 3, -1);
-                    TryBuild(w, p, ca ? "ca_barracks" : "id_barracks", c, -4, -1);
-                    var r = TryBuild(w, p, ca ? "ca_refinery" : "id_refinery", c, -1, 3);
-                    if (r == null) r = TryBuild(w, p, ca ? "ca_refinery" : "id_refinery", c, -1, -5);
+                    w.SpawnBuilding(f.Prefix + "hq", p.Id, new Int2(c.X - 1, c.Y - 1));
+                    TryBuild(w, p, f.Prefix + "power", c, 3, -1);
+                    TryBuild(w, p, f.Prefix + "barracks", c, -4, -1);
+                    var r = TryBuild(w, p, f.Prefix + "refinery", c, -1, 3);
+                    if (r == null) r = TryBuild(w, p, f.Prefix + "refinery", c, -1, -5);
                     if (r != null)
                     {
                         var dock = w.Economy.DockPosition(r);
@@ -185,9 +181,9 @@ namespace RTS.Sim
             }
             var units = new List<string>();
             if (s.StartUnits >= StartingUnits.Light)
-                units.AddRange(ca ? new[] { "ca_rifleman", "ca_rifleman", "ca_rifleman", "ca_lancer", "ca_wasp" } : new[] { "id_levy", "id_levy", "id_levy", "id_levy", "id_breacher", "id_jackal" });
+                units.AddRange(f.LightStart);
             if (s.StartUnits >= StartingUnits.Heavy)
-                units.AddRange(ca ? new[] { "ca_sabre", "ca_sabre", "ca_bulwark", "ca_lancer", "ca_sentinel", "ca_engineer" } : new[] { "id_ravager", "id_ravager", "id_ironclad", "id_breacher", "id_thresher", "id_sapper" });
+                units.AddRange(f.HeavyStart);
             int i = 0;
             foreach (var id in units)
             {

@@ -9,13 +9,11 @@ namespace RTS.Sim
     public class SoldierSystem
     {
         public const float RespawnTime = 8f;
-        static readonly string[] AllianceKits = { "ca_sabre", "ca_bulwark", "ca_hornet" };
-        static readonly string[] DominionKits = { "id_ravager", "id_ironclad", "id_harrow" };
 
         readonly World _w;
         public SoldierSystem(World w) { _w = w; }
 
-        public static string[] Kits(FactionId f) => f == FactionId.Alliance ? AllianceKits : DominionKits;
+        public static string[] Kits(FactionId f) => Catalog.Faction(f).Kits;
 
         public Player LeaderOf(Player soldier)
         {

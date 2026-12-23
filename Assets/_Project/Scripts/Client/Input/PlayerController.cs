@@ -360,11 +360,13 @@ namespace RTS.Client
                 if (_w.IsEnemy(Player, t.Owner) || (t.Owner >= 0 && _w.GetPlayer(t.Owner)?.IsNeutral == true && t is Unit))
                 {
                     if (units.Exists(u => u.Def.Has(UnitAbility.CaptureRepair)) && t is Building tb && tb.Def.Capturable) { CursorLabel = "Capture"; CursorColor = new Color(0.4f, 0.9f, 1f); return; }
+                    if (units.Exists(u => _w.Tricks.CanHijack(u, t))) { CursorLabel = "Steal"; CursorColor = new Color(1f, 0.85f, 0.3f); return; }
                     if (units.Exists(u => u.IsArmed)) { CursorLabel = "Attack"; CursorColor = new Color(1f, 0.25f, 0.2f); return; }
                     CursorLabel = "Move"; return;
                 }
                 if (t is Building b)
                 {
+                    if (_w.Tricks.IsTunnel(b, Player) && units.Exists(TrickSystem.FitsTunnel)) { CursorLabel = "Go through the tunnel to here"; CursorColor = new Color(0.6f, 1f, 0.6f); return; }
                     if (units.Exists(u => _w.Garrisons.CanEnter(b, u))) { CursorLabel = "Occupy"; CursorColor = new Color(0.6f, 1f, 0.6f); return; }
                     if (b.Owner != Player && _w.GetPlayer(b.Owner)?.IsNeutral == true && b.Def.Capturable && units.Exists(u => u.Def.Has(UnitAbility.CaptureRepair))) { CursorLabel = "Capture"; CursorColor = new Color(0.4f, 0.9f, 1f); return; }
                     if (b.Owner == Player)
@@ -416,6 +418,16 @@ namespace RTS.Client
                 bool neutral = tp != null && tp.IsNeutral;
                 if (t is Building b)
                 {
+                    if (_w.Tricks.IsTunnel(b, Player))
+                    {
+                        var small = units.FindAll(TrickSystem.FitsTunnel); var large = units.FindAll(u => !TrickSystem.FitsTunnel(u));
+                        if (small.Count > 0)
+                        {
+                            _w.Orders.Tunnel(small.ConvertAll(u => u.Id), Player, b.Id);
+                            if (large.Count > 0) _w.Orders.Move(large.ConvertAll(u => u.Id), Player, b.Center, queue);
+                            Ack("ack"); return;
+                        }
+                    }
                     var men = units.FindAll(u => _w.Garrisons.CanEnter(b, u));
                     if (men.Count > 0)
                     {
@@ -455,6 +467,16 @@ namespace RTS.Client
                 }
                 else if (t is Unit tu)
                 {
+                    var thieves = enemy ? units.FindAll(u => _w.Tricks.CanHijack(u, tu)) : null;
+                    if (enemy && thieves.Count > 0)
+                    {
+                        // one is enough for one vehicle: the closest goes, the others keep their orders
+                        thieves.Sort((p, q) => Vec2.SqrDistance(p.Pos, tu.Pos).CompareTo(Vec2.SqrDistance(q.Pos, tu.Pos)));
+                        _w.Orders.Hijack(new List<int> { thieves[0].Id }, Player, tu.Id);
+                        var others = units.FindAll(u => !u.Def.Has(UnitAbility.Hijack));
+                        if (others.Count > 0) _w.Orders.Attack(others.ConvertAll(u => u.Id), Player, tu.Id, queue);
+                        Ack("ack_attack"); return;
+                    }
                     if (enemy || (neutral && _w.NeutralHostile)) { _w.Orders.Attack(ids, Player, tu.Id, queue); Ack("ack_attack"); return; }
                     if (tu.Owner == Player)
                     {

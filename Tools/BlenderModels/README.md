@@ -7,12 +7,12 @@ Unit and structure models built with Blender from Python. They replace the proce
 
 ```
 pip install bpy          # Blender as a Python module (needs the Python version bpy supports, 3.13 for bpy 5.3)
-python3 build.py                          # every model, both factions
+python3 build.py                          # every model, all factions
 python3 build.py tank_mbt --faction id    # one model
 python3 build.py --preview ../../Temp/model-previews   # also render a PNG per model
 ```
 
-Output goes to `Assets/_Project/Resources/Models/<key>_<ca|id>.bytes`. Then check the files with the game's own
+Output goes to `Assets/_Project/Resources/Models/<key>_<ca|id|fm|mc|wl>.bytes`. Then check the files with the game's own
 reader:
 
 ```
@@ -39,6 +39,13 @@ the channel kept as shading. Vertex alpha from 0.5 to 1 is how much a vertex swa
 * Use the palette materials (`P.hull`, `P.dark`, `P.metal`, ...). `P.team` becomes the owner's colour in game, and
   `P.light` glows.
 * Put turrets, rotors and other moving pieces in their own part (`part="Turret"`) and set `info.pivots[...]`.
+
+## The three younger factions
+
+`fm` (Free Militia) and `wl` (Warlords) use the Dominion shapes, `mc` (Mirror Corps) the Alliance shapes, each with its own
+palette. `dress.py` then adds what makes them recognisable: scrap plates and straw hats, crystals and mirror panels, horns and
+banners. It places everything by shooting rays at the finished model, so it works for every shape. A model that is missing for
+one of them falls back to the older side's file.
 
 ## Your own models
 

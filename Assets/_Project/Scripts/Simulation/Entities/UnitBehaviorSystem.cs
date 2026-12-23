@@ -49,6 +49,7 @@ namespace RTS.Sim
             if (u.ChargeTimer > 0) u.ChargeTimer -= dt;
             if (u.CloakTimer > 0) u.CloakTimer -= dt;
             if (u.SurfaceTimer > 0) { u.SurfaceTimer -= dt; if (u.SurfaceTimer <= 0) u.Submerged = true; }
+            if (u.Hp < u.MaxHp && u.Def.Has(UnitAbility.Champion) && _w.Time - u.LastDamagedTime > 6f) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.008f * dt);
             if (u.Rank >= 2 && u.Hp < u.MaxHp && _w.Time - u.LastDamagedTime > 5f) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.01f * dt);
         }
 
@@ -158,6 +159,8 @@ namespace RTS.Sim
                 case OrderType.Garrison: Garrison(u, o.TargetId); break;
                 case OrderType.UseAbility: UseAbility(u); break;
                 case OrderType.RepairBridge: RepairBridge(u); break;
+                case OrderType.Hijack: if (!_w.Tricks.Hijack(u, o.TargetId) && !u.Dead) { _w.Movement.Stop(u); Complete(u); } break;
+                case OrderType.Tunnel: if (!_w.Tricks.Travel(u, o.TargetId)) Complete(u); break;
                 default: Complete(u); break;
             }
         }
@@ -165,6 +168,11 @@ namespace RTS.Sim
         void Idle(Unit u)
         {
             if (u.Def.Has(UnitAbility.CaptureRepair) && LookForRepairs(u)) return;
+            if (u.Def.Has(UnitAbility.Hijack) && u.Stance == Stance.Aggressive && (_w.Tick + u.Id) % 10 == 0)
+            {
+                var prey = _w.Tricks.VehicleToSteal(u);
+                if (prey != null) { Begin(u, new Order(OrderType.Hijack, prey.Pos, prey.Id)); return; }
+            }
             if (u.Def.Has(UnitAbility.Harvester)) { _w.Economy.UpdateHarvester(u); if (!u.IsArmed) return; }
             if (!u.IsArmed || u.Stance == Stance.HoldFire) return;
             var target = _w.Get(u.TargetId);

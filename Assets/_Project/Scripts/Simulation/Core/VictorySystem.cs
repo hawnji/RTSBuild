@@ -24,13 +24,13 @@ namespace RTS.Sim
             foreach (var b in _w.Buildings)
             {
                 if (b.Dead || b.Owner != p.Id) continue;
-                if (b.IsWallLike || b.Def.Role == BuildingRole.Civilian) continue;     // a garrison is no base
+                if (b.IsWallLike || b.Def.Role == BuildingRole.Civilian || b.Def.Role == BuildingRole.Tunnel || b.Def.Role == BuildingRole.Decoy) continue;     // a garrison is no base
                 anyBuilding = true;
                 if (b.Def.Role == BuildingRole.ConstructionYard) anyYard = true;
             }
             foreach (var u in _w.Units)
             {
-                if (u.Dead || u.Owner != p.Id) continue;
+                if (u.Dead || u.Owner != p.Id || u.CopyTimer > 0) continue;
                 anyUnit = true;
                 if (u.Def.Has(UnitAbility.DeployToHQ)) anyMcv = true;
             }

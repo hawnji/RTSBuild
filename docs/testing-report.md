@@ -123,3 +123,12 @@ and defence missions need a human who protects the objective units, which the au
 
 These need a play session in the Unity editor. [known-limitations.md](known-limitations.md) lists what to check
 first.
+
+
+## Five sides (2026-12-23)
+
+* `HeadlessSim factions`: every side is complete; hiding, tunnels, mines, fake buildings, hijackers, car bombs, projected copies, hacking (also
+  across a saved game), training and the champion limit work; four computers of the younger sides give the same 14 minutes twice.
+* `HeadlessSim sides [--units] [--seed=N] [--rounds=N]`: every side against every other. 160 matches: Alliance 44%, Dominion 53%,
+  Free Militia 58%, Mirror Corps 52%, Warlords 44% won. 80 matches alone can swing a side by 15 points, so judge on 160 or more.
+* Computer players do not dig tunnel entrances themselves; they use the hero's tunnel and the Tunnel Raid.

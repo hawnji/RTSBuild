@@ -2,7 +2,7 @@
 import math
 
 from kit import (BLINK, BOB, RECOIL, ROCK, SPIN, SPIN_X, WHEEL, box, cyl, hull, octo, poly_prism, sphere)
-from models import antenna, barrel, headlight, model, rivet_row, track_unit
+from models import MODELS, antenna, barrel, headlight, model, rivet_row, track_unit
 
 
 # ============================================================================================ chassis helpers
@@ -284,6 +284,10 @@ def tank_heavy(P, info):
     info.height = 0.62
     info.muzzle_forward = 0.62 + 0.2
     info.muzzle_height = top + 0.09
+
+
+for _side in ("fm", "mc", "wl"):
+    MODELS["hero_" + _side] = (tank_heavy, None)       # dress.py adds the drill, the circling shards and the crown
 
 
 @model("td")

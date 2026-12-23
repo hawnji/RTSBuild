@@ -46,6 +46,7 @@ namespace RTS.Sim
         public AbilitySystem Abilities;
         public CommanderSystem Commanders;
         public GarrisonSystem Garrisons;
+        public TrickSystem Tricks;
         public BattlefieldSystem Field;
         public HordeSystem Horde;
         public SoldierSystem Soldiers;
@@ -81,6 +82,7 @@ namespace RTS.Sim
             Abilities = new AbilitySystem(this);
             Commanders = new CommanderSystem(this);
             Garrisons = new GarrisonSystem(this);
+            Tricks = new TrickSystem(this);
             Field = new BattlefieldSystem(this);
             Horde = new HordeSystem(this);
             Soldiers = new SoldierSystem(this);
@@ -197,7 +199,7 @@ namespace RTS.Sim
         }
 
         /// <summary>Transfers a building to a new owner (engineer capture or scripted).</summary>
-        public void ChangeOwner(Entity e, int newOwner)
+        public void ChangeOwner(Entity e, int newOwner, Takeover how = Takeover.Captured)
         {
             int old = e.Owner;
             e.Owner = newOwner;
@@ -215,7 +217,7 @@ namespace RTS.Sim
             {
                 u.CurrentOrder = Order.None; u.OrderQueue.Clear(); u.Moving = false; u.TargetId = 0;
             }
-            Emit(new SimEvent { Type = SimEventType.Captured, Player = newOwner, OtherId = old, EntityId = e.Id, Pos = e.Pos, Text = e.DefId });
+            Emit(new SimEvent { Type = SimEventType.Captured, Player = newOwner, OtherId = old, EntityId = e.Id, Pos = e.Pos, Text = e.DefId, Value = (int)how });
         }
 
         public Building BuildingAtCell(int x, int y)
@@ -250,6 +252,7 @@ namespace RTS.Sim
         public void Kill(Entity e, int killerId)
         {
             if (e.Dead) return;
+            if (e is Unit { CopyTimer: > 0 } copy) { Tricks.Fade(copy); return; }
             e.Dead = true;
             e.Hp = 0;
             var killer = Get(killerId);
@@ -277,13 +280,18 @@ namespace RTS.Sim
                 if (victimOwner != null && !victimOwner.IsNeutral && b.Def.Cost >= 500 && !b.IsDefense && !b.IsWallLike && b.Def.Role != BuildingRole.Silo)
                 {
                     var f = Catalog.Faction(victimOwner.Faction);
-                    string inf = victimOwner.Faction == FactionId.Alliance ? "ca_rifleman" : "id_levy";
+                    string inf = f.Rifle;
                     int n = Math.Min(3, b.Def.Cost / 1000);
                     for (int i = 0; i < n; i++)
                     {
                         var spot = FindFreeCellNear(b.Center, MoveClass.Foot, 3);
                         if (spot.HasValue) { var s = SpawnUnit(inf, e.Owner, spot.Value.Center + Rng.InsideCircle(0.25f)); s.Hp = s.MaxHp * 0.5f; victimOwner.Stats.UnitsBuilt--; }
                     }
+                }
+                if (b.Def.LooksLike != null)
+                {
+                    Powers.AreaDamage(b.Center, 3f, 260f, "HE", b.Owner, b.Id, false);
+                    Emit(new SimEvent { Type = SimEventType.Explosion, Player = b.Owner, Pos = b.Center, Value = 2.6f, Text = "bombard" });
                 }
                 // Rubble
                 for (int y = 0; y < b.H; y++)
@@ -392,6 +400,7 @@ namespace RTS.Sim
             Combat.UpdateProjectiles();
             Combat.UpdateFires();
             Powers.Update();
+            Tricks.Update();
             Field.Update();
             Horde.Update();
             Soldiers.Update();

@@ -51,6 +51,19 @@ namespace RTS.Client
             bool mine = !Spectator && e.Player == LocalPlayer;
             switch (e.Type)
             {
+                case SimEventType.CopyFaded:
+                    if (Seen(e.Pos))
+                    {
+                        var at = WP(e.Pos, 0.25f);
+                        Fx.Ring(at, 0.8f, new Color(0.4f, 0.95f, 1f, 0.9f), 0.35f);
+                        for (int i = 0; i < 14; i++) Fx.Emit(at + Random.insideUnitSphere * 0.35f, Random.insideUnitSphere * 0.7f + Vector3.up * 0.4f, 0.7f, 0.07f, new Color(0.6f, 1f, 1f), new Color(0.3f, 0.8f, 1f, 0f), true);
+                        AudioManager.PlayAt("emp", at, 0.35f, 1.8f);
+                    }
+                    break;
+                case SimEventType.Tunneled:
+                    if (Seen(e.Pos)) ShowDigging(e.Pos);
+                    if (Seen(e.Pos2)) ShowDigging(e.Pos2);
+                    break;
                 case SimEventType.PathChosen:
                     if (mine) { Fx.Sparks(WP(e.Pos, 0.6f), 12, new Color(0.5f, 0.9f, 1f)); Fx.Ring(WP(e.Pos), 0.9f, new Color(0.5f, 0.9f, 1f, 0.8f), 0.5f); AudioManager.Play2D("promote", AudioBus.Ui, 0.6f); }
                     break;
@@ -105,6 +118,33 @@ namespace RTS.Client
             }
         }
 
+        /// <summary>Earth and dust where somebody goes into or comes out of a tunnel.</summary>
+        void ShowDigging(Vec2 pos)
+        {
+            var at = WP(pos, 0.15f);
+            for (int i = 0; i < 5; i++) Fx.Smoke(at + Random.insideUnitSphere * 0.5f, 0.3f, Fx.Dust(at).WithA(0.5f));
+            Fx.Debris(at, 4, 0.7f);
+        }
+
+        /// <summary>A vehicle or turret changed sides: stolen, hacked, or given back.</summary>
+        void ShowTakeover(SimEvent e, Takeover how)
+        {
+            int local = LocalPlayer;
+            bool hack = how == Takeover.Hacked, back = how == Takeover.Returned;
+            string name = Catalog.Unit(e.Text)?.Name ?? Catalog.Building(e.Text)?.Name ?? "Unit";
+            if (e.Player == local) Notify(back ? name + " is under your control again." : hack ? name + " hacked for a while." : name + " is yours now.", Good, 3f);
+            else if (e.OtherId == local && !back) { Notify(hack ? name + " was hacked!" : name + " was stolen!", Warn, 4f); Controller.AddAlert(e.Pos); }
+            if (!Seen(e.Pos)) return;
+            var at = WP(e.Pos, 0.4f);
+            Fx.Ring(at, 1.2f, hack || back ? new Color(0.8f, 0.5f, 1f, 0.9f) : new Color(1f, 0.85f, 0.3f, 0.9f), 0.5f);
+            Fx.Sparks(at, 10, hack || back ? new Color(0.8f, 0.6f, 1f) : new Color(1f, 0.9f, 0.4f));
+            AudioManager.PlayAt(hack || back ? "emp" : "promote", at, 0.6f, 1.5f);
+        }
+
+        /// <summary>What the local player believes a thing is: fake buildings of an enemy carry the name of the real one.</summary>
+        public BuildingDef LooksAs(Building b) => b.Def.LooksLike != null && !Spectator && W.IsEnemy(LocalPlayer, b.Owner) ? Catalog.Building(b.Def.LooksLike) : b.Def;
+        public string NameOf(Entity e) => e is Building b ? LooksAs(b).Name : e.Name;
+
         void ShowAbility(SimEvent e)
         {
             var def = Catalog.Ability(e.Text);
@@ -145,6 +185,14 @@ namespace RTS.Client
                     }
                     AudioManager.PlayAt("building_collapse", p, 0.7f, 1.2f, 6);
                     break;
+                case AbilityEffect.Mines: if (W.TeamOf(e.Player) == W.TeamOf(LocalPlayer)) { Fx.Ring(WP(e.Pos2), 1.5f, new Color(1f, 0.7f, 0.3f, 0.7f), 0.6f); AudioManager.PlayAt("place", WP(e.Pos2), 0.5f, 1.2f); } break;
+                case AbilityEffect.Copies: Fx.Ring(p, 2.4f, new Color(0.4f, 0.95f, 1f, 0.9f), 0.7f); Fx.Ring(p, 1.4f, new Color(0.7f, 1f, 1f, 0.9f), 0.5f); AudioManager.PlayAt("emp", p, 0.6f, 1.6f); break;
+                case AbilityEffect.Hack:
+                {
+                    var from = WP(e.Pos, 0.4f); var to = WP(e.Pos2, 0.5f);
+                    for (int i = 0; i < 3; i++) Bolt(from, to, 0.05f, new Color(0.8f, 0.5f, 1f));
+                    break;
+                }
                 default: Fx.Ring(p, 0.9f, new Color(1f, 0.85f, 0.4f, 0.8f), 0.4f); AudioManager.PlayAt("power_up", p, 0.4f, 1.3f); break;
             }
         }
@@ -174,6 +222,22 @@ namespace RTS.Client
                     return true;
                 case "VeilShroud":
                     if (Seen(e.Pos)) { Fx.Ring(p, e.Value, DepositColor(DepositKind.Veil), 1.2f); AudioManager.PlayAt("emp", p, 0.5f, 1.4f); }
+                    return true;
+                case "SystemTakeover":
+                    if (Seen(e.Pos))
+                    {
+                        Fx.Ring(p, e.Value, new Color(0.8f, 0.5f, 1f, 0.9f), 1f); Fx.Ring(p, e.Value * 0.6f, new Color(0.4f, 0.95f, 1f, 0.9f), 0.7f);
+                        for (int i = 0; i < 7; i++) { var o = Random.insideUnitCircle * e.Value; Bolt(p + Vector3.up * 7f, WP(e.Pos + new Vec2(o.x, o.y), 0.2f), 0.06f, new Color(0.75f, 0.6f, 1f)); }
+                        AudioManager.PlayAt("emp", p, 1f, 0.7f, 9);
+                    }
+                    return true;
+                case "WarBanner":
+                    if (Seen(e.Pos))
+                    {
+                        Fx.Ring(p, e.Value, new Color(1f, 0.75f, 0.25f, 0.95f), 1.1f); Fx.Ring(p, e.Value * 0.5f, new Color(1f, 0.45f, 0.2f, 0.9f), 0.8f);
+                        for (int i = 0; i < 24; i++) { var o = Random.insideUnitCircle * e.Value; Fx.Emit(WP(e.Pos + new Vec2(o.x, o.y), 0.2f), Vector3.up * (0.8f + Random.value), 1.1f, 0.1f, new Color(1f, 0.85f, 0.35f), new Color(1f, 0.5f, 0.1f, 0f), true); }
+                        AudioManager.PlayAt("promote", p, 1f, 0.6f, 9);
+                    }
                     return true;
                 case "FieldRepair":
                     if (Seen(e.Pos)) { Fx.Ring(p, e.Value, new Color(0.4f, 1f, 0.5f, 0.9f), 1f); AudioManager.PlayAt("promote", p, 0.8f); }

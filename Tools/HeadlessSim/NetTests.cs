@@ -164,7 +164,7 @@ namespace RTS.Headless
                 Wire.Delay = delay; Wire.Jitter = jitter;
                 var c = new SkirmishConfig { MapId = map };
                 c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartUnits = StartingUnits.Heavy; c.Settings.StartingCredits = 30000;
-                for (int i = 0; i < seats; i++) c.Slots.Add(new SlotConfig { Faction = i % 2 == 0 ? FactionId.Alliance : FactionId.Dominion, Team = freeForAll || seats == 2 ? i : i / 2, Color = i, Difficulty = AIDifficulty.Normal });
+                for (int i = 0; i < seats; i++) c.Slots.Add(new SlotConfig { Faction = Catalog.Playable[(i + 2 + seats) % Catalog.Playable.Length], Team = freeForAll || seats == 2 ? i : i / 2, Color = i, Difficulty = AIDifficulty.Normal });
                 Add(new NetGame(Wire.Open(), "test", "Host"), Wire.Host);
                 Host.Net.HostSetup(c);
                 for (int i = 1; i < people; i++) Join("Guest " + i);

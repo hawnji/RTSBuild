@@ -113,13 +113,14 @@ namespace RTS.Sim
         public void Update(Unit carrier)
         {
             var path = carrier.PathDef;
-            if (path == null || carrier.Disabled || !path.PassengersFire && !path.HealsPassengers) return;
+            bool fire = carrier.Def.FiringPorts || path != null && path.PassengersFire, heal = path != null && path.HealsPassengers;
+            if (carrier.Disabled || !fire && !heal) return;
             foreach (var id in carrier.Passengers)
             {
                 var u = _w.GetUnit(id);
                 if (u == null) continue;
-                if (path.HealsPassengers) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.06f * World.Dt);
-                if (path.PassengersFire) FireFromInside(u, carrier.Pos);
+                if (heal) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.06f * World.Dt);
+                if (fire) FireFromInside(u, carrier.Pos);
             }
         }
 
