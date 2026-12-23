@@ -363,7 +363,8 @@ namespace RTS.Client
                 if (b.Def.GarrisonSlots > 0)
                 {
                     var gr = new Rect(r.xMax - 200, r.y + 10, 192, 30);
-                    if (b.Owner == me.Id) { if (UIKit.Btn(gr, "Leave the building (" + b.Garrison.Count + "/" + b.Def.GarrisonSlots + ")", UIKit.ButtonSmall)) W.Orders.Evacuate(b.Id, me.Id); }
+                    if (b.FallTimer > 0) GUI.Label(gr, "<size=11><color=#ff8060>About to fall. Everybody is out.</color></size>", UIKit.LabelSmall);
+                    else if (b.Owner == me.Id) { if (UIKit.Btn(gr, "Leave the building (" + b.Garrison.Count + "/" + b.Def.GarrisonSlots + ")", UIKit.ButtonSmall)) W.Orders.Evacuate(b.Id, me.Id); }
                     else GUI.Label(gr, "<size=11>Room for " + b.Def.GarrisonSlots + " infantry. Select them and right-click it.</size>", UIKit.LabelSmall);
                 }
                 else if (b.Owner == me.Id)

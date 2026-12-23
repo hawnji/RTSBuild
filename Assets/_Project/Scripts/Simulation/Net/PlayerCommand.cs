@@ -264,7 +264,7 @@ namespace RTS.Sim
                 I(u.Rank); I(u.PathChoice); I(u.Salvage); I(u.CarrierId); I(u.Driven ? 1 : 0); I(u.DugIn ? 1 : 0);
                 foreach (var cd in u.ActiveCooldowns) F(cd);
             }
-            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); I(b.Garrison.Count); }
+            foreach (var b in w.Buildings) { I(b.Id); I(b.Owner); F(b.Hp); F(b.BuildUp); I(b.TargetId); I(b.Garrison.Count); F(b.FallTimer); }
             foreach (var s in w.Bridges.States) { F(s.Hp); I(s.Broken ? 1 : 0); }
             var field = w.Field.State;
             I(field.Wrecks.Count); F(field.StormLeft); F(field.NextStorm); I(field.Wave); F(field.NextWave);

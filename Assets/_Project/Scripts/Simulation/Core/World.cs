@@ -267,7 +267,7 @@ namespace RTS.Sim
             if (e is Building b)
             {
                 RemoveBuildingFootprint(b);
-                if (b.Garrison.Count > 0) Garrisons.Evacuate(b);
+                if (b.Garrison.Count > 0 || b.FallTimer > 0) Garrisons.Evacuate(b);
                 if (victimOwner != null) victimOwner.Stats.BuildingsLost++;
                 Service.Disband(b);
                 Emit(new SimEvent { Type = SimEventType.BuildingDestroyed, Player = e.Owner, EntityId = e.Id, Pos = b.Center, Text = b.DefId, Value = Math.Max(b.W, b.H) });
@@ -282,7 +282,7 @@ namespace RTS.Sim
                     for (int i = 0; i < n; i++)
                     {
                         var spot = FindFreeCellNear(b.Center, MoveClass.Foot, 3);
-                        if (spot.HasValue) { var s = SpawnUnit(inf, e.Owner, spot.Value.Center); s.Hp = s.MaxHp * 0.5f; victimOwner.Stats.UnitsBuilt--; }
+                        if (spot.HasValue) { var s = SpawnUnit(inf, e.Owner, spot.Value.Center + Rng.InsideCircle(0.25f)); s.Hp = s.MaxHp * 0.5f; victimOwner.Stats.UnitsBuilt--; }
                     }
                 }
                 // Rubble
@@ -310,7 +310,7 @@ namespace RTS.Sim
                     {
                         p.CarrierId = 0;
                         var spot = FindFreeCellNear(u.Pos, p.MoveClass, 3);
-                        p.Pos = spot.HasValue ? spot.Value.Center : u.Pos; p.PrevPos = p.Pos;
+                        p.Pos = (spot.HasValue ? spot.Value.Center : u.Pos) + Rng.InsideCircle(0.25f); p.PrevPos = p.Pos;
                         p.Hp *= 0.5f;
                     }
                     else Kill(p, killerId);

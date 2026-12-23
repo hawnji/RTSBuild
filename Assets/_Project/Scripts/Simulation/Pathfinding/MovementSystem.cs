@@ -211,8 +211,8 @@ namespace RTS.Sim
                 float dist = d.Length;
                 float min = u.Radius + o.Radius + 0.05f;
                 if (dist >= min) continue;
-                if (dist < 0.001f) { d = Vec2.FromAngle((u.Id % 16) * 0.39f); dist = 0.001f; }
-                float strength = (min - dist) / min;
+                if (dist < 0.001f) { d = Vec2.FromAngle((u.Id % 16) * 0.39f); dist = 1f; }   // on the very same spot: any direction, at normal strength
+                float strength = Math.Min(1f, (min - (u.Pos - o.Pos).Length) / min);
                 // Moving units push idle friendly units aside rather than stopping.
                 if (!o.Moving && _w.IsAlly(o.Owner, u.Owner) && o.Stance != Stance.HoldPosition && u.Moving)
                 {

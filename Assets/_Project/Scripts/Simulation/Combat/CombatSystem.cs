@@ -89,6 +89,7 @@ namespace RTS.Sim
         {
             if (target == null || target.Dead) return false;
             if (target is Unit tu && (tu.IsInside || tu.InHangar)) return false;
+            if (target is Building { FallTimer: > 0 }) return false;
             var layer = target.Layer;
             var mask = TargetMask(shooter);
             if ((mask & layer) != 0) return true;
@@ -613,7 +614,7 @@ namespace RTS.Sim
 
         public void Damage(Entity target, float baseDamage, WeaponDef wd, int sourceId, int owner, float mult)
         {
-            if (target.Dead || target.Invulnerable) return;
+            if (target.Dead || target.Invulnerable || target is Building { FallTimer: > 0 }) return;
             float dmg = baseDamage * mult * Catalog.Warhead(wd?.Warhead ?? "Super").Get(target.Armor);
             if (target is Unit u)
             {
@@ -642,6 +643,7 @@ namespace RTS.Sim
             target.Hp -= dmg;
             target.LastAttackerId = sourceId;
             target.LastDamagedTime = _w.Time;
+            if (target is Building shelter && _w.Garrisons.RunOut(shelter)) return;
             if (target.Hp <= 0) _w.Kill(target, sourceId);
         }
 
@@ -683,6 +685,12 @@ namespace RTS.Sim
                 var b = list[i];
                 if (b.Dead) continue;
                 if (b.EmpTimer > 0) b.EmpTimer -= World.Dt;
+                if (b.FallTimer > 0)
+                {
+                    b.FallTimer -= World.Dt;
+                    if (b.FallTimer <= 0) { b.FallTimer = World.Dt; _w.Kill(b, b.LastAttackerId); }
+                    continue;
+                }
                 if (b.Garrison.Count > 0) _w.Garrisons.Update(b);
                 if (b.Weapons.Count == 0 || !b.Operational) continue;
                 TickWeapons(b, World.Dt);

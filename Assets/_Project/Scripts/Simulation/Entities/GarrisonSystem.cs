@@ -14,7 +14,7 @@ namespace RTS.Sim
 
         public bool CanEnter(Building b, Unit u)
         {
-            if (b == null || b.Dead || b.Def.GarrisonSlots <= b.Garrison.Count || u.Def.Category != UnitCategory.Infantry) return false;
+            if (b == null || b.Dead || b.FallTimer > 0 || b.Def.GarrisonSlots <= b.Garrison.Count || u.Def.Category != UnitCategory.Infantry) return false;
             return b.Garrison.Count > 0 ? b.Owner == u.Owner : _w.GetPlayer(b.Owner)?.IsNeutral ?? false;
         }
 
@@ -30,15 +30,52 @@ namespace RTS.Sim
             _w.Emit(new SimEvent { Type = SimEventType.Garrisoned, Player = u.Owner, EntityId = b.Id, OtherId = u.Id, Pos = b.Center });
         }
 
+        /// <summary>At this share of its health the people inside run for it, and the building falls FallDelay seconds later.</summary>
+        public const float RunOutAt = 0.1f, FallDelay = 2f;
+
+        /// <summary>
+        /// After a hit: when the building is about to fall, everybody runs out first. Also holds for one big hit, which then
+        /// brings it down after the same delay. It keeps its owner until it falls, so that the attacker gets the credit.
+        /// </summary>
+        public bool RunOut(Building b)
+        {
+            if (b.Garrison.Count == 0 || b.Hp > b.MaxHp * RunOutAt) return false;
+            b.Hp = Math.Max(1f, b.Hp);
+            b.FallTimer = FallDelay;
+            int owner = b.Owner;
+            var men = b.Garrison.ToArray();
+            Evacuate(b);
+            b.Owner = owner;
+            foreach (var id in men)
+            {
+                var u = _w.GetUnit(id);
+                if (u == null) continue;
+                var away = u.Pos + (u.Pos - b.Center).Normalized * 2.5f;
+                if (_w.Passable((int)Math.Floor(away.X), (int)Math.Floor(away.Y), u.MoveClass, _w.TeamOf(u.Owner))) _w.Behavior.SetOrder(u, new Order(OrderType.Move, away), false);
+            }
+            return true;
+        }
+
         public void Evacuate(Building b, float health = 1f)
         {
+            // Everybody gets a side of the building of their own, starting at the door.
+            var door = new Vec2(b.Center.X, b.Origin.Y - 0.5f);
+            var exits = new List<Int2>();
+            for (int y = -1; y <= b.H; y++)
+                for (int x = -1; x <= b.W; x++)
+                    if (x < 0 || y < 0 || x == b.W || y == b.H) exits.Add(new Int2(b.Origin.X + x, b.Origin.Y + y));
+            int next = 0;
             foreach (var id in b.Garrison)
             {
                 var u = _w.GetUnit(id);
                 if (u == null) continue;
                 u.CarrierId = 0;
-                var cell = _w.FindFreeCellNear(new Vec2(b.Center.X, b.Origin.Y - 0.5f), u.MoveClass, 5, _w.TeamOf(u.Owner));
-                u.Pos = cell.HasValue ? cell.Value.Center : b.Center; u.PrevPos = u.Pos;
+                int team = _w.TeamOf(u.Owner);
+                Int2? cell = null;
+                for (int i = 0; i < exits.Count && !cell.HasValue; i++, next++)
+                    if (_w.Passable(exits[next % exits.Count].X, exits[next % exits.Count].Y, u.MoveClass, team)) cell = exits[next % exits.Count];
+                cell ??= _w.FindFreeCellNear(door, u.MoveClass, 5, team);
+                u.Pos = cell.HasValue ? cell.Value.Center + _w.Rng.InsideCircle(0.25f) : b.Center; u.PrevPos = u.Pos;
                 u.GuardPos = u.Pos; u.HasGuardPos = true;
                 u.Hp *= health;
             }

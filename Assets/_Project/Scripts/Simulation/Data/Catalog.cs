@@ -410,7 +410,7 @@ namespace RTS.Sim
             // Shelters: infantry fires out of them. All alike in strength, and nobody can repair them.
             foreach (var (id, name, w, h, text) in new[] { ("shelter_bunker", "Abandoned Bunker", 2, 2, "Concrete bunker with firing slits."), ("shelter_tower", "Old Watchtower", 1, 1, "Fortified lookout."), ("shelter_block", "Ruined Factory Hall", 3, 2, "Brick ruin with sandbagged windows.") })
             {
-                var s = B(id, name, F, R.Civilian, 0, 0, 1, w, h, 0, 0, text + " Send infantry inside to fire out of it. It cannot be repaired, and when it falls everyone has to get out."); s.Buildable = false; s.Capturable = false; s.Model = id;
+                var s = B(id, name, F, R.Civilian, 0, 0, 1, w, h, 0, 0, text + " Send infantry inside to fire out of it. It cannot be repaired. When it is about to fall, everyone runs out first."); s.Buildable = false; s.Capturable = false; s.Model = id;
             }
             // Civilians as units
             var civ = U("civ_militia", "Militia", F, UnitCategory.Infantry, Locomotor.Foot, 0, 0, 80, ArmorType.Infantry, 1.3f, 5f, R.Civilian, 0, "inf_rifle", "Local militia.", "civ_militia");

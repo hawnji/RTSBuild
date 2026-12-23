@@ -18,7 +18,7 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 ## What the spin-off adds
 
 * **Shelters** on every generated map: bunkers, towers and ruins that infantry can occupy and fire out of. All are equally strong,
-  nobody can repair them, and when one falls everyone gets out.
+  nobody can repair them, and everyone runs out two seconds before one falls.
 * **Bridges** that can be shot down and rebuilt by engineers; **air patrols**; structures that look as damaged as they are.
 * **Replays** of every skirmish, online and War Run battle, seen from any side.
 * **Airfields** with a runway for two aircraft each, which roll into the open hangar for repairs; drive-on **repair pads**;

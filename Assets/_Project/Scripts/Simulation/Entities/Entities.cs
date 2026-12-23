@@ -197,6 +197,7 @@ namespace RTS.Sim
         public float ProduceFlash;        // presentation hint: time since produced
         public float AcquireTimer;
         public int OriginalOwner;
+        [SinceSave(8)] public float FallTimer;   // everybody has run out; it comes down when this reaches zero
         public float IncomeTimer;
         public int UnloadingHarvester;
         public bool GateOpen;

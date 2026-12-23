@@ -107,7 +107,7 @@ Shader "RTS/VertexLit"
                     gloss *= 1 - soot * 0.9;
                     // A few glowing spots deep in the holes, never on the ground slab.
                     float4 coal = RtsNoise(buv * 5.3 + 0.19);
-                    ember = hole * smoothstep(0.6, 0.95, hurt) * step(0.12, i.opos.y) * smoothstep(0.62, 0.78, coal.b + 0.05 * sin(_Time.y * 5 + i.wpos.x * 3 + i.wpos.z * 4));
+                    ember = hole * smoothstep(0.6, 0.95, hurt) * step(0.12, i.opos.y) * smoothstep(0.7, 0.84, coal.b + 0.05 * sin(_Time.y * 5 + i.wpos.x * 3 + i.wpos.z * 4));
                 }
 
                 float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));

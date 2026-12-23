@@ -156,7 +156,7 @@ namespace RTS.Sim
     [Serializable]
     public class WorldSnapshot
     {
-        public const int CurrentVersion = 7, OldestVersion = 3;
+        public const int CurrentVersion = 8, OldestVersion = 3;
         public int Version = CurrentVersion;
         public string Label;
         public string SavedAt;

@@ -87,7 +87,9 @@ namespace RTS.Client
         {
             try
             {
-                File.WriteAllBytes(Path.Combine(Dir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + Ext), r.Write());
+                string name = Path.Combine(Dir, DateTime.Now.ToString("yyyyMMdd_HHmmss")), file = name + Ext;
+                for (int n = 2; File.Exists(file); n++) file = name + "_" + n + Ext;
+                File.WriteAllBytes(file, r.Write());
                 var all = new List<string>(Directory.GetFiles(Dir, "*" + Ext));
                 all.Sort(string.CompareOrdinal);
                 for (int i = 0; i < all.Count - Keep; i++) File.Delete(all[i]);

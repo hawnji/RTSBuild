@@ -51,6 +51,33 @@ namespace RTS.Headless
                     bool stays = b.Hp <= hp;
                     w.Kill(b, 0); Steps(w, 2);
                     Check(d.Health == Catalog.ShelterHealth && full && fired && stays && squad.All(s => !s.Dead && !s.IsInside && s.Hp >= s.MaxHp), $"{d.Id}: {d.GarrisonSlots} get in, fire out, nobody repairs it, all get out when it falls ({full} {fired} {stays})");
+                    // They stand next to the ruin with room between them, and nobody is thrown away.
+                    Steps(w, 30);
+                    float apart = squad.Min(p => squad.Where(q => q != p).Min(q => Vec2.Distance(p.Pos, q.Pos))), far = squad.Max(p => Vec2.Distance(p.Pos, b.Center));
+                    Check(apart > 0.25f && far < 5f, $"{d.Id}: they come out side by side (closest {apart:0.00} apart, farthest {far:0.0} away)");
+                    // Even from the very same spot.
+                    foreach (var p in squad) { p.Pos = p.PrevPos = squad[0].Pos; }
+                    var start = squad[0].Pos; Steps(w, 45);
+                    apart = squad.Min(p => squad.Where(q => q != p).Min(q => Vec2.Distance(p.Pos, q.Pos))); far = squad.Max(p => Vec2.Distance(p.Pos, start));
+                    Check(apart > 0.1f && far < 5f, $"{d.Id}: soldiers on one spot part without being thrown (closest {apart:0.00}, farthest {far:0.0})");
+                }
+                // They leave before it falls: at a tenth of its health, and also when a single hit would have destroyed it.
+                foreach (float hit in new[] { 0.92f, 50f })
+                {
+                    var w = Arena(); var d = Catalog.Building("shelter_bunker");
+                    var b = w.SpawnBuilding(d.Id, w.Players.First(q => q.IsNeutral).Id, new Int2(46, 46)); int home = b.Owner;
+                    var squad = Enumerable.Range(0, 5).Select(i => Put(w, "ca_rifleman", 0, 42 + i * 0.7f, 43)).ToList();
+                    w.Orders.Garrison(squad.Select(s => s.Id), 0, b.Id); Until(w, 15, () => b.Garrison.Count == 5);
+                    var foe = Put(w, "id_ravager", 1, 60, 60); foe.Weapons.Clear();
+                    float need = b.MaxHp * hit / Catalog.Warhead("Super").Get(b.Armor);
+                    w.Combat.Damage(b, need, null, foe.Id, 1, 1f);
+                    bool outFirst = !b.Dead && squad.All(s => !s.Dead && !s.IsInside), refused = !w.Garrisons.CanEnter(b, squad[0]);
+                    var copy = SaveGame.Restore(SaveGame.Deserialize(SaveGame.Serialize(SaveGame.Capture(w, 0, new SkirmishConfig { MapId = w.Map.Id, Slots = SkirmishConfig.Default1v1().Slots }, AIDifficulty.Normal)))); Steps(copy, 45);
+                    Steps(w, 15); bool stands = !b.Dead; w.Combat.Damage(b, need, null, foe.Id, 1, 1f); stands &= !b.Dead;
+                    float near = squad.Min(s => Vec2.Distance(s.Pos, b.Center));
+                    Steps(w, 20); bool fell = b.Dead && squad.All(s => !s.Dead && s.Hp >= s.MaxHp);
+                    bool saved = copy.Buildings.All(x => x.Id != b.Id || x.Dead);
+                    Check(outFirst && refused && stands && fell && saved && b.Owner == home && w.GetPlayer(1).Stats.BuildingsKilled == 1, $"a hit of {hit * 100:0}%: they run out first, the bunker falls two seconds later ({outFirst} {refused} {stands} {fell} {saved}, nearest {near:0.0} away)");
                 }
                 int maps = 0, few = 0, total = 0;
                 for (int i = 0; i < 60; i++)

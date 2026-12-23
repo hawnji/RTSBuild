@@ -291,7 +291,7 @@ namespace RTS.Client
                         bool free = true;
                         for (int x = -2; x < d.Width + 2 && free; x++)
                             for (int y = -2; y < d.Height + 2 && free; y++)
-                                free = w.Map.PassableStatic(at.X + x, at.Y + y, MoveClass.Vehicle) && w.BuildingAtCell(at.X + x, at.Y + y) == null;
+                                free = w.Map.PassableStatic(at.X + x, at.Y + y, MoveClass.Vehicle) && !w.Map.HasOre(at.X + x, at.Y + y) && w.BuildingAtCell(at.X + x, at.Y + y) == null;
                         if (free) { w.SpawnBuilding(kind, nobody, at); placed = true; }
                     }
             }
@@ -311,8 +311,10 @@ namespace RTS.Client
                 if (!foe.Dead) w.Kill(foe, 0);
                 b.Hp = b.MaxHp * 0.2f;
                 yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_battered");
-                w.Kill(b, 0);
+                w.Combat.Damage(b, 99999f, null, 0, 1, 1f);
                 s.Controller.Selection.Clear(); s.Controller.Selection.AddRange(ids);
+                yield return new WaitForSecondsRealtime(1.2f);
+                yield return Shot("front_a_" + b.DefId + "_running_out");
                 yield return new WaitForSecondsRealtime(5f);
                 yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_all_out");
             }
