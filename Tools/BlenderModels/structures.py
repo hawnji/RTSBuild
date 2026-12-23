@@ -359,63 +359,133 @@ def repair_depot(P, info):
     W = H = 3.0
     foundation(P, W, H)
     b = 0.08
-    # service pad with corner posts
+    # The game drives vehicles across this pad (ServiceSystem): the front and both sides stay clear, the workshop is at the back.
     cyl(0.9, 0.05, (0, 0, b + 0.025), P.concrete_dk, seg=8, name="service_pad")
     for k in range(8):
-        a = k * math.tau / 8
+        a = k * math.tau / 8 + math.tau / 16
         box((0.2, 0.04, 0.006), (math.cos(a) * 0.75, math.sin(a) * 0.75, b + 0.053), P.yellow, bevel=0, rot=(0, 0, math.degrees(a) + 90),
             name="pad_mark")
-    for x, y in ((-1.1, -1.1), (1.1, -1.1), (-1.1, 1.1), (1.1, 1.1)):
+    # lanes with arrows and a ramp on the three open sides
+    for ang in (-90, 0, 180):
+        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        box((0.16, 1.0, 0.05), (c * 1.45, s * 1.45, b - 0.025), P.metal_dk, bevel=0.012, rot=(0, 0, ang), name="ramp")
+        for side in (-0.45, 0.45):
+            box((0.5, 0.03, 0.006), (c * 1.18 - s * side, s * 1.18 + c * side, b + 0.004), P.white, bevel=0, rot=(0, 0, ang), name="lane")
+        for k in (1.08, 1.24):
+            for t in (-1, 1):
+                box((0.16, 0.035, 0.006), (c * k - s * t * 0.05, s * k + c * t * 0.05, b + 0.004), P.yellow, bevel=0, rot=(0, 0, ang + t * 40), name="arrow")
+    for x, y in ((-1.2, -1.2), (1.2, -1.2), (-1.2, 1.15), (1.2, 1.15)):
         box((0.12, 0.12, 0.7), (x, y, b + 0.35), P.hull_dk if P.ca else P.concrete, bevel=0.012, name="post")
         lamp(P, info, x, y, b + 0.73, rate=1.2, phase=(x + y) * 0.1, colour=(0.3, 1.0, 0.4))
-    t = block(P, 0, 1.2, b, 1.6, 0.4, 0.4, m=P.hull if P.ca else P.concrete_dk)
-    team_stripe(P, 0, 1.0, b + 0.3, 1.2, 0.02)
-    # overhead service arm on Extra (the game spins it while repairing)
-    info.pivots["Extra"] = (0, 0, 0.75)
+    block(P, 0, 1.22, b, 1.6, 0.38, 0.4, m=P.hull if P.ca else P.concrete_dk)
+    team_stripe(P, 0, 1.02, b + 0.3, 1.2, 0.02)
+    # overhead service arm on Extra (the game spins it while a vehicle is on the pad), high enough for a heavy tank
+    z = 1.25
+    info.pivots["Extra"] = (0, 0, z)
     info.extra_spins = True
-    cyl(0.06, 0.66, (0, 1.2, b + 0.33 + 0.4), P.metal_dk, seg=10, name="arm_column")
-    cyl(0.1, 0.08, (0, 0, 0.78), P.metal, part="Extra", seg=14, name="arm_hub")
+    cyl(0.06, z - b, (0, 1.2, b + (z - b) / 2), P.metal_dk, seg=10, name="arm_column")
+    box((0.08, 1.25, 0.06), (0, 0.6, z + 0.07), P.metal_dk, bevel=0.008, name="arm_boom")
+    cyl(0.1, 0.08, (0, 0, z), P.metal, part="Extra", seg=14, name="arm_hub")
     for s in (-1, 1):
-        box((0.06, 0.8, 0.05), (0, s * 0.4, 0.78), P.yellow, part="Extra", bevel=0.006, name="arm")
-        cyl(0.04, 0.18, (0, s * 0.78, 0.68), P.metal_dk, part="Extra", seg=10, name="tool_head")
-        sphere(0.025, (0, s * 0.78, 0.58), mat_glow(P, (0.4, 0.9, 1.0)), part="Extra", seg=8, rings=6, name="welder")
-    info.height = 1.0
+        box((0.06, 0.62, 0.05), (0, s * 0.31, z), P.yellow, part="Extra", bevel=0.006, name="arm")
+        cyl(0.04, 0.2, (0, s * 0.6, z - 0.1), P.metal_dk, part="Extra", seg=10, name="tool_head")
+        sphere(0.025, (0, s * 0.6, z - 0.21), mat_glow(P, (0.4, 0.9, 1.0)), part="Extra", seg=8, rings=6, name="welder")
+    info.height = 1.32
 
 
-@model("Hangar", footprint=(3, 2))
+@model("Hangar", footprint=(5, 4))
 def hangar(P, info):
-    airfield(P, info, 3.0, 2.0, False)
+    airfield(P, info, False)
 
 
-@model("AdvancedHangar", footprint=(3, 3))
+@model("AdvancedHangar", footprint=(5, 4))
 def adv_hangar(P, info):
-    airfield(P, info, 3.0, 3.0, True)
+    airfield(P, info, True)
 
 
-def airfield(P, info, W, H, adv):
-    foundation(P, W, H)
+def airfield(P, info, adv):
+    """Runway with two parking spots along the front, hangar and tower behind it. The positions have to match
+    ServiceSystem: aircraft stand at (1.0, 0.55) and (2.75, 1.4) and roll into the hangar at x = 1.5, all from the
+    front left corner."""
+    W, H = 5.0, 4.0
     b = 0.08
-    # arched hangar on the left, landing pads on the right
-    hx = -W * 0.22
-    arch = [(0.55 * math.cos(math.pi * k / 16), 0.42 * math.sin(math.pi * k / 16)) for k in range(17)]
-    poly_prism(arch, H * 0.8, loc=(hx, 0.0, b), material=P.hull if P.ca else P.hull_dk, axis="Y", bevel=0.008, seg=1, name="hangar", smooth=True)
-    box((0.9, 0.03, 0.3), (hx, -H * 0.4 - 0.01, b + 0.15), P.dark, bevel=0.006, name="hangar_mouth")
-    team_stripe(P, hx, 0.0, b + 0.42, 0.08, H * 0.7)
-    pads = 2 if not adv else 4
-    for i in range(pads):
-        px = W * 0.25 if pads == 2 else W * (0.12 + 0.26 * (i % 2))
-        py = (-H * 0.22 + H * 0.44 * (i // 2 if pads == 4 else i)) if pads == 4 else (-H * 0.22 + H * 0.44 * i)
-        helipad(P, px, py, b, 0.32)
-        lamp(P, info, px + 0.3, py - 0.3, b + 0.03, rate=0.9, phase=i * 0.25, colour=(0.3, 0.9, 0.3))
-    # control mast with spinning beacon
-    mx, my = -W * 0.45, H * 0.38
-    cyl(0.03, 0.8, (mx, my, b + 0.4), P.metal, seg=8, name="mast")
-    beacon = info.animate(SPIN, 240, (mx, my, b + 0.82))
-    box((0.12, 0.03, 0.04), (mx, my, b + 0.82), mat_glow(P, (1.0, 0.9, 0.4)), part=beacon, bevel=0.004, name="beacon")
+    X, Y = (lambda x: x - W / 2), (lambda y: y - H / 2)
+    box((W * 0.985, H * 0.985, b), (0, 0, b / 2), P.concrete, bevel=0.02, name="foundation")
+    box((W * 0.998, H * 0.998, b * 0.45), (0, 0, b * 0.225), P.concrete_dk, bevel=0.015, name="footing")
+    # ---- runway
+    asphalt = mat("asphalt", (0.17, 0.175, 0.185) if P.ca else (0.19, 0.18, 0.165), 0.95)
+    box((W * 0.97, 1.86, 0.012), (0, Y(1.0), b + 0.004), asphalt, bevel=0.003, name="runway")
+    top = b + 0.0125
+    for y in (0.12, 1.88):
+        box((W * 0.94, 0.03, 0.004), (0, Y(y), top), P.white, bevel=0, name="edge_line")
+    for k in range(8):
+        box((0.28, 0.035, 0.004), (X(0.62 + k * 0.54), Y(0.98), top), P.white, bevel=0, name="centre_line")
+    for x in (0.2, 4.8):
+        for k in range(8):
+            y = 0.27 + k * 0.2 + (0.05 if k > 3 else 0)
+            box((0.22, 0.08, 0.004), (X(x), Y(y), top), P.white, bevel=0, name="threshold")
+    for x, y in ((1.0, 0.55), (2.75, 1.4)):
+        # parking box: a yellow T for the nose wheel and corner marks
+        box((0.5, 0.03, 0.005), (X(x), Y(y), top + 0.001), P.yellow, bevel=0, name="spot")
+        box((0.03, 0.3, 0.005), (X(x) + 0.25, Y(y), top + 0.001), P.yellow, bevel=0, name="spot")
+    for k in range(7):
+        for y in (0.06, 1.94):
+            lamp(P, info, X(0.35 + k * 0.717), Y(y), b + 0.02, rate=0.8, phase=k / 7.0, colour=(1.0, 0.85, 0.45) if y > 1 else (0.4, 0.8, 1.0))
+    # taxiway to the hangar
+    box((0.03, 0.42, 0.004), (X(1.5), Y(2.0), top), P.yellow, bevel=0, name="taxi_line")
+    # ---- hangar: an open arched shed, so that aircraft really go inside
+    hx, y0, y1 = X(1.5), 2.2, 3.86
+    r, zs = 1.12, 0.74                      # half width and height of the arch
+    m = P.hull if P.ca else P.hull_dk
+    n = 20
+    outer = [(r * math.cos(math.pi * k / n), zs * math.sin(math.pi * k / n) ** 0.8 if 0 < k < n else 0.0) for k in range(n + 1)]
+    inner = [(x * 0.94, z * 0.93) for x, z in reversed(outer)]
+    depth = y1 - y0
+    poly_prism(outer + inner, depth, loc=(hx, Y((y0 + y1) / 2), b), material=m, axis="Y", bevel=0, name="hangar", smooth=True)
+    poly_prism([(x * 0.93, z * 0.93) for x, z in outer], 0.04, loc=(hx, Y(y1 - 0.05), b), material=P.hull_dk, axis="Y", bevel=0, name="back_wall")
+    box((r * 1.85, depth, 0.01), (hx, Y((y0 + y1) / 2), b + 0.005), P.dark, bevel=0, name="hangar_floor")
+    for k in range(5):                      # ribs over the roof
+        yy = y0 + 0.04 + k * (depth - 0.08) / 4
+        rib = [(x * 1.02, z * 1.025) for x, z in outer] + [(x * 1.06, z * 1.07) for x, z in inner]
+        poly_prism(rib, 0.05, loc=(hx, Y(yy), b), material=P.hull_dk if P.ca else P.hull, axis="Y", bevel=0, name="rib")
+    team_stripe(P, hx, Y((y0 + y1) / 2), b + zs * 1.0, 0.16, depth * 0.86)
+    for s in (-1, 1):                       # sliding doors pushed aside, hazard edges and floodlights
+        box((0.17, 0.035, 0.36), (hx + s * (r - 0.02), Y(y0) - 0.03, b + 0.18), P.metal, bevel=0.005, name="door_leaf")
+        box((0.03, 0.045, 0.36), (hx + s * (r - 0.115), Y(y0) - 0.03, b + 0.18), P.yellow, bevel=0.004, name="hazard")
+        box((0.09, 0.05, 0.03), (hx + s * 0.45, Y(y0) - 0.03, b + zs * 0.93), P.light, bevel=0.004, name="floodlight")
+        box((0.03, depth * 0.8, 0.02), (hx + s * 0.55, Y((y0 + y1) / 2), b + zs * 0.76), P.light, bevel=0.003, name="ceiling_light")
+    # ---- tower block on the right
+    t = block(P, X(3.75), Y(3.2), b, 1.3, 0.95, 0.34, m=P.hull if P.ca else P.concrete_dk)
+    window_row(P, X(3.25), X(4.25), Y(3.2) - 0.48, b + 0.2, 5)
+    door(P, X(3.75), Y(3.2) - 0.48, b, 0.16, 0.2)
+    tx, ty = X(3.4), Y(3.35)
+    hull(octo(0.3, 0.3, 0.07), octo(0.24, 0.24, 0.06), t, t + 0.55, loc=(tx, ty, 0), material=P.concrete if P.ca else P.hull, name="tower")
+    hull(octo(0.36, 0.36, 0.09), octo(0.46, 0.46, 0.12), t + 0.55, t + 0.74, loc=(tx, ty, 0), material=P.glass, name="tower_cab")
+    hull(octo(0.52, 0.52, 0.13), octo(0.44, 0.44, 0.11), t + 0.74, t + 0.79, loc=(tx, ty, 0), material=P.hull_dk, name="tower_roof")
+    box((0.3, 0.3, 0.012), (tx, ty, t + 0.796), P.team, bevel=0.003, name="tower_team")
+    beacon = info.animate(SPIN, 240, (tx, ty, t + 0.84))
+    box((0.13, 0.03, 0.045), (tx, ty, t + 0.84), mat_glow(P, (1.0, 0.9, 0.4)), part=beacon, bevel=0.004, name="beacon")
+    antenna(P, X(4.2), Y(3.45), t, 0.45, part="Body")
+    # fuel tanks, a bowser and a windsock
+    for k in range(2):
+        tank(P, X(4.72), Y(3.55 - k * 0.36), b, 0.13, 0.3)
+    box((0.34, 0.15, 0.05), (X(3.95), Y(2.32), b + 0.06), P.metal_dk, bevel=0.008, name="bowser_bed")
+    cyl(0.075, 0.24, (X(4.0), Y(2.32), b + 0.15), P.yellow, axis="X", seg=12, name="bowser_tank")
+    box((0.09, 0.14, 0.12), (X(3.8), Y(2.32), b + 0.13), P.hull, bevel=0.014, name="bowser_cab")
+    cyl(0.012, 0.5, (X(4.8), Y(2.25), b + 0.25), P.metal, seg=8, name="sock_mast")
+    sock = info.animate(WAVE, 12, (X(4.8), Y(2.25), b + 0.48))
+    cyl(0.045, 0.26, (X(4.8) + 0.14, Y(2.25), b + 0.48), mat("windsock", (0.95, 0.4, 0.1), 0.7), axis="X", part=sock, seg=10, r2=0.022, bevel=0, name="windsock")
     if adv:
-        dish(P, -W * 0.05, H * 0.35, b + 0.5, 0.18)
-        cyl(0.03, 0.4, (-W * 0.05, H * 0.35, b + 0.2), P.metal_dk, seg=8, name="dish_post")
-    info.height = 1.0
+        # strategic command: a big dish, a second operations block and munitions
+        cyl(0.03, 0.3, (X(4.15), Y(3.0), t + 0.1), P.metal_dk, seg=8, name="dish_post")
+        sat = info.animate(SPIN, 25, (X(4.15), Y(3.0), t + 0.3))
+        dish(P, X(4.15), Y(3.0), t + 0.33, 0.24, part=sat)
+        block(P, X(3.55), Y(3.72), b, 1.1, 0.3, 0.5, m=P.hull_dk)
+        for k in range(4):
+            cyl(0.03, 0.26, (X(3.0) + (k % 2) * 0.08, Y(2.35) + (k // 2) * 0.09, b + 0.04), P.accent, axis="Y", seg=8, name="munition")
+        for s in (-1, 1):
+            lamp(P, info, hx + s * 0.95, Y(y0) - 0.05, b + 0.62, rate=1.0, phase=0.25 + s * 0.25)
+    info.height = 1.3
 
 
 @model("Shipyard", footprint=(3, 3))

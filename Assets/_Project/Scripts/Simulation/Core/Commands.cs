@@ -219,7 +219,7 @@ namespace RTS.Sim
         public void RepairAtDepot(IEnumerable<int> ids, int player, int depotId)
         {
             foreach (var u in Owned(ids, player))
-                if (u.Def.Category == UnitCategory.Vehicle) _w.Behavior.SetOrder(u, new Order(OrderType.RepairAtDepot, Vec2.Zero, depotId), false);
+                if (u.Def.Category == UnitCategory.Vehicle && u.Hp < u.MaxHp) _w.Behavior.SetOrder(u, new Order(OrderType.RepairAtDepot, Vec2.Zero, depotId), false);
         }
 
         public void ReturnToBase(IEnumerable<int> ids, int player)
@@ -276,7 +276,7 @@ namespace RTS.Sim
         {
             foreach (var o in _w.UnitsOf(player)) if (o.Driven) Release(o);
             var u = _w.GetUnit(unitId);
-            if (!on || u == null || u.Owner != player || !CanDrive(u)) return !on;
+            if (!on || !_w.Settings.DirectControl || u == null || u.Owner != player || !CanDrive(u)) return !on;
             _w.Behavior.SetOrder(u, new Order(OrderType.Stop, u.Pos), false);
             u.Driven = true; u.TargetId = 0;
             u.DriveForward = 0; u.DriveSide = 0; u.DriveFire = false;

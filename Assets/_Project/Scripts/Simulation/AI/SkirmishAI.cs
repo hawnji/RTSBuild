@@ -263,6 +263,9 @@ namespace RTS.Sim
             if (Count(BuildingRole.Factory) < Profile.MaxProducers && me.Credits > 3000 && CanBuild(Def(BuildingRole.Factory))) return Def(BuildingRole.Factory);
             if (Count(BuildingRole.Barracks) < Math.Min(2, Profile.MaxProducers) && me.Credits > 2500 && CanBuild(Def(BuildingRole.Barracks))) return Def(BuildingRole.Barracks);
             if (Profile.UsesAir && Count(BuildingRole.AdvancedHangar) == 0 && CanBuild(Def(BuildingRole.AdvancedHangar)) && minutes > 13) return Def(BuildingRole.AdvancedHangar);
+            // Two aircraft fit on an airfield: more of them for a player who can afford an air force.
+            if (Profile.UsesAir && me.Credits > 3500 && minutes > 10 && Count(BuildingRole.Hangar) < 1 + (int)Profile.Build && AircraftCount() >= MaxAircraft() && MaxAircraft() < 4 + (int)Profile.Build * 2
+                && CanBuild(Def(BuildingRole.Hangar))) return Def(BuildingRole.Hangar);
             if (Count(BuildingRole.ResearchLab) == 0 && CanBuild(Def(BuildingRole.ResearchLab)) && minutes > 12) return Def(BuildingRole.ResearchLab);
             if (Profile.UsesNaval && NavalMap() && Count(BuildingRole.AdvancedShipyard) == 0 && CanBuild(Def(BuildingRole.AdvancedShipyard)) && minutes > 14) return Def(BuildingRole.AdvancedShipyard);
             if (Profile.UsesSuperweapons && Count(BuildingRole.Superweapon) == 0 && CanBuild(Def(BuildingRole.Superweapon)) && minutes > 15) return Def(BuildingRole.Superweapon);
@@ -920,6 +923,8 @@ namespace RTS.Sim
             {
                 if (a.Def.Ammo > 0 && a.Ammo <= 0) continue;
                 if (a.CurrentOrder.Type != OrderType.None) continue;
+                if (a.ServiceStep != ServiceSystem.None || (a.AState == AirState.Docked && a.HpRatio < 0.9f)) continue;     // under repair
+                if (a.AState == AirState.Flying && a.PadBuildingId != 0 && a.HpRatio < 0.5f) { _w.Commands.ReturnToBase(new[] { a.Id }, PlayerId); continue; }
                 var mask = _w.Combat.TargetMask(a);
                 if (enemyAir != null && (mask & TargetLayer.Air) != 0) { _w.Commands.Attack(new[] { a.Id }, PlayerId, enemyAir.Id); continue; }
                 if (_attackActive && (mask & TargetLayer.Ground) != 0 && (a.Ammo >= a.Def.Ammo || a.Def.Ammo == 0))
@@ -930,6 +935,8 @@ namespace RTS.Sim
                     if (real != null) _w.Commands.Attack(new[] { a.Id }, PlayerId, real.Id);
                     else _w.Commands.AttackMove(new[] { a.Id }, PlayerId, _attackTarget);
                 }
+                // Nothing to do: wait at home with full racks instead of over the battlefield.
+                else if (a.AState == AirState.Flying && a.PadBuildingId != 0) _w.Commands.ReturnToBase(new[] { a.Id }, PlayerId);
             }
         }
 

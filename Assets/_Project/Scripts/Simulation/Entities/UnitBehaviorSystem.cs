@@ -69,13 +69,14 @@ namespace RTS.Sim
             u.CurrentOrder = o;
             u.TargetId = 0;
             u.ChaseTimer = 0;
+            if (u.IsAir && u.AState == AirState.Landing && o.Type != OrderType.Rearm) u.AState = AirState.Flying;     // breaks off the landing
             if (u.Def.Has(UnitAbility.Harvester) && o.Type != OrderType.Harvest && o.Type != OrderType.None && o.Type != OrderType.ReturnCargo)
                 u.HState = HarvestState.Idle;
             switch (o.Type)
             {
                 case OrderType.Move:
                 case OrderType.AttackMove:
-                    if (u.IsAir && u.AState == AirState.Docked) { _w.ReleasePad(u); u.AState = AirState.TakingOff; }
+                    if (ReadyOnRunway(u)) u.AState = AirState.TakingOff;
                     _w.Movement.RequestMove(u, o.Pos);
                     u.HasGuardPos = false;
                     break;
@@ -102,10 +103,13 @@ namespace RTS.Sim
                     break;
                 case OrderType.Attack:
                     u.TargetId = o.TargetId;
-                    if (u.IsAir && u.AState == AirState.Docked) { _w.ReleasePad(u); u.AState = AirState.TakingOff; }
+                    if (ReadyOnRunway(u) && (u.Def.Ammo == 0 || u.Ammo > 0)) u.AState = AirState.TakingOff;
                     break;
             }
         }
+
+        /// <summary>Parked, not in the hangar, and allowed to fly: an order can send it off at once.</summary>
+        bool ReadyOnRunway(Unit u) => u.IsAir && u.AState == AirState.Docked && u.ServiceStep == ServiceSystem.None && !_w.Field.Storm;
 
         void Complete(Unit u)
         {
@@ -158,6 +162,7 @@ namespace RTS.Sim
 
         void Idle(Unit u)
         {
+            if (u.Def.Has(UnitAbility.CaptureRepair) && LookForRepairs(u)) return;
             if (u.Def.Has(UnitAbility.Harvester)) { _w.Economy.UpdateHarvester(u); if (!u.IsArmed) return; }
             if (!u.IsArmed || u.Stance == Stance.HoldFire) return;
             var target = _w.Get(u.TargetId);
@@ -364,7 +369,7 @@ namespace RTS.Sim
         {
             var b = _w.GetBuilding(buildingId);
             if (!_w.Garrisons.CanEnter(b, u)) { _w.Movement.Stop(u); Complete(u); return; }
-            if (b.DistanceTo(u.Pos) <= 0.9f) { _w.Garrisons.Enter(b, u); return; }
+            if (b.DistanceTo(u.Pos) <= ArmsReach) { _w.Garrisons.Enter(b, u); return; }
             if (!u.Moving || (_w.Tick + u.Id) % 30 == 0) _w.Movement.RequestMove(u, NearestPointOn(b, u.Pos));
         }
 
@@ -439,22 +444,41 @@ namespace RTS.Sim
             if (u.Passengers.Count == 0 || unloaded == 0) Complete(u);
         }
 
+        /// <summary>How far from a wall an engineer can work. Has to cover someone standing diagonally off a corner.</summary>
+        const float ArmsReach = 1.35f;
+
+        /// <summary>An idle engineer of a person starts on damaged friendly structures nearby by itself, unless told to hold position.</summary>
+        bool LookForRepairs(Unit u)
+        {
+            if (u.Moving || u.Stance == Stance.HoldPosition || (_w.Tick + u.Id) % 15 != 0 || (_w.GetPlayer(u.Owner)?.IsAI ?? true)) return false;
+            Building best = null; float bd = 7f;
+            foreach (var b in _w.Buildings)
+            {
+                if (b.Dead || b.Selling || b.BuildUp < 1f || b.Hp >= b.MaxHp || !_w.IsAlly(b.Owner, u.Owner)) continue;
+                float d = b.DistanceTo(u.Pos);
+                if (d < bd) { bd = d; best = b; }
+            }
+            if (best == null) return false;
+            Begin(u, new Order(OrderType.Capture, best.Center, best.Id));
+            return true;
+        }
+
         void Capture(Unit u, int buildingId)
         {
             var b = _w.GetBuilding(buildingId);
             if (b == null || !u.Def.Has(UnitAbility.CaptureRepair)) { Complete(u); return; }
-            if (b.DistanceTo(u.Pos) <= 0.9f)
+            if (_w.IsAlly(b.Owner, u.Owner) && b.Hp >= b.MaxHp) { if (u.Moving) _w.Movement.Stop(u); Complete(u); return; }
+            if (b.DistanceTo(u.Pos) <= ArmsReach)
             {
                 var me = _w.GetPlayer(u.Owner);
                 if (_w.IsAlly(b.Owner, u.Owner))
                 {
-                    if (b.Hp < b.MaxHp)
-                    {
-                        b.Hp = b.MaxHp;
-                        _w.Emit(new SimEvent { Type = SimEventType.Repairing, Player = u.Owner, EntityId = b.Id, Pos = b.Center });
-                        u.Dead = true;
-                    }
-                    Complete(u);
+                    // Stands beside it and works until it is whole. Engineers survive this; only captures use them up.
+                    if (u.Moving) _w.Movement.Stop(u);
+                    var at = new Vec2(SMath.Clamp(u.Pos.X, b.Origin.X, b.Origin.X + b.W), SMath.Clamp(u.Pos.Y, b.Origin.Y, b.Origin.Y + b.H));
+                    if (at != u.Pos) u.Facing = SMath.RotateTowards(u.Facing, (at - u.Pos).Angle, u.Def.TurnRate * World.Dt);
+                    b.Hp = Math.Min(b.MaxHp, b.Hp + Math.Max(25f, b.MaxHp * 0.035f) * World.Dt);
+                    if ((_w.Tick + u.Id) % 6 == 0) _w.Emit(new SimEvent { Type = SimEventType.Repairing, Player = u.Owner, EntityId = b.Id, Pos = at });
                     return;
                 }
                 bool neutral = _w.GetPlayer(b.Owner)?.IsNeutral ?? true;
@@ -479,14 +503,17 @@ namespace RTS.Sim
         void RepairAtDepot(Unit u, int depotId)
         {
             var d = _w.GetBuilding(depotId);
-            if (d == null || !_w.IsAlly(d.Owner, u.Owner)) { Complete(u); return; }
-            if (Vec2.Distance(u.Pos, d.Center) < 1.4f)
-            {
-                _w.Movement.Stop(u);
-                if (u.Hp >= u.MaxHp) Complete(u);
-                return; // depot heals units on its pad (EconomySystem)
-            }
-            if (!u.Moving) _w.Movement.RequestMove(u, d.Center);
+            if (!_w.Service.VisitDepot(u, d)) return;
+            if (u.Moving) _w.Movement.Stop(u);
+            Complete(u);
+            if (u.CurrentOrder.Type != OrderType.None || d == null) return;
+            if (u.Def.Has(UnitAbility.Harvester)) { u.HState = HarvestState.Seeking; return; }
+            // Make room for the next one.
+            if (d.DistanceTo(u.Pos) > 1.5f) return;
+            var spot = _w.FindFreeCellNear(u.Pos + (u.Pos - d.Center).Normalized * 3f, u.MoveClass, 4, _w.TeamOf(u.Owner));
+            if (!spot.HasValue) return;
+            u.GuardPos = spot.Value.Center;
+            _w.Movement.RequestMove(u, u.GuardPos);
         }
 
         // ------------------------------------------------------------------ Aircraft
@@ -497,10 +524,13 @@ namespace RTS.Sim
             if (u.AState == AirState.Docked)
             {
                 Rearm(u);
+                bool sortie = o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard;
+                bool go = !_w.Field.Storm && sortie && (!needsAmmo || o.Type == OrderType.Move);
+                if (_w.Service.ServiceAircraft(u, go)) return;
                 if (_w.Field.Storm) return;     // nothing takes off in a storm
                 if (o.Type == OrderType.Move || o.Type == OrderType.Attack || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol || o.Type == OrderType.Guard)
                 {
-                    if (!needsAmmo || o.Type == OrderType.Move) { _w.ReleasePad(u); u.AState = AirState.TakingOff; if (o.Type == OrderType.Move || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol) _w.Movement.RequestMove(u, o.Pos); }
+                    if (!needsAmmo || o.Type == OrderType.Move) { u.AState = AirState.TakingOff; if (o.Type == OrderType.Move || o.Type == OrderType.AttackMove || o.Type == OrderType.Patrol) _w.Movement.RequestMove(u, o.Pos); }
                 }
                 else if (o.Type != OrderType.None && o.Type != OrderType.Rearm) Complete(u);
                 return;
@@ -604,7 +634,7 @@ namespace RTS.Sim
 
         bool HasPadAvailable(Unit u)
         {
-            if (u.PadBuildingId != 0 && _w.GetBuilding(u.PadBuildingId) != null) return true;
+            if (u.PadBuildingId != 0 && _w.GetBuilding(u.PadBuildingId)?.Owner == u.Owner) return true;
             return FindPad(u, out _, out _);
         }
 
@@ -615,29 +645,18 @@ namespace RTS.Sim
             foreach (var b in _w.Buildings)
             {
                 if (b.Dead || b.Owner != u.Owner || b.Pads.Length == 0 || b.BuildUp < 1) continue;
-                for (int i = 0; i < b.Pads.Length; i++)
-                {
-                    if (b.Pads[i] != 0 && _w.GetUnit(b.Pads[i]) != null && b.Pads[i] != u.Id) continue;
-                    float d = Vec2.Distance(u.Pos, b.Center);
-                    if (d < best) { best = d; pad = b; index = i; }
-                    break;
-                }
+                int i = _w.Service.FreeSlot(b, u);
+                float d = Vec2.Distance(u.Pos, b.Center);
+                if (i >= 0 && d < best) { best = d; pad = b; index = i; }
             }
             return pad != null;
-        }
-
-        public Vec2 PadPosition(Building b, int index)
-        {
-            int cols = Math.Max(1, b.W - 1);
-            float px = b.Origin.X + 0.75f + (index % 2) * (b.W - 1.5f);
-            float py = b.Origin.Y + 0.6f + (index / 2) * Math.Max(0.8f, b.H - 1.2f);
-            return new Vec2(px, py);
         }
 
         void ReturnToPad(Unit u)
         {
             var pad = _w.GetBuilding(u.PadBuildingId);
-            if (pad == null || u.PadIndex < 0)
+            if (u.AState == AirState.Landing && pad != null) return;      // already on its way down
+            if (pad == null || u.PadIndex < 0 || pad.Owner != u.Owner)
             {
                 _w.ReleasePad(u);
                 if (!FindPad(u, out pad, out int idx))
@@ -651,10 +670,18 @@ namespace RTS.Sim
                     if (u.CurrentOrder.Type == OrderType.Rearm) Complete(u);
                     return;
                 }
-                pad.Pads[idx] = u.Id; u.PadBuildingId = pad.Id; u.PadIndex = idx;
+                _w.Service.Assign(u, pad, idx);
             }
-            var pos = PadPosition(pad, u.PadIndex);
+            var pos = ServiceSystem.ParkingSpot(pad, u.PadIndex);
             float d = Vec2.Distance(u.Pos, pos);
+            if (u.Def.Locomotor == Locomotor.Air && ServiceSystem.HasHangar(pad))
+            {
+                // Jets line up with the runway before they come down.
+                var line = ServiceSystem.Approach(pad, u.PadIndex);
+                if (Vec2.Distance(u.Pos, line) < 2.5f) { u.AState = AirState.Landing; u.MoveGoal = pos; u.Moving = true; }
+                else if (!u.Moving || Vec2.Distance(u.MoveGoal, line) > 0.5f) _w.Movement.RequestMove(u, line);
+                return;
+            }
             if (d < 2.5f || (u.Def.Locomotor == Locomotor.Helicopter && d < 4))
             {
                 u.AState = AirState.Landing;
@@ -676,9 +703,8 @@ namespace RTS.Sim
             {
                 u.RearmTimer = 0;
                 if (u.Ammo < u.Def.Ammo) u.Ammo = Math.Min(u.Def.Ammo, u.Ammo + Math.Max(1, u.Def.Ammo / 6));
-                if (u.Hp < u.MaxHp) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.04f);
             }
-            if (u.CurrentOrder.Type == OrderType.Rearm && u.Ammo >= u.Def.Ammo) Complete(u);
+            if (u.CurrentOrder.Type == OrderType.Rearm && u.Ammo >= u.Def.Ammo && u.Hp >= u.MaxHp && u.ServiceStep == ServiceSystem.None) Complete(u);
         }
 
         // ------------------------------------------------------------------ Passive abilities (every 8 ticks)

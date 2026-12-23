@@ -11,7 +11,7 @@ Bindings are saved with the other settings in `settings.json` in the player's pe
 | Left drag | Box-select (prefers combat units over harvesters and support units) |
 | Shift + left click / drag | Add to or remove from the selection |
 | Double left click | Select all visible units of the same type |
-| Right click | Context order: move, attack, capture, dock, repair, rearm, enter transport, guard, harvest, deploy |
+| Right click | Context order: move, attack, capture, dock, repair (engineer on a damaged structure, damaged vehicle on a repair pad), rearm, enter transport, guard, harvest, deploy |
 | Shift + right click | Queue the order (waypoints) |
 | Ctrl + right click | Force fire on a unit, structure or the ground |
 | Alt + right click | Force move (ignore enemies on the way) |
@@ -32,6 +32,8 @@ Bindings are saved with the other settings in `settings.json` in the player's pe
 | Placement: right click / Esc | Cancel placement |
 
 ### Taking control of a unit
+
+Only in battles with the rule *Control: Hybrid*, which is the default. *Full RTS* turns it off for everyone.
 
 Select an armed ground unit, ship or helicopter and press **C** (or click **Take control**). The camera moves behind it.
 

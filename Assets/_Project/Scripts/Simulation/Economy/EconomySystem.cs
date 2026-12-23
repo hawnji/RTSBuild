@@ -94,7 +94,7 @@ namespace RTS.Sim
                 if (b.Def.Role == BuildingRole.Gate) UpdateGate(b);
                 switch (b.Def.Role)
                 {
-                    case BuildingRole.RepairDepot: if (_w.Tick % 5 == 0) DepotTick(b, owner, dt * 5); break;
+                    case BuildingRole.RepairDepot: if (_w.Tick % 5 == 0) _w.Service.DepotTick(b, owner, dt * 5); break;
                     case BuildingRole.Shipyard:
                     case BuildingRole.AdvancedShipyard: if (_w.Tick % 10 == 0) ShipyardRepair(b, dt * 10); break;
                     case BuildingRole.TechStructure: TechStructureTick(b, owner, dt); break;
@@ -151,7 +151,7 @@ namespace RTS.Sim
                 }
             _w.Spatial.RemoveBuilding(b);
             _w.Pathfinder.InvalidateArea(b.Origin, b.W, b.H);
-            foreach (var padId in b.Pads) { var a = _w.GetUnit(padId); if (a != null) { a.AState = AirState.TakingOff; a.PadBuildingId = 0; a.PadIndex = -1; } }
+            _w.Service.Disband(b);
             if (military && !p.IsNeutral)
             {
                 string inf = p.Faction == FactionId.Alliance ? "ca_rifleman" : "id_levy";
@@ -164,22 +164,6 @@ namespace RTS.Sim
             }
             RecalculatePlayer(p.Id);
             _w.Powers.RefreshOwnership(p.Id);
-        }
-
-        void DepotTick(Building b, Player p, float dt)
-        {
-            _w.Spatial.UnitsNear(b.Center, 1.6f, _near);
-            foreach (var u in _near)
-            {
-                if (!_w.IsAlly(u.Owner, b.Owner) || u.Def.Category != UnitCategory.Vehicle || u.Hp >= u.MaxHp || u.Moving) continue;
-                float hp = u.MaxHp * 0.06f * dt;
-                float cost = u.Def.Cost * 0.2f * (hp / u.MaxHp);
-                if (p.Credits < cost) continue;
-                p.Credits -= cost; p.Stats.CreditsSpent += cost;
-                u.Hp = Math.Min(u.MaxHp, u.Hp + hp);
-                _w.Emit(new SimEvent { Type = SimEventType.Repairing, Player = u.Owner, EntityId = u.Id, Pos = u.Pos });
-                break; // one at a time
-            }
         }
 
         void ShipyardRepair(Building b, float dt)

@@ -754,22 +754,26 @@ namespace RTS.Client
             mp.Extra = Take("depotarm"); mp.ExtraPos = new Vector3(0, 0.75f, 0); mp.ExtraSpins = true;
         }
 
+        /// <summary>Runway along the front with two parking spots, open hangar behind it: the layout of ServiceSystem.</summary>
         static void Hangar(float W, float H, int docks, bool adv)
         {
-            B.Box(new Vector3(0, 0.08f, 0), new Vector3(W * 0.95f, 0.04f, H * 0.95f), new Color(0.3f, 0.3f, 0.3f));
-            int n = Mathf.Max(1, docks);
-            for (int i = 0; i < n; i++)
-            {
-                // Same layout as UnitBehaviorSystem.PadPosition, relative to the footprint centre.
-                float x = 0.75f - W * 0.5f + (i % 2) * (W - 1.5f);
-                float z = 0.6f - H * 0.5f + (i / 2) * Mathf.Max(0.8f, H - 1.2f);
-                B.Ring(new Vector3(x, 0.11f, z), 0.3f, 0.36f, 12, new Color(0.9f, 0.85f, 0.3f));
-            }
-            B.Box(new Vector3(0, 0.3f, H * 0.42f), new Vector3(W * 0.5f, 0.45f, H * 0.14f), Hull);
-            B.Box(new Vector3(0, 0.75f, H * 0.42f), new Vector3(0.3f, 1.0f, 0.25f), Dark);
-            B.Box(new Vector3(0, 1.3f, H * 0.42f), new Vector3(0.36f, 0.16f, 0.3f), Glass);
-            TeamStripe(new Vector3(0, 0.54f, H * 0.42f), W * 0.4f, 0.08f);
-            if (adv) B.Cylinder(new Vector3(-W * 0.36f, 0.1f, H * 0.42f), 0.12f, 0.9f, 6, Accent);
+            float X(float x) => x - W * 0.5f; float Z(float z) => z - H * 0.5f;
+            var yellow = new Color(0.9f, 0.85f, 0.3f);
+            B.Box(new Vector3(0, 0.05f, 0), new Vector3(W * 0.97f, 0.06f, H * 0.97f), new Color(0.45f, 0.45f, 0.44f));
+            B.Box(new Vector3(0, 0.085f, Z(1f)), new Vector3(W * 0.95f, 0.02f, 1.8f), new Color(0.2f, 0.2f, 0.21f));
+            for (int k = 0; k < 8; k++) B.Box(new Vector3(X(0.62f + k * 0.54f), 0.098f, Z(0.98f)), new Vector3(0.28f, 0.006f, 0.04f), Color.white);
+            B.Box(new Vector3(X(1.25f), 0.099f, Z(0.55f)), new Vector3(0.03f, 0.006f, 0.3f), yellow);
+            B.Box(new Vector3(X(3f), 0.099f, Z(1.4f)), new Vector3(0.03f, 0.006f, 0.3f), yellow);
+            float hx = X(1.5f), hz = Z(3.02f);
+            B.Box(new Vector3(hx - 1.05f, 0.42f, hz), new Vector3(0.1f, 0.68f, 1.62f), Hull);
+            B.Box(new Vector3(hx + 1.05f, 0.42f, hz), new Vector3(0.1f, 0.68f, 1.62f), Hull);
+            B.Box(new Vector3(hx, 0.8f, hz), new Vector3(2.24f, 0.09f, 1.66f), Hull);
+            B.Box(new Vector3(hx, 0.42f, hz + 0.8f), new Vector3(2.1f, 0.68f, 0.06f), Dark);
+            TeamStripe(new Vector3(hx, 0.86f, hz), 1.5f, 0.2f);
+            B.Box(new Vector3(X(3.8f), 0.26f, Z(3.25f)), new Vector3(1.2f, 0.36f, 0.9f), Hull);
+            B.Box(new Vector3(X(3.5f), 0.7f, Z(3.35f)), new Vector3(0.32f, 0.6f, 0.32f), Dark);
+            B.Box(new Vector3(X(3.5f), 1.08f, Z(3.35f)), new Vector3(0.46f, 0.18f, 0.46f), Glass);
+            if (adv) B.Cylinder(new Vector3(X(4.5f), 0.1f, Z(3.6f)), 0.12f, 0.9f, 6, Accent);
         }
 
         static void Shipyard(float W, float H, bool adv)

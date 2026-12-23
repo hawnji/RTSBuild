@@ -129,6 +129,7 @@ namespace RTS.Client
                 var tr = new Rect(side.x + 10 + (q % 4) * tw, y + (q / 4) * 28, tw - 2, 26);
                 bool has = avail[q].Count > 0 || me.Queues[q].Count > 0 || me.Ready[q] != null;
                 var label = TabNames[q];
+                if (q == (int)ProductionQueueType.Aircraft && W.Service.Capacity(me.Id) is int room && room > 0) label += " " + W.Service.AircraftOf(me.Id) + "/" + room;
                 if (me.Ready[q] != null) label = "<color=#80ff80>" + label + "*</color>";
                 else if (me.Queues[q].Count > 0) label = "<color=#ffd080>" + label + "</color>";
                 if (UIKit.Btn(tr, label, _tab == (ProductionQueueType)q ? UIKit.TabOn : UIKit.Tab, has)) _tab = (ProductionQueueType)q;
@@ -220,14 +221,15 @@ namespace RTS.Client
             else if (count > 0) UIKit.Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(0, 0, 0, 0.35f));
             if (ready) { UIKit.Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(0.2f, 0.6f, 0.2f, 0.25f + 0.15f * Mathf.Sin(Time.unscaledTime * 6))); GUI.Label(r, "<b><color=#a0ffa0>READY</color></b>", UIKit.CenterLabel); }
             if (count > 1 || (count == 1 && !isFirst)) GUI.Label(new Rect(r.x, r.y + 2, r.width - 6, 18), count.ToString(), UIKit.Badge);
-            if (me.Credits < cost && count == 0 && !ready) UIKit.Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(0.3f, 0, 0, 0.25f));
+            if (NoRunway(me, ud) && count == 0 || me.Credits < cost && count == 0 && !ready) UIKit.Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(0.3f, 0, 0, 0.25f));
 
             var e = Event.current;
             if (r.Contains(e.mousePosition))
             {
                 var desc = ud?.Description ?? bd?.Description ?? td?.Description ?? "";
                 string extra = "";
-                if (ud != null) extra = $"\nHealth {ud.Health}  Speed {ud.Speed:0.0}  Armor {ud.Armor}";
+                if (NoRunway(me, ud)) extra = "\n<color=#ffc040>No free place on a runway. Every airfield holds two aircraft.</color>";
+                if (ud != null) extra += $"\nHealth {ud.Health}  Speed {ud.Speed:0.0}  Armor {ud.Armor}";
                 if (bd != null) extra = $"\nPower {(bd.Power >= 0 ? "+" : "")}{bd.Power}  Size {bd.Width}x{bd.Height}";
                 float time = ud?.BuildTime ?? bd?.BuildTime ?? td?.ResearchTime ?? 0;
                 _tooltip = $"<b>{name}</b>  {UIKit.Money(cost)}  ({time:0}s)\n{desc}{extra}\n<size=11><color=#a0a0a0>Left: build/queue (Shift: x5)   Right: hold / cancel</color></size>";
@@ -246,6 +248,8 @@ namespace RTS.Client
             }
         }
 
+        bool NoRunway(Player me, UnitDef u) => u != null && u.Category == UnitCategory.Aircraft && W.Service.FreeSlots(me) <= 0;
+
         void LeftClickItem(string id, bool tech, bool ready, Player me)
         {
             if (ready) { _s.Controller.BeginPlacement(_tab); AudioManager.Play2D("click", AudioBus.Ui); return; }
@@ -253,6 +257,7 @@ namespace RTS.Client
             if (q.Count > 0 && q[0].DefId == id && q[0].OnHold) { W.Orders.Hold(me.Id, _tab); return; }
             bool structure = _tab == ProductionQueueType.Structures || _tab == ProductionQueueType.Defenses;
             if (structure && (q.Count > 0 || me.Ready[(int)_tab] != null)) { AudioManager.Play2D("denied", AudioBus.Ui); _s.Notify("Construction already in progress.", new Color(1f, 0.8f, 0.4f), 2f); return; }
+            if (NoRunway(me, Catalog.Unit(id))) { AudioManager.Play2D("denied", AudioBus.Ui); _s.Notify("No free place on a runway. Build another airfield for two more aircraft.", new Color(1f, 0.8f, 0.4f), 3f); return; }
             int n = InputState.Shift && !structure && !tech ? 5 : 1;
             bool ok = false;
             for (int i = 0; i < n; i++) ok |= W.Orders.Enqueue(me.Id, id, tech);
@@ -345,6 +350,8 @@ namespace RTS.Client
                 if (u1.Def.TransportCapacity > 0) info += "   Passengers " + u1.Passengers.Count + "/" + u1.Def.TransportCapacity;
                 if (u1.PathDef != null) info += "   <color=#80d8ff>" + u1.PathDef.Name + "</color>";
                 if (u1.Salvage > 0) info += "   Salvage " + u1.Salvage + "/" + BattlefieldSystem.MaxSalvage;
+                if (u1.IsAir && u1.Owner == me.Id) info += "   " + AirStatus(u1);
+                else if (u1.ServiceStep == ServiceSystem.Inside) info += "   <color=#80ff80>On the repair pad</color>";
                 if (e0.Disabled) info += "   <color=#80a0ff>EMP</color>";
                 GUI.Label(new Rect(r.x + 120, r.y + 54, r.width - 330, 60), "<size=12>" + info + "\n<color=#a0a0a0>" + u1.Def.Description + "</color></size>", UIKit.LabelSmall);
                 if (u1.Owner == me.Id) DrawUnitCommands(new Rect(r.xMax - 200, r.y + 8, 192, r.height - 16), units);
@@ -366,9 +373,31 @@ namespace RTS.Client
                     cr.y += 34;
                     if (UIKit.Btn(cr, "Sell (+" + UIKit.Money(b.Def.Cost * 0.5f * b.HpRatio) + ")", UIKit.ButtonSmall)) W.Orders.Sell(b.Id, me.Id);
                     cr.y += 34;
-                    if (b.HasRally) GUI.Label(cr, "<size=11>Right-click the map to move the rally point</size>", UIKit.LabelSmall);
-                    else if (b.Def.Role == BuildingRole.Barracks || b.Def.Role == BuildingRole.Factory || b.Def.Role == BuildingRole.Hangar || b.Def.Role == BuildingRole.Shipyard) GUI.Label(cr, "<size=11>Right-click the map to set a rally point</size>", UIKit.LabelSmall);
+                    if (b.Pads.Length > 0) DrawRunway(cr, b);
+                    else if (b.HasRally) GUI.Label(cr, "<size=11>Right-click the map to move the rally point</size>", UIKit.LabelSmall);
+                    else if (b.Def.Role == BuildingRole.Barracks || b.Def.Role == BuildingRole.Factory || b.Def.Role == BuildingRole.Shipyard) GUI.Label(cr, "<size=11>Right-click the map to set a rally point</size>", UIKit.LabelSmall);
                 }
+            }
+        }
+
+        string AirStatus(Unit u)
+        {
+            if (u.InHangar) return "<color=#80ff80>In the hangar for repairs</color>";
+            if (W.GetBuilding(u.PadBuildingId) == null) return "<color=#ff8060>No airfield</color>";
+            return u.AState == AirState.Docked ? "On the runway" : "Away from its airfield";
+        }
+
+        /// <summary>The aircraft that belong to an airfield. A click selects one.</summary>
+        void DrawRunway(Rect r, Building b)
+        {
+            float w = (r.width - 4) / 2f;
+            for (int i = 0; i < b.Pads.Length && i < 2; i++)
+            {
+                var u = W.GetUnit(b.Pads[i]);
+                var cell = new Rect(r.x + i * (w + 4), r.y, w, 34);
+                string state = u == null ? "" : u.InHangar ? "repairs" : u.AState == AirState.Docked ? "on the runway" : "away";
+                if (UIKit.Btn(cell, u == null ? "<size=11>Free place</size>" : "<size=11>" + u.Name + "</size>\n<size=10><color=#a0a0a0>" + state + "</color></size>", UIKit.ButtonSmall, u != null))
+                { _s.Controller.Selection.Clear(); _s.Controller.Selection.Add(u.Id); }
             }
         }
 

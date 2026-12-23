@@ -25,6 +25,7 @@ namespace RTS.Client
         {
             if (Spectator || W.Cinematic) return;
             if (Pilot.Engaged) { if (!AsSoldier) Pilot.Leave(); return; }
+            if (!W.Settings.DirectControl) { Notify("This battle is played as a full RTS: units cannot be driven.", Warn, 3f); AudioManager.Play2D("denied", AudioBus.Ui, 0.6f); return; }
             Unit best = null;
             foreach (var u in Controller.SelectedUnits())
                 if (Commands.CanDrive(u) && (best == null || u.Def.Cost > best.Def.Cost)) best = u;

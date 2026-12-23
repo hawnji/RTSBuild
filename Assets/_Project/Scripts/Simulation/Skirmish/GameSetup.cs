@@ -106,7 +106,7 @@ namespace RTS.Sim
             }
             // Soldiers need somebody to fight for.
             for (int i = 0; i < active.Count; i++)
-                w.Players[i].Soldier = active[i].Soldier && active[i].Human && active.Exists(o => !o.Soldier && (lastStand || o.Team == active[i].Team));
+                w.Players[i].Soldier = c.Settings.DirectControl && active[i].Soldier && active[i].Human && active.Exists(o => !o.Soldier && (lastStand || o.Team == active[i].Team));
             if (lastStand) w.Horde.Setup(c.Settings.Horde);
             PlaceNeutrals(w, spec);
             if (c.Settings.Commanders)

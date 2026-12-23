@@ -175,9 +175,25 @@ namespace RTS.Client
             float h = Conv.Ground(m, p.X, p.Y);
             if (u.Def.Category == UnitCategory.Naval) h = Mathf.Max(h, m.LevelAt((int)p.X, (int)p.Y) * Conv.LevelHeight - 0.12f);
             if (_w.Map.Get((int)p.X, (int)p.Y) == Terrain.Bridge && !u.IsAir) h = Mathf.Max(h, m.LevelAt((int)p.X, (int)p.Y) * Conv.LevelHeight + 0.16f);
-            if (u.IsAir) h += u.Height * 0.9f;
+            h += u.IsAir ? u.Height * 0.9f : OnRepairPad(u, p);
             if (u.Def.Locomotor == Locomotor.Submarine && u.Submerged) h -= 0.25f;
             return new Vector3(p.X, h, p.Y);
+        }
+
+        /// <summary>How far a repair pad lifts the vehicle that drives across it.</summary>
+        float OnRepairPad(Unit u, Vec2 p)
+        {
+            if (u.Def.Category != UnitCategory.Vehicle) return 0f;
+            var b = _w.BuildingAtCell((int)p.X, (int)p.Y);
+            if (b == null || b.Def.Role != BuildingRole.RepairDepot) return 0f;
+            return Vec2.Distance(p, b.Center) < 0.9f ? 0.13f : 0.08f;
+        }
+
+        /// <summary>Aircraft models are centred on their fuselage: on the ground they have to stand on their wheels.</summary>
+        static float WheelHeight(EntityView v, Unit u)
+        {
+            float near = 1f - Mathf.Clamp01(u.Height / 0.6f);
+            return near <= 0f ? 0f : (0.1f - v.Parts.Body.bounds.min.y) * near;
         }
 
         /// <summary>Called once per rendered frame. alpha = fraction of the way to the next simulation tick.</summary>
@@ -515,8 +531,13 @@ namespace RTS.Client
                     }
                     else if (v.Parts.ExtraSpins)
                     {
-                        float speed = b2.Def.Role == BuildingRole.ConstructionYard ? 12f : b2.Def.Role == BuildingRole.RepairDepot ? (b2.Repairing || _w.Time - b2.LastDamagedTime > 0 ? 40f : 0f) : 60f;
-                        if (b2.Operational && (b2.Powered || b2.Def.Power >= 0)) v.Extra.localRotation = Quaternion.Euler(0, time * speed + b2.Id * 37f, 0);
+                        float speed = b2.Def.Role == BuildingRole.ConstructionYard ? 12f : 60f;
+                        // The arm of a repair pad only works while a vehicle stands under it.
+                        if (b2.Def.Role == BuildingRole.RepairDepot)
+                        {
+                            if (b2.Operational && _w.Service.Guest(b2)?.ServiceStep == ServiceSystem.Inside) v.Extra.localRotation *= Quaternion.Euler(0, dt * 70f, 0);
+                        }
+                        else if (b2.Operational && (b2.Powered || b2.Def.Power >= 0)) v.Extra.localRotation = Quaternion.Euler(0, time * speed + b2.Id * 37f, 0);
                     }
                     else if (b2.Def.Role == BuildingRole.Superweapon)
                     {
@@ -551,11 +572,12 @@ namespace RTS.Client
             }
             else if (u.IsAir)
             {
+                pos.y += WheelHeight(v, u);
                 v.Bank = Mathf.Lerp(v.Bank, Mathf.Clamp(-turnRate * 0.12f, -35f, 35f), dt * 4f);
                 if (u.Def.Locomotor == Locomotor.Helicopter)
                 {
-                    pos.y += Mathf.Sin(time * 2f + u.Id) * 0.03f;
-                    rot *= Quaternion.Euler(moving ? 8f : 0f, 0, v.Bank * 0.4f);
+                    if (u.AState != AirState.Docked) pos.y += Mathf.Sin(time * 2f + u.Id) * 0.03f;
+                    rot *= Quaternion.Euler(moving && u.AState != AirState.Docked ? 8f : 0f, 0, v.Bank * 0.4f);
                 }
                 else rot *= Quaternion.Euler(0, 0, v.Bank);
             }

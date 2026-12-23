@@ -17,6 +17,9 @@ scripts in `Tools/BlenderModels`, textures are generated in code, sound and musi
 
 ## What the spin-off adds
 
+* **Airfields** with a runway for two aircraft each, which roll into the open hangar for repairs; drive-on **repair pads**;
+  engineers who repair structures; helicopter guns against other aircraft.
+* A match rule **Control: Hybrid / Full RTS** that allows or forbids third person for everyone.
 * **Take control** of a unit in third person and aim it yourself; **Soldier** role for a friend who drives one unit in a teammate's army.
 * **Promotions with a choice**, abilities, one **hero** per faction and two **commanders** per faction with upgrades during the battle.
 * **Map generator** with share codes; **Volt, Ember and Veil deposits** that unlock units and support powers.

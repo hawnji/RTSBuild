@@ -131,14 +131,18 @@ namespace RTS.Sim
             else ok = CanBuildStructure(p, Catalog.Building(defId));
             if (!ok) return false;
             if (Catalog.Unit(defId)?.Has(UnitAbility.Hero) == true && p.Queues[(int)QueueFor(defId, tech)].Exists(it => it.DefId == defId)) return false;
+            if (IsAircraft(defId) && _w.Service.FreeSlots(p) <= 0) return false;      // every aircraft needs a place on a runway
             int total = 0; foreach (var it in p.Queues[(int)QueueFor(defId, tech)]) total += it.Count;
             return total < MaxQueue;
         }
+
+        static bool IsAircraft(string defId) => Catalog.Unit(defId)?.Category == UnitCategory.Aircraft;
 
         public bool Enqueue(int playerId, string defId, bool tech = false, int count = 1)
         {
             if (!CanEnqueue(playerId, defId, tech)) return false;
             var p = _w.GetPlayer(playerId);
+            if (IsAircraft(defId)) count = Math.Min(count, _w.Service.FreeSlots(p));
             var q = p.Queues[(int)QueueFor(defId, tech)];
             var last = q.Count > 0 ? q[q.Count - 1] : null;
             if (!tech && last != null && last.DefId == defId && Catalog.Unit(defId) != null && q.Count > 1)
@@ -242,7 +246,7 @@ namespace RTS.Sim
             float time = Math.Max(1f, BuildTimeOf(item.DefId, item.IsTech));
             float dp = World.Dt / time * SpeedMultiplier(p, qt, item.DefId);
             if (item.Progress + dp > 1f) dp = 1f - item.Progress;
-            float pay = cost * dp;
+            float pay = item.Progress >= 0.9998f ? 0f : cost * dp;     // finished and waiting for room: nothing more to pay
             if (pay > p.Credits)
             {
                 if (p.IsHuman && _w.Time - p.FundsCooldown > 10f) { p.FundsCooldown = _w.Time; _w.Emit(new SimEvent { Type = SimEventType.InsufficientFunds, Player = p.Id }); }
@@ -333,12 +337,18 @@ namespace RTS.Sim
             Unit u;
             if (mc == MoveClass.Air)
             {
-                int pad = -1;
-                for (int i = 0; i < b.Pads.Length; i++) if (b.Pads[i] == 0 || _w.GetUnit(b.Pads[i]) == null) { pad = i; break; }
-                spawn = pad >= 0 ? _w.Behavior.PadPosition(b, pad) : b.Center;
-                u = _w.SpawnUnit(ud.Id, p.Id, spawn, SMath.PI / 2);
-                if (pad >= 0) { b.Pads[pad] = u.Id; u.PadBuildingId = b.Id; u.PadIndex = pad; u.AState = AirState.Docked; u.Height = 0; }
-                else { u.AState = AirState.Flying; }
+                // It belongs to the airfield that built it, or to another one with room.
+                int slot = _w.Service.FreeSlot(b);
+                for (int i = 0; slot < 0 && i < _w.Buildings.Count; i++)
+                {
+                    var o = _w.Buildings[i];
+                    if (o.Dead || o.Owner != p.Id || !o.Operational || o.Pads.Length == 0) continue;
+                    slot = _w.Service.FreeSlot(o);
+                    if (slot >= 0) b = o;
+                }
+                if (slot < 0) return false;
+                u = _w.SpawnUnit(ud.Id, p.Id, b.Center, 0f);
+                _w.Service.Deliver(u, b, slot);
             }
             else
             {

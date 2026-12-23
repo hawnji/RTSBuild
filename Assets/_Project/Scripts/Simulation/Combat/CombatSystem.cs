@@ -88,7 +88,7 @@ namespace RTS.Sim
         public bool CanTarget(Entity shooter, Entity target)
         {
             if (target == null || target.Dead) return false;
-            if (target is Unit tu && tu.IsInside) return false;
+            if (target is Unit tu && (tu.IsInside || tu.InHangar)) return false;
             var layer = target.Layer;
             var mask = TargetMask(shooter);
             if ((mask & layer) != 0) return true;
@@ -143,7 +143,7 @@ namespace RTS.Sim
             for (int i = 0; i < _units.Count; i++)
             {
                 var t = _units[i];
-                if (!_w.IsEnemy(shooter.Owner, t.Owner) || t.IsInside) continue;
+                if (!_w.IsEnemy(shooter.Owner, t.Owner) || t.IsInside || t.InHangar) continue;
                 if ((mask & t.Layer) == 0) continue;
                 if (!VisibleTo(t, team)) continue;
                 float d = Vec2.Distance(shooter.Pos, t.Pos);
@@ -152,6 +152,7 @@ namespace RTS.Sim
                 float score = eff * t.Def.TargetPriority / (1f + d * 0.12f);
                 if (t.IsArmed) score *= 1.6f;
                 if (t.TargetId == shooter.Id) score *= 1.5f;
+                if (t.IsAir && t.IsArmed && shooter is Unit su && su.IsAir) score *= 2f;      // deal with gunships and fighters first
                 if (t.Def.Has(UnitAbility.Harvester)) score *= 0.8f;
                 if (t.SmokeTimer > 0) score *= 0.6f;
                 if (score > bestScore) { bestScore = score; best = t; }
@@ -366,7 +367,7 @@ namespace RTS.Sim
             _w.Spatial.UnitsNear(direct ? (u.Pos + end) * 0.5f : end, direct ? Vec2.Distance(u.Pos, end) * 0.5f + 1f : 1.1f, _units);
             foreach (var t in _units)
             {
-                if (!_w.IsEnemy(u.Owner, t.Owner) || (wd.Targets & t.Layer) == 0 || !VisibleTo(t, team)) continue;
+                if (!_w.IsEnemy(u.Owner, t.Owner) || t.InHangar || (wd.Targets & t.Layer) == 0 || !VisibleTo(t, team)) continue;
                 float d = Vec2.Distance(u.Pos, t.Pos);
                 if (d < wd.MinRange || d > range + t.Radius) continue;
                 if (direct && MapGenerator.DistToSegment(t.Pos, u.Pos, end) > t.Radius + 0.15f) continue;

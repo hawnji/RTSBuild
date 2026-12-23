@@ -32,7 +32,7 @@ namespace RTS.Sim
                 new Slot(BuildingRole.ConstructionYard, -1, -1), new Slot(BuildingRole.Power, 3, -1), new Slot(BuildingRole.Power, 3, 2), new Slot(BuildingRole.AdvancedPower, -5, 6),
                 new Slot(BuildingRole.Refinery, -1, -6), new Slot(BuildingRole.Refinery, 4, -7), new Slot(BuildingRole.Barracks, -4, 2), new Slot(BuildingRole.Factory, 6, -2),
                 new Slot(BuildingRole.Radar, -5, -2), new Slot(BuildingRole.TechCenter, 0, 3), new Slot(BuildingRole.Hangar, 6, 3), new Slot(BuildingRole.RepairDepot, -9, -2),
-                new Slot(BuildingRole.Defense, -8, 7), new Slot(BuildingRole.Defense, 9, 6), new Slot(BuildingRole.Defense, 3, 8), new Slot(BuildingRole.Defense, -9, -6), new Slot(BuildingRole.Defense, 9, -6),
+                new Slot(BuildingRole.Defense, -8, 7), new Slot(BuildingRole.Defense, 12, 6), new Slot(BuildingRole.Defense, 3, 8), new Slot(BuildingRole.Defense, -9, -6), new Slot(BuildingRole.Defense, 9, -6),
             },
             [BasePreset.Fortress] = new[]
             {
@@ -45,8 +45,8 @@ namespace RTS.Sim
             },
             [BasePreset.Airbase] = new[]
             {
-                new Slot(BuildingRole.Power, -3, -1), new Slot(BuildingRole.Hangar, 0, -1), new Slot(BuildingRole.Hangar, 0, 2), new Slot(BuildingRole.Radar, 4, -1),
-                new Slot(BuildingRole.Power, 4, 2), new Slot(BuildingRole.Defense, -4, 4), new Slot(BuildingRole.Defense, 5, 5), new Slot(BuildingRole.Defense, 1, -4),
+                new Slot(BuildingRole.Power, -5, -1), new Slot(BuildingRole.Hangar, -2, -4), new Slot(BuildingRole.Hangar, -2, 1), new Slot(BuildingRole.Radar, 4, -2),
+                new Slot(BuildingRole.Power, 4, 2), new Slot(BuildingRole.Defense, -4, 5), new Slot(BuildingRole.Defense, 4, 5), new Slot(BuildingRole.Defense, 0, -6),
             },
             [BasePreset.NavalBase] = new[]
             {

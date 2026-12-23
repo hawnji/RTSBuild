@@ -69,6 +69,7 @@ namespace RTS.Sim
             if (u.Disabled && u.Def.Category != UnitCategory.Infantry) { u.Speed = 0; return; }
             var mc = u.MoveClass;
             int team = _w.TeamOf(u.Owner);
+            if (u.ServiceStep != ServiceSystem.None) { _w.Service.DriveOnPad(u, SpeedOf(u)); return; }
             if (u.Driven) { DriveSurface(u, mc, team); return; }
             if (!u.Moving) { Separate(u, mc, team, false); u.Speed = 0; return; }
 
@@ -181,7 +182,7 @@ namespace RTS.Sim
         bool TryMove(Unit u, Vec2 step, MoveClass mc, int team)
         {
             var np = u.Pos + step;
-            if (CanStand(np, mc, team)) { u.Pos = np; return true; }
+            if (CanStand(np, mc, team) || (u.Driven && mc == MoveClass.Vehicle && _w.Service.OnOpenPad((int)np.X, (int)np.Y, team))) { u.Pos = np; return true; }
             var npx = new Vec2(u.Pos.X + step.X, u.Pos.Y);
             if (Math.Abs(step.X) > 1e-4f && CanStand(npx, mc, team)) { u.Pos = npx; return true; }
             var npy = new Vec2(u.Pos.X, u.Pos.Y + step.Y);
@@ -223,6 +224,9 @@ namespace RTS.Sim
             return push;
         }
 
+        /// <summary>Makes idle friends step out of the way of a unit that moves on rails.</summary>
+        public void PushAside(Unit u) => Separation(u, u.MoveClass, _w.TeamOf(u.Owner));
+
         void Separate(Unit u, MoveClass mc, int team, bool moving)
         {
             var s = Separation(u, mc, team);
@@ -253,17 +257,30 @@ namespace RTS.Sim
             if (u.AState == AirState.Docked)
             {
                 u.Height = SMath.MoveTowards(u.Height, 0, 3f * World.Dt);
+                if (u.ServiceStep != ServiceSystem.None) { _w.Service.Taxi(u); return; }
                 u.Speed = 0;
+                if (u.PadBuildingId != 0) u.Facing = u.TurretFacing = SMath.RotateTowards(u.Facing, 0f, 2.5f * World.Dt);     // along the runway
                 if (_w.Field.Storm) return;
                 if (u.Driven && u.DriveForward == 0 && u.DriveSide == 0) return;
-                if (u.Moving || u.Driven) { if (u.Driven) _w.ReleasePad(u); u.AState = AirState.TakingOff; }
+                if (u.Moving || u.Driven) u.AState = AirState.TakingOff;
                 return;
             }
             if (u.AState == AirState.TakingOff)
             {
-                u.Height = SMath.MoveTowards(u.Height, cruise, 3f * World.Dt);
+                float top = SpeedOf(u);
+                if (!heli && u.Height <= 0.01f && u.PadBuildingId != 0 && SMath.Abs(SMath.WrapAngle(u.Facing)) > 0.05f)
+                {
+                    u.Facing = SMath.RotateTowards(u.Facing, 0f, 3f * World.Dt);        // line up first
+                    return;
+                }
+                if (!heli)
+                {
+                    // Jets roll along the runway until they are fast enough to lift off.
+                    u.Speed = SMath.MoveTowards(u.Speed, top, top * 0.8f * World.Dt);
+                    u.Pos += Vec2.FromAngle(u.Facing) * u.Speed * World.Dt; ClampToMap(u);
+                }
+                if (heli || u.Speed > top * 0.5f || u.Height > 0.01f) u.Height = SMath.MoveTowards(u.Height, cruise, 3f * World.Dt);
                 if (u.Height >= cruise - 0.05f) u.AState = AirState.Flying;
-                if (!heli) { u.Pos += Vec2.FromAngle(u.Facing) * SpeedOf(u) * 0.4f * World.Dt; ClampToMap(u); }
                 return;
             }
             float speed = SpeedOf(u);
@@ -277,7 +294,8 @@ namespace RTS.Sim
                     u.Facing = SMath.RotateTowards(u.Facing, to.Angle, u.Def.TurnRate * 2f * World.Dt);
                     u.Pos += to / d * Math.Min(s * World.Dt, d);
                 }
-                if (d < 1.5f) u.Height = SMath.MoveTowards(u.Height, 0, 3f * World.Dt);
+                if (!heli) u.Height = SMath.MoveTowards(u.Height, Math.Min(u.Height, cruise * SMath.Clamp01((d - 0.7f) / 5f)), 5f * World.Dt);
+                else if (d < 1.5f) u.Height = SMath.MoveTowards(u.Height, 0, 3f * World.Dt);
                 if (d < 0.1f && u.Height <= 0.05f) { u.AState = AirState.Docked; u.Moving = false; }
                 return;
             }
@@ -321,7 +339,10 @@ namespace RTS.Sim
                     var orbitPt = goal + Vec2.FromAngle(u.OrbitAngle) * 3.5f;
                     desired = (orbitPt - u.Pos).Angle;
                 }
-                u.Facing = SMath.RotateTowards(u.Facing, desired, u.Def.TurnRate * World.Dt);
+                // Lining up for a landing they turn tighter, or they would circle the approach forever.
+                bool lining = u.Moving && d < 8f && _w.Service.LiningUp(u);
+                u.Facing = SMath.RotateTowards(u.Facing, desired, u.Def.TurnRate * (lining ? 2.5f : 1f) * World.Dt);
+                if (lining) speed *= 0.75f;
                 u.Speed = speed;
                 u.Pos += Vec2.FromAngle(u.Facing) * speed * World.Dt;
             }

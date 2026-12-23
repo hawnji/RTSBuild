@@ -13,7 +13,7 @@ loading, sound, and online play with commanders and soldiers.
 
 * The rules are covered by headless suites and AI-only battles. How driving feels, and the difficulty of War Run and Last
   Stand, have not been judged by a person yet.
-* The Alliance wins somewhat more than half of even computer battles (56 to 58 of 96).
+* The Alliance wins about two thirds of even computer battles (64 of 92 decided ones).
 * Fixed-wing aircraft cannot be driven. There is no third faction.
 * The special units, heroes and deposits reuse existing models.
 * A War Run battle that is left before it ends does not count as a defeat.

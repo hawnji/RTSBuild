@@ -110,7 +110,7 @@ namespace RTS.Sim
             Wp("volt_drone", "Pulse Emitter", 30, 5f, 1.6f, ProjectileKind.Beam, "Arc", G, "arc", splash: 0.5f).EmpSeconds = 1.2f;
             Wp("volt_tank", "Chain Lightning Coil", 85, 5.2f, 2.2f, ProjectileKind.Beam, "Arc", GN, "arc").Chain = 3;
             U("ca_voltdrone", "Volt Drone", CA, Ai, Locomotor.Helicopter, 1100, 16, 380, ArmorType.Aircraft, 5f, 8f, R.Hangar, 2, "heli_attack",
-                "Hovering drone whose pulses stall vehicles. Needs a Volt deposit.", "volt_drone").Act("emp_burst").Deposit = DepositKind.Volt;
+                "Hovering drone whose pulses stall vehicles, with a gun against other aircraft. Needs a Volt deposit.", "volt_drone", "heli_ca_gun").Act("emp_burst").Deposit = DepositKind.Volt;
             U("id_volttank", "Voltaic Tank", ID, V, Locomotor.Tracked, 1250, 18, 640, ArmorType.Medium, 2.2f, 7f, R.Factory, 2, "aa_track",
                 "Lightning jumps from the target to enemies close to it. Needs a Volt deposit.", "volt_tank").Act("overload").Deposit = DepositKind.Volt;
             // ---- Ember aurite

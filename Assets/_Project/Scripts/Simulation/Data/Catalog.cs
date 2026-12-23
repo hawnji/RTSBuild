@@ -146,7 +146,9 @@ namespace RTS.Sim
             Wp("fighter_ca_ground", "Falcon Strike Rockets", 55, 6f, 0.6f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 26).AmmoCost = 1;
             Wp("fighter_id", "Vulture Cannon Pods", 24, 6f, 0.25f, ProjectileKind.Bullet, "Flak", GA, "autocannon", speed: 50).AmmoCost = 1;
             Wp("heli_ca", "Hornet Hydra Rockets", 40, 6f, 0.7f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 22, burst: 2).AmmoCost = 1;
+            Wp("heli_ca_gun", "Hornet 20mm Nose Gun", 12, 5.5f, 0.2f, P, "HeavyBullet", A, "autocannon", clip: 30, reload: 2.4f);
             Wp("heli_id", "Harrow Chin Cannon", 22, 5.5f, 0.3f, ProjectileKind.Bullet, "HeavyBullet", GN, "autocannon", speed: 45).AmmoCost = 1;
+            Wp("heli_id_gun", "Harrow Door Guns", 15, 5.2f, 0.25f, P, "HeavyBullet", A, "mg_heavy", clip: 24, reload: 2.6f);
             Wp("bomber_ca", "Condor Guided Bombs", 260, 1.5f, 0.5f, ProjectileKind.Bomb, "Bomb", GN, "bomb", splash: 1.4f, speed: 8).AmmoCost = 1;
             Wp("bomber_id", "Leviathan Carpet Bombs", 180, 1.5f, 0.25f, ProjectileKind.Bomb, "Bomb", GN, "bomb", splash: 1.8f, speed: 8, ff: true).AmmoCost = 1;
             Wp("stealth_ca", "Specter Penetrator", 380, 2f, 1.0f, ProjectileKind.Bomb, "Bomb", GN, "bomb", splash: 1.2f, speed: 10).AmmoCost = 1;
@@ -218,7 +220,7 @@ namespace RTS.Sim
             U("ca_bulwark", "Bulwark Trooper", F, I, Locomotor.Foot, 285, 9, 225, ArmorType.HeavyInfantry, 1.15f, 6f, R.Barracks, 1, "inf_heavy", "Armored heavy infantry with a suppressive repeater. Can engage aircraft.", "hmg_ca").Hotkey = "B";
             U("ca_lancer", "Lancer", F, I, Locomotor.Foot, 270, 9, 110, ArmorType.Infantry, 1.3f, 6.5f, R.Barracks, 1, "inf_at", "Anti-armor specialist firing guided rockets at vehicles and aircraft.", "atrocket_ca").Hotkey = "L";
             U("ca_skyguard", "Skyguard", F, I, Locomotor.Foot, 350, 10, 100, ArmorType.Infantry, 1.3f, 8f, R.Barracks, 2, "inf_aa", "Shoulder-launched surface-to-air missiles.", "aamissile_inf_ca").Req(R.Radar).Hotkey = "K";
-            U("ca_engineer", "Field Engineer", F, I, Locomotor.Foot, 500, 12, 80, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures, repairs friendly structures and bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
+            U("ca_engineer", "Field Engineer", F, I, Locomotor.Foot, 500, 12, 80, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("ca_corpsman", "Corpsman", F, I, Locomotor.Foot, 400, 10, 100, ArmorType.Infantry, 1.4f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 12;
             U("ca_scorcher", "Scorcher", F, I, Locomotor.Foot, 335, 10, 130, ArmorType.HeavyInfantry, 1.2f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Close-range incendiary projector that clears entrenched infantry.", "flamer_ca");
             U("ca_marksman", "Marksman", F, I, Locomotor.Foot, 650, 14, 90, ArmorType.Infantry, 1.25f, 10f, R.AdvancedBarracks, 2, "inf_sniper", "Long-range precision rifle eliminates infantry in a single shot. Hidden while stationary.", "sniper_ca").Ab(UnitAbility.Stealth).Hotkey = "M";
@@ -245,7 +247,7 @@ namespace RTS.Sim
             U("ca_mender", "Mender Repair Vehicle", F, V, Locomotor.Wheeled, 800, 12, 300, ArmorType.Light, 3.0f, 6f, R.Factory, 2, "repair_truck", "Field-repairs nearby friendly vehicles.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 18;
             // Aircraft
             U("ca_falcon", "Falcon Interceptor", F, Ai, Locomotor.Air, 1200, 16, 260, ArmorType.Aircraft, 9f, 10f, R.Hangar, 2, "fighter", "Air-superiority jet with air-to-air missiles and strike rockets.", "fighter_ca", "fighter_ca_ground").Ammo = 6;
-            U("ca_hornet", "Hornet Gunship", F, Ai, Locomotor.Helicopter, 1150, 16, 410, ArmorType.Aircraft, 5f, 9f, R.Hangar, 2, "heli_attack", "Attack helicopter armed with rocket pods.", "heli_ca").Ammo = 12;
+            U("ca_hornet", "Hornet Gunship", F, Ai, Locomotor.Helicopter, 1150, 16, 410, ArmorType.Aircraft, 5f, 9f, R.Hangar, 2, "heli_attack", "Attack helicopter with rocket pods against ground targets and a nose gun against other aircraft.", "heli_ca", "heli_ca_gun").Ammo = 12;
             U("ca_condor", "Condor Precision Bomber", F, Ai, Locomotor.Air, 2000, 25, 500, ArmorType.Aircraft, 6.5f, 8f, R.AdvancedHangar, 3, "bomber", "Delivers guided bombs on structures and armor.", "bomber_ca").Ammo = 4;
             U("ca_owl", "Owl Recon Jet", F, Ai, Locomotor.Air, 800, 10, 200, ArmorType.Aircraft, 11f, 16f, R.Hangar, 2, "recon_air", "Unarmed high-speed reconnaissance jet. Detects cloaked units.").Ab(UnitAbility.Recon, UnitAbility.Detector).Req(R.Radar);
             U("ca_albatross", "Albatross Tiltrotor", F, Ai, Locomotor.Helicopter, 900, 12, 420, ArmorType.Aircraft, 6f, 7f, R.Hangar, 2, "transport_air", "Transport tiltrotor carrying 6 infantry.").Ab(UnitAbility.Transport).TransportCapacity = 6;
@@ -269,7 +271,7 @@ namespace RTS.Sim
             U("id_ironclad", "Ironclad Gunner", F, I, Locomotor.Foot, 300, 8, 240, ArmorType.HeavyInfantry, 1.0f, 5.5f, R.Barracks, 1, "inf_heavy", "Plate-armored gunner with a chaingun. Slow but tough.", "hmg_id").Hotkey = "B";
             U("id_breacher", "Breacher", F, I, Locomotor.Foot, 265, 8, 110, ArmorType.Infantry, 1.3f, 6f, R.Barracks, 1, "inf_at", "RPG-armed anti-vehicle infantry.", "atrocket_id").Hotkey = "L";
             U("id_skyburst", "Skyburst Trooper", F, I, Locomotor.Foot, 280, 8, 110, ArmorType.Infantry, 1.3f, 7f, R.Barracks, 2, "inf_aa", "Fires airburst flak rounds at aircraft.", "flak_inf_id").Req(R.Radar).Hotkey = "K";
-            U("id_sapper", "Combat Sapper", F, I, Locomotor.Foot, 450, 11, 90, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures, repairs friendly structures and bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
+            U("id_sapper", "Combat Sapper", F, I, Locomotor.Foot, 450, 11, 90, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("id_surgeon", "Field Surgeon", F, I, Locomotor.Foot, 350, 9, 110, ArmorType.Infantry, 1.35f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 10;
             U("id_pyre", "Pyre Trooper", F, I, Locomotor.Foot, 325, 9, 150, ArmorType.HeavyInfantry, 1.15f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Flamethrower trooper in a heat suit.", "flamer_id");
             U("id_hunter", "Hunter", F, I, Locomotor.Foot, 600, 13, 95, ArmorType.Infantry, 1.25f, 9.5f, R.AdvancedBarracks, 2, "inf_sniper", "Camouflaged sniper. Hidden while stationary.", "sniper_id").Ab(UnitAbility.Stealth).Hotkey = "M";
@@ -292,7 +294,7 @@ namespace RTS.Sim
             Units["id_hauler"].HarvestCapacity = 800; Units["id_hauler"].HarvestRate = 60;
             U("id_wrench", "Wrench Repair Truck", F, V, Locomotor.Wheeled, 700, 11, 340, ArmorType.Light, 2.8f, 6f, R.Factory, 2, "repair_truck", "Field repair truck.").Ab(UnitAbility.RepairVehicles).Req(R.RepairDepot).HealRate = 15;
             U("id_vulture", "Vulture Interceptor", F, Ai, Locomotor.Air, 1000, 14, 300, ArmorType.Aircraft, 8f, 9f, R.Hangar, 2, "fighter", "Rugged cannon-armed jet that engages air and ground targets.", "fighter_id").Ammo = 20;
-            U("id_harrow", "Harrow Gunship", F, Ai, Locomotor.Helicopter, 1100, 15, 480, ArmorType.Aircraft, 4.3f, 8f, R.Hangar, 2, "heli_attack", "Armored gunship with a chin autocannon.", "heli_id").Ammo = 30;
+            U("id_harrow", "Harrow Gunship", F, Ai, Locomotor.Helicopter, 1100, 15, 480, ArmorType.Aircraft, 4.3f, 8f, R.Hangar, 2, "heli_attack", "Armored gunship with a chin autocannon against ground targets and door guns against other aircraft.", "heli_id", "heli_id_gun").Ammo = 30;
             U("id_leviathan", "Leviathan Heavy Bomber", F, Ai, Locomotor.Air, 2350, 28, 700, ArmorType.Aircraft, 5.5f, 8f, R.AdvancedHangar, 3, "bomber", "Strategic bomber that carpet-bombs everything on its path.", "bomber_id").Ammo = 8;
             U("id_raven", "Raven Recon Plane", F, Ai, Locomotor.Air, 700, 9, 240, ArmorType.Aircraft, 10f, 15f, R.Hangar, 2, "recon_air", "Unarmed reconnaissance aircraft. Detects cloaked units.").Ab(UnitAbility.Recon, UnitAbility.Detector).Req(R.Radar);
             U("id_ox", "Ox Heavy Transport", F, Ai, Locomotor.Helicopter, 1000, 14, 600, ArmorType.Aircraft, 5f, 7f, R.Hangar, 2, "transport_air", "Twin-rotor heavy transport carrying 8 infantry.").Ab(UnitAbility.Transport).TransportCapacity = 8;
@@ -346,14 +348,14 @@ namespace RTS.Sim
                 B(p + "factory", nm("Vehicle Assembly", "Tank Foundry"), f, R.Factory, 2000, 24, 1500, 3, 3, -30, 1, "Manufactures ground vehicles.", R.Refinery).Hotkey = "F";
                 B(p + "radar", nm("Radar Array", "Radar Tower"), f, R.Radar, 1000, 16, 900, 2, 2, -40, 2, "Enables the minimap and unlocks advanced units.", R.Refinery).RevealRadius = 0;
                 Buildings[p + "radar"].Sight = 10;
-                B(p + "repair", nm("Service Depot", "Field Workshop"), f, R.RepairDepot, 1000, 16, 900, 3, 3, -30, 2, "Repairs vehicles parked on its pad.", R.Factory);
-                B(p + "hangar", nm("Air Command Hangar", "Airstrip Hangar"), f, R.Hangar, 1200, 18, 1000, 3, 2, -30, 2, "Builds and rearms aircraft (4 pads).", R.Radar).Docks = 4;
+                B(p + "repair", nm("Service Depot", "Field Workshop"), f, R.RepairDepot, 1000, 16, 900, 3, 3, -30, 2, "Repairs vehicles, one at a time. Right-click it with damaged vehicles: they drive onto the pad and off again.", R.Factory);
+                B(p + "hangar", nm("Air Command Hangar", "Airstrip Hangar"), f, R.Hangar, 1200, 18, 1000, 5, 4, -30, 2, "Runway and hangar for 2 aircraft. Builds, rearms and repairs them. Build more airfields for more aircraft.", R.Radar).Docks = 2;
                 var yard = B(p + "shipyard", nm("Naval Yard", "Dockyard"), f, R.Shipyard, 1200, 18, 1200, 3, 3, -30, 2, "Builds and repairs naval units. Must be placed on water.", R.Refinery);
                 yard.OnWater = true;
                 B(p + "techcenter", nm("Technology Center", "Research Bureau"), f, R.TechCenter, 1500, 24, 900, 2, 2, -80, 3, "Unlocks tier-3 structures and researches upgrades.", R.Factory, R.Radar);
                 B(p + "advbarracks", nm("Special Operations Academy", "Elite Guard Garrison"), f, R.AdvancedBarracks, 1200, 20, 1000, 2, 3, -40, 3, "Trains advanced infantry.", R.Barracks, R.TechCenter);
                 B(p + "advfactory", nm("Advanced Armor Works", "Heavy Assembly Works"), f, R.AdvancedFactory, 2500, 30, 1800, 3, 4, -60, 3, "Manufactures heavy and advanced vehicles.", R.Factory, R.TechCenter);
-                B(p + "advhangar", nm("Advanced Aviation Complex", "Strategic Aviation Command"), f, R.AdvancedHangar, 2200, 28, 1300, 3, 3, -60, 3, "Builds strategic aircraft (2 pads).", R.Hangar, R.TechCenter).Docks = 2;
+                B(p + "advhangar", nm("Advanced Aviation Complex", "Strategic Aviation Command"), f, R.AdvancedHangar, 2200, 28, 1300, 5, 4, -60, 3, "Runway and hangar for 2 more aircraft. Builds strategic aircraft.", R.Hangar, R.TechCenter).Docks = 2;
                 var ay = B(p + "advshipyard", nm("Advanced Naval Yard", "Heavy Dockyard"), f, R.AdvancedShipyard, 2200, 28, 1600, 4, 3, -60, 3, "Builds capital ships.", R.Shipyard, R.TechCenter);
                 ay.OnWater = true;
                 B(p + "advpower", nm("Advanced Fusion Plant", "Heavy Reactor"), f, R.AdvancedPower, ca ? 800 : 700, 18, ca ? 1100 : 1300, 3, 2, ca ? 250 : 220, 3, "High-output power plant.", R.TechCenter);

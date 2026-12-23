@@ -90,6 +90,8 @@ namespace RTS.Client
                 float r = bestD * (((Unit)e).Def.Category == UnitCategory.Infantry ? 0.7f : 1f) + e.Radius * 30f / _cam.Zoom;
                 if (d < r && (best == null || d < bestD)) { best = e; bestD = d; }
             }
+            // A vehicle on a repair pad hides the pad: with damaged vehicles selected the pad is what counts.
+            if (best is Unit on && on.ServiceStep != ServiceSystem.None && !on.IsAir && !Selection.Contains(on.Id) && SelectedUnits().Exists(NeedsPad)) best = _w.GetBuilding(on.ServiceId) ?? best;
             if (best != null) return best;
             var g = _cam.ScreenToGround(new Vector3(gui.x, Screen.height - gui.y));
             if (g.HasValue)
@@ -280,11 +282,14 @@ namespace RTS.Client
             }
         }
 
+        static bool NeedsPad(Unit u) => u.Def.Category == UnitCategory.Vehicle && u.Hp < u.MaxHp;
+
+        /// <summary>Structures whose new units leave for a rally point. Aircraft wait on their runway instead.</summary>
         static bool IsProducer(Building b)
         {
             var r = b.Def.Role;
             return r == BuildingRole.Barracks || r == BuildingRole.AdvancedBarracks || r == BuildingRole.Factory || r == BuildingRole.AdvancedFactory ||
-                   r == BuildingRole.Hangar || r == BuildingRole.AdvancedHangar || r == BuildingRole.Shipyard || r == BuildingRole.AdvancedShipyard;
+                   r == BuildingRole.Shipyard || r == BuildingRole.AdvancedShipyard;
         }
 
         void ClickSelect(bool doubleClick)
@@ -362,7 +367,7 @@ namespace RTS.Client
                     if (b.Owner == Player)
                     {
                         if (b.Def.Role == BuildingRole.Refinery && units.Exists(u => u.Def.Has(UnitAbility.Harvester))) { CursorLabel = "Dock"; return; }
-                        if (b.Def.Role == BuildingRole.RepairDepot && units.Exists(u => u.Def.Category == UnitCategory.Vehicle)) { CursorLabel = "Repair"; CursorColor = new Color(1f, 0.9f, 0.3f); return; }
+                        if (b.Def.Role == BuildingRole.RepairDepot && units.Exists(NeedsPad)) { CursorLabel = "Repair"; CursorColor = new Color(1f, 0.9f, 0.3f); return; }
                         if ((b.Def.Role == BuildingRole.Hangar || b.Def.Role == BuildingRole.AdvancedHangar) && units.Exists(u => u.IsAir)) { CursorLabel = "Rearm"; return; }
                         if (b.Hp < b.MaxHp && units.Exists(u => u.Def.Has(UnitAbility.CaptureRepair))) { CursorLabel = "Repair"; CursorColor = new Color(1f, 0.9f, 0.3f); return; }
                     }
@@ -427,7 +432,7 @@ namespace RTS.Client
                         }
                         if (b.Def.Role == BuildingRole.RepairDepot)
                         {
-                            var veh = units.FindAll(u => u.Def.Category == UnitCategory.Vehicle);
+                            var veh = units.FindAll(NeedsPad);
                             if (veh.Count > 0) { _w.Orders.RepairAtDepot(veh.ConvertAll(u => u.Id), Player, b.Id); Ack("ack"); return; }
                         }
                         if (b.Def.Role == BuildingRole.Hangar || b.Def.Role == BuildingRole.AdvancedHangar)

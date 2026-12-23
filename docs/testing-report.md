@@ -43,6 +43,7 @@ AI exceptions are caught and reported.
 | `save` | Save/load round trips at 0, 3 and 10 minutes in 1v1 and 2v2. The loaded world must match the original exactly (every unit position and health value, credits, ore) and keep running |
 | `determinism` | Two 15-minute matches with the same seed must end in identical states |
 | `net` | Whole online matches between simulated PCs that run the shipped network code over a fake network with delay and jitter (and once over real sockets): 1v1, 2v2, free for all, computers in seats. Every step must be identical on every PC. Also quitting, lost connections, a frozen PC, a leaving host, pauses, lobby rules, forged and damaged messages, a PC that computes something else, and a rematch |
+| `service` | Engineers repair nine kinds of structure from eight directions; vehicles of all sizes drive onto a repair pad, are repaired and leave; six tanks take turns; two aircraft for each airfield, parking, landing, hangar repairs, losing or selling an airfield; helicopter duels; the *Full RTS* rule |
 | `data` | Every weapon reference resolves, health is positive, mission maps exist |
 | `maps` | Ore available within 12 and 20 cells of every start position |
 | `balance`, `slots`, `units` | Faction win rates with sides swapped, start-position bias, and a stat table of every unit |

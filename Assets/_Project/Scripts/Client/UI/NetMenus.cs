@@ -92,7 +92,11 @@ namespace RTS.Client
             MapPicker(r, spec, host, s => PickNetMap(net, s));
             GeneratorPanel(r, spec, host, s => PickNetMap(net, s));
             NetSeats(r, net, spec);
-            if (RulesPanel(r, c.Settings, host, false)) net.HostChanged(true);
+            if (RulesPanel(r, c.Settings, host, false))
+            {
+                if (!c.Settings.DirectControl) foreach (var s in c.Slots) s.Soldier = false;
+                net.HostChanged(true);
+            }
 
             if (UIKit.Btn(new Rect(r.x + 24, r.yMax - 70, 200, 48), "Leave", UIKit.ButtonBig)) { _root.CloseNet(); return; }
             if (host)
@@ -162,7 +166,7 @@ namespace RTS.Client
                 if (person)
                 {
                     changed |= CommanderButton(new Rect(pl.x + 216, y + 38, 200, 30), s, mine && c.Settings.Commanders);
-                    changed |= RoleButton(new Rect(pl.x + 422, y + 38, 200, 30), s, mine);
+                    changed |= RoleButton(new Rect(pl.x + 422, y + 38, 200, 30), s, mine && c.Settings.DirectControl);
                 }
                 else
                 {

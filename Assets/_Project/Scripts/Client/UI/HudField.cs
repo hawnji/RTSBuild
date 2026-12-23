@@ -21,7 +21,7 @@ namespace RTS.Client
             var pc = _s.Controller;
             var units = pc.SelectedUnits();
             float y = vh - 176, x = 10;
-            if (units.Count > 0 && units.Exists(Commands.CanDrive))
+            if (W.Settings.DirectControl && units.Count > 0 && units.Exists(Commands.CanDrive))
             {
                 var r = new Rect(x, y - 42, 150, 38); UIKit.Block(r);
                 if (UIKit.Btn(r, "<b>Take control</b> <size=10>(" + Key(GameAction.TakeControl) + ")</size>", UIKit.ButtonSmall)) _s.ToggleControl();

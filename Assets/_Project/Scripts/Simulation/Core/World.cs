@@ -39,6 +39,7 @@ namespace RTS.Sim
         public CombatSystem Combat;
         public MovementSystem Movement;
         public UnitBehaviorSystem Behavior;
+        public ServiceSystem Service;
         public EconomySystem Economy;
         public ProductionSystem Production;
         public SupportPowerSystem Powers;
@@ -69,6 +70,7 @@ namespace RTS.Sim
             Combat = new CombatSystem(this);
             Movement = new MovementSystem(this);
             Behavior = new UnitBehaviorSystem(this);
+            Service = new ServiceSystem(this);
             Economy = new EconomySystem(this);
             Production = new ProductionSystem(this);
             Powers = new SupportPowerSystem(this);
@@ -198,6 +200,7 @@ namespace RTS.Sim
             if (e is Building b)
             {
                 b.Repairing = false;
+                if (old != newOwner) Service.Disband(b);
                 Economy.RecalculatePlayer(old);
                 Economy.RecalculatePlayer(newOwner);
                 Powers.OnBuildingAdded(b);
@@ -262,12 +265,7 @@ namespace RTS.Sim
                 RemoveBuildingFootprint(b);
                 if (b.Garrison.Count > 0) Garrisons.Evacuate(b, 0.5f);
                 if (victimOwner != null) victimOwner.Stats.BuildingsLost++;
-                // Release docked aircraft
-                foreach (var padId in b.Pads)
-                {
-                    var a = GetUnit(padId);
-                    if (a != null) { a.AState = AirState.TakingOff; a.PadBuildingId = 0; a.PadIndex = -1; }
-                }
+                Service.Disband(b);
                 Emit(new SimEvent { Type = SimEventType.BuildingDestroyed, Player = e.Owner, EntityId = e.Id, Pos = b.Center, Text = b.DefId, Value = Math.Max(b.W, b.H) });
                 Economy.RecalculatePlayer(e.Owner);
                 Powers.RefreshOwnership(e.Owner);
@@ -298,6 +296,7 @@ namespace RTS.Sim
                 if (victimOwner != null) victimOwner.Stats.UnitsLost++;
                 Emit(new SimEvent { Type = SimEventType.UnitDied, Player = e.Owner, EntityId = e.Id, Pos = u.Pos, Text = u.DefId, Value = u.Height, OtherId = killerId });
                 ReleasePad(u);
+                Service.Release(u);
                 // Passengers die with a destroyed transport unless it is a ground vehicle (they bail out).
                 foreach (var pid in u.Passengers)
                 {

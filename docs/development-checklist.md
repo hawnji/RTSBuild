@@ -23,7 +23,7 @@ Status of each part of the original brief.
 | Base building, placement rules, sell, repair | ✅ | Placement near own structures, wall drag, rotation, power drain |
 | Ore economy, refineries, silos, ore regrowth, gem-grade crystals | ✅ | |
 | Power grid, low-power penalties | ✅ | Slower production, defences and radar offline |
-| Infantry, vehicles, aircraft (ammo + rearming on pads), naval incl. submarines | ✅ | |
+| Infantry, vehicles, aircraft (ammo, runways with two places each, repairs in the hangar), naval incl. submarines | ✅ | |
 | Commands: move, attack-move, attack, force fire/move, guard, patrol, stop, scatter, deploy, waypoints | ✅ / 🟡 | Simulation ✅, input handling 🟡 |
 | Formations, stances (4), veterancy (3 ranks) | ✅ | |
 | Projectiles and armour/warhead tables | ✅ | 10 projectile kinds, 9 armour types |

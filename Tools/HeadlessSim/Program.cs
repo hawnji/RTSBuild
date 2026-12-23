@@ -17,6 +17,7 @@ namespace RTS.Headless
     ///   determinism  same seed twice must produce identical state
     ///   net        online matches between simulated PCs with lag, lost players, pauses, cheats and a rematch
     ///   features   promotions, abilities, heroes, deposits, garrisons, salvage, storms and driving a unit
+    ///   service    repair pads, airfields, engineers, helicopter guns, the third-person rule
     ///   mapgen     generated maps: codes, fairness, neutral buildings
     ///   modes      Last Stand, War Run and soldiers
     ///   aifeatures computer opponents using all of it on generated maps
@@ -49,6 +50,7 @@ namespace RTS.Headless
                 if (mode == "determinism" || mode == "all") RunDeterminism();
                 if (mode == "net" || mode == "all") RunNet(filter);
                 if (mode == "features" || mode == "all") RunFeatures();
+                if (mode == "service" || mode == "all") RunService();
                 if (mode == "mapgen" || mode == "all") RunMapGen();
                 if (mode == "modes" || mode == "all") RunModes();
                 if (mode == "aifeatures" || mode == "all") RunAiFeatures();

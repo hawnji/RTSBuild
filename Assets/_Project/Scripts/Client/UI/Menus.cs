@@ -230,12 +230,13 @@ namespace RTS.Client
                 else if (s.Enabled)
                 {
                     CommanderButton(new Rect(pl.x + 166, y + 38, 200, 30), s, c.Settings.Commanders);
-                    RoleButton(new Rect(pl.x + 372, y + 38, 200, 30), s, true);
+                    RoleButton(new Rect(pl.x + 372, y + 38, 200, 30), s, c.Settings.DirectControl);
                 }
                 y += 80;
             }
 
             RulesPanel(r, c.Settings, true, true);
+            if (!c.Settings.DirectControl) foreach (var s in c.Slots) s.Soldier = false;
             if (c.Settings.Mode != GameMode.LastStand) c.Slots[0].Enabled = c.Slots[1].Enabled = true;
 
             if (UIKit.Btn(new Rect(r.x + 24, r.yMax - 70, 200, 48), "Back", UIKit.ButtonBig)) _root.Go(UiScreen.MainMenu);
@@ -301,6 +302,7 @@ namespace RTS.Client
             if (Rule("Mode: " + (stand ? "Last Stand" : "Battle"), "Last Stand: everyone together against wave after wave from all sides.", stand)) { g.Mode = stand ? GameMode.Skirmish : GameMode.LastStand; if (!stand && g.StartBase == StartingBase.MCV) g.StartBase = StartingBase.SmallBase; }
             if (Rule("Waves: " + g.Waves, "Last Stand: how many waves you have to survive.", false, stand)) g.Waves = g.Waves >= 20 ? 8 : g.Waves + 4;
             if (Rule("Attackers: " + g.Horde, "Last Stand: how strong the waves are.", false, stand)) g.Horde = (AIDifficulty)(((int)g.Horde + 1) % 4);
+            if (Rule("Control: " + (g.DirectControl ? "Hybrid" : "Full RTS"), g.DirectControl ? "Hybrid: command from above, or take control of a unit in third person." : "Full RTS: everyone commands from above. No third person, no soldiers.")) g.DirectControl = !g.DirectControl;
             if (Rule("Heroes: " + (g.Heroes ? "On" : "Off"), "One hero for each side, built at the factory once you have radar.")) g.Heroes = !g.Heroes;
             if (Rule("Commanders: " + (g.Commanders ? "On" : "Off"), "A bonus from the start and up to three upgrades during the battle.")) g.Commanders = !g.Commanders;
             int[] credits = { 2500, 5000, 10000, 20000, 50000 };
@@ -579,8 +581,8 @@ namespace RTS.Client
                     "<b>Power.</b> Most structures consume power. If consumption exceeds production, production slows, radar goes offline and powered defenses stop firing.\n\n" +
                     "<b>Building.</b> Choose a structure on the sidebar; when it is READY click it again and place it near your existing buildings. Press Tab to rotate walls and gates. Right-click an item to put it on hold, again to cancel (full refund of money spent).\n\n" +
                     "<b>Combat.</b> Every weapon has a warhead with different effectiveness against infantry, light, medium and heavy armor, aircraft, ships and structures. Units gain veterancy (veteran, elite) from kills. Splash damage can hurt your own units.\n\n" +
-                    "<b>Aircraft</b> carry limited ammunition and return to their hangar pads to rearm.\n\n" +
-                    "<b>Engineers</b> capture damaged enemy and neutral structures and repair your own. Tech structures (derricks, hospitals, relays) grant bonuses when captured.\n\n" +
+                    "<b>Aircraft</b> live on airfields, two on each. They return to their runway to rearm, and roll into the hangar for repairs when they are damaged. Build more airfields for a larger air force. Helicopters carry a gun against other aircraft.\n\n" +
+                    "<b>Engineers</b> capture damaged enemy and neutral structures. They also repair your own: right-click a damaged structure, or leave them near your base and they find the work themselves. Damaged vehicles drive onto a repair pad when you right-click it. Tech structures (derricks, hospitals, relays) grant bonuses when captured.\n\n" +
                     "<b>Controls.</b> Left-click select, drag to box-select, right-click to order. A = attack-move, G = guard, S = stop, P = patrol, D = deploy/unload, T = cycle stance, X = scatter, H = home base, Space = last alert, Ctrl+number = assign group, R = repair mode, Z = sell mode, F6 quick save, F9 quick load, Esc = menu. All keys can be rebound in Options.", UIKit.Label);
             }
             else
@@ -617,7 +619,7 @@ namespace RTS.Client
                     var wd = Catalog.Weapon(w); if (wd == null) continue;
                     text += $"\n\n<b>{wd.Name}</b>: {wd.Damage} dmg ({wd.Warhead}), range {wd.Range}, {wd.Burst}x every {wd.Cooldown:0.##}s{(wd.Splash > 0 ? ", splash " + wd.Splash : "")}. Targets: {wd.Targets}";
                 }
-                if (u.Ammo > 0) text += $"\nAmmunition: {u.Ammo} (rearms at hangar)";
+                if (u.Ammo > 0) text += $"\nAmmunition: {u.Ammo} (rearms at an airfield)";
                 if (u.TransportCapacity > 0) text += $"\nTransport capacity: {u.TransportCapacity}";
                 if (u.Abilities.Count > 0) text += "\nAbilities: " + string.Join(", ", u.Abilities);
             }

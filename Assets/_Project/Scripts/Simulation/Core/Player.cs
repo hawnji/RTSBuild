@@ -40,6 +40,7 @@ namespace RTS.Sim
         [SinceSave(5)] public AIDifficulty Horde = AIDifficulty.Normal;     // Last Stand: strength of the attackers
         [SinceSave(5)] public bool Heroes = true;
         [SinceSave(5)] public bool Commanders = true;
+        [SinceSave(6)] public bool DirectControl = true;       // may players drive a unit themselves? false = a pure strategy game
         public bool Has(Twist t) => (Twists & t) != 0;
     }
 

@@ -135,6 +135,12 @@ namespace RTS.Sim
         [SinceSave(5)] public int DriveForward, DriveSide;     // -1, 0 or 1
         [SinceSave(5)] public bool DriveFire;
         [SinceSave(5)] public Vec2 DriveAim;
+        // Repairs on a pad or in a hangar (ServiceSystem)
+        [SinceSave(6)] public int ServiceId, ServiceStep;
+        [SinceSave(6)] public Vec2 ServicePoint;
+        [SinceSave(6)] public Int2 OrderedEntry;       // the side of the pad it came in from
+        /// <summary>Under the roof of its hangar: out of sight and out of the line of fire.</summary>
+        public bool InHangar => IsAir && ServiceStep == ServiceSystem.Inside;
 
         public override bool IsBuilding => false;
         public override float Radius => Def.Radius;
@@ -186,7 +192,8 @@ namespace RTS.Sim
         public Vec2 Rally;
         public bool HasRally;
         public bool Powered = true;
-        public int[] Pads = new int[0];   // aircraft ids per pad
+        public int[] Pads = new int[0];   // aircraft that belong here, one per slot, at home or not
+        [SinceSave(6)] public int Servicing;            // the unit on the repair pad or in the hangar
         public float ProduceFlash;        // presentation hint: time since produced
         public float AcquireTimer;
         public int OriginalOwner;

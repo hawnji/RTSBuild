@@ -7,10 +7,10 @@ using UnityEngine;
 namespace RTS.Client
 {
     /// <summary>
-    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField]" plays computer-only battles, saves a set of
+    /// Developer aid: "AuriteFront.exe -photoTour &lt;folder&gt; [-tourMaps a,b] [-tourField | -tourService]" plays computer-only battles, saves a set of
     /// screenshots from each (bases, fighting, close-ups, overview) with a frame-rate log, and quits. With -tourField it shows
     /// the driven unit, promotions, abilities, storms, Last Stand and the War Run instead. Muted, and it never
-    /// touches saves or settings.
+    /// touches saves or settings. With -tourService it shows the airfield, the repair pad, engineers and a helicopter duel.
     /// </summary>
     public class PhotoTour : MonoBehaviour
     {
@@ -18,7 +18,7 @@ namespace RTS.Client
         public static bool Running { get; private set; }
 
         string _dir;
-        bool _field;
+        bool _field, _service;
         string[] _maps = { "twin_rivers", "dust_basin", "frostbite_pass", "iron_strait" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -31,6 +31,7 @@ namespace RTS.Client
             var t = new GameObject("PhotoTour").AddComponent<PhotoTour>();
             DontDestroyOnLoad(t.gameObject);
             t._dir = args[i + 1];
+            t._service = Array.IndexOf(args, "-tourService") >= 0;
             t._field = Array.IndexOf(args, "-tourField") >= 0;
             int m = Array.IndexOf(args, "-tourMaps");
             if (m >= 0 && m + 1 < args.Length) t._maps = args[m + 1].Split(',');
@@ -50,7 +51,8 @@ namespace RTS.Client
             GameRoot.I.SkirmishPreset(4, true);
             yield return new WaitForSecondsRealtime(1f);
             yield return Shot("menu_watch_ai");
-            if (_field) yield return FieldTour();
+            if (_service) yield return ServiceTour();
+            else if (_field) yield return FieldTour();
             else foreach (var map in _maps) yield return Tour(map);
             Application.Quit();
         }
@@ -161,6 +163,90 @@ namespace RTS.Client
             s.Speed = 1f;
             yield return new WaitForSecondsRealtime(8f);
             yield return Shot("field_j_soldier_wave");
+        }
+
+        // ------------------------------------------------------------------ airfield, repair pad, engineers, helicopters
+        IEnumerator ServiceTour()
+        {
+            var c = new SkirmishConfig { MapId = RandomMap.MapId(new RandomMapOptions { Size = 1, Theme = MapTheme.Temperate, Seed = 99 }) };
+            c.Settings.StartBase = StartingBase.SmallBase; c.Settings.StartingCredits = 25000; c.Settings.Fog = RTS.Sim.FogMode.Off;
+            c.Settings.DirectControl = false;
+            c.Slots.Add(new SlotConfig { Human = true, Faction = FactionId.Alliance, Team = 0, Color = 0, Name = "Commander" });
+            c.Slots.Add(new SlotConfig { Faction = FactionId.Dominion, Team = 1, Color = 1, Difficulty = AIDifficulty.Easy, Name = "Dominion AI" });
+            GameRoot.I.StartSkirmish(c);
+            while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
+            var s = GameRoot.I.Session; var w = s.W;
+            var home = BaseOf(s, 0);
+
+            // Clear ground near the base for a structure of this size.
+            Building Build(string id)
+            {
+                var d = Catalog.Building(id);
+                for (int r = 5; r < 40; r++)
+                    for (int k = 0; k < 24; k++)
+                    {
+                        var at = home + Vec2.FromAngle(k * 0.2618f) * r;
+                        var o = new Int2((int)at.X, (int)at.Y);
+                        bool free = true;
+                        for (int x = -2; x < d.Width + 2 && free; x++)
+                            for (int y = -2; y < d.Height + 2 && free; y++)
+                                free = w.Map.PassableStatic(o.X + x, o.Y + y, MoveClass.Vehicle) && w.BuildingAtCell(o.X + x, o.Y + y) == null;
+                        if (free) return w.SpawnBuilding(id, 0, o);
+                    }
+                return null;
+            }
+            Unit Put(string id, int owner, Vec2 at)
+            {
+                var cell = w.FindFreeCellNear(at, MoveClass.Vehicle, 6);
+                return w.SpawnUnit(id, owner, cell.HasValue ? cell.Value.Center : at);
+            }
+            IEnumerator Wait(Func<bool> done, float seconds)
+            {
+                float end = Time.realtimeSinceStartup + seconds;
+                while (!done() && Time.realtimeSinceStartup < end) yield return null;
+            }
+
+            for (int i = 0; i < 4; i++) Build("ca_power");
+            var pad = Build("ca_repair"); var field = Build("ca_hangar"); Build("ca_radar");
+            if (pad == null || field == null) yield break;
+            yield return View(s, field.Center, 8f, "service_a_airfield_empty");
+            var hornet = w.SpawnUnit("ca_hornet", 0, field.Center); w.Service.Deliver(hornet, field, 0);
+            yield return View(s, field.Center, 6f, "service_a_rolling_out");
+            yield return Wait(() => hornet.ServiceStep == ServiceSystem.None, 12f);
+            var jet = w.SpawnUnit("ca_falcon", 0, field.Center); w.Service.Deliver(jet, field, 1);
+            yield return Wait(() => jet.ServiceStep == ServiceSystem.None, 12f);
+            s.Controller.Selection.Clear(); s.Controller.Selection.Add(field.Id);
+            yield return View(s, field.Center, 7f, "service_b_two_on_the_runway");
+            jet.Hp = jet.MaxHp * 0.4f;
+            yield return Wait(() => jet.InHangar, 15f);
+            yield return View(s, field.Center, 6f, "service_c_repairs_in_hangar");
+            s.Controller.Selection.Clear();
+            w.Orders.Move(new[] { jet.Id }, 0, field.Center + (home - field.Center).Normalized * 12f);
+            yield return Wait(() => jet.AState == AirState.TakingOff, 15f);
+            yield return View(s, field.Center, 9f, "service_d_take_off");
+            yield return Wait(() => jet.AState == AirState.Flying, 10f);
+            w.Orders.ReturnToBase(new[] { jet.Id }, 0);
+            yield return Wait(() => jet.AState == AirState.Landing && Vec2.Distance(jet.Pos, field.Center) < 5f, 40f);
+            yield return View(s, field.Center, 9f, "service_d_landing");
+
+            var tank = Put("ca_sabre", 0, pad.Center + new Vec2(0, -5f)); tank.Hp = tank.MaxHp * 0.3f;
+            w.Orders.RepairAtDepot(new[] { tank.Id }, 0, pad.Id);
+            yield return Wait(() => tank.ServiceStep == ServiceSystem.Inside, 20f);
+            s.Controller.Selection.Clear(); s.Controller.Selection.Add(tank.Id);
+            yield return View(s, pad.Center, 6f, "service_e_on_the_pad");
+            yield return Wait(() => tank.ServiceStep == ServiceSystem.None && tank.Hp >= tank.MaxHp, 30f);
+            yield return View(s, pad.Center, 6f, "service_e_repaired");
+
+            pad.Hp = pad.MaxHp * 0.4f;
+            var engineer = Put("ca_engineer", 0, pad.Center + new Vec2(4f, -3f));
+            w.Orders.Capture(new[] { engineer.Id }, 0, pad.Id);
+            yield return Wait(() => pad.Hp > pad.MaxHp * 0.5f, 20f);
+            yield return View(s, pad.Center, 5f, "service_f_engineer");
+
+            var foe = w.SpawnUnit("id_harrow", 1, field.Center + new Vec2(-6f, -7f));
+            w.Orders.Attack(new[] { hornet.Id }, 0, foe.Id, false);
+            yield return Wait(() => hornet.SinceFired < 0.3f && hornet.AState == AirState.Flying, 20f);
+            for (int i = 0; i < 3; i++) yield return View(s, (hornet.Pos + foe.Pos) * 0.5f, 7f, "service_g_duel" + i);
         }
 
         IEnumerator Selected(GameSession s, Unit u, string name)

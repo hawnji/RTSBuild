@@ -65,7 +65,7 @@ namespace RTS.Client
 
         bool RoleButton(Rect b, SlotConfig s, bool enabled)
         {
-            if (b.Contains(Event.current.mousePosition)) _ruleHelp = "A soldier has no base. They drive one unit in a teammate's army and come back when it is lost.";
+            if (b.Contains(Event.current.mousePosition)) _ruleHelp = !enabled && !s.Soldier ? "Soldiers need the rule Control: Hybrid." : "A soldier has no base. They drive one unit in a teammate's army and come back when it is lost.";
             if (!UIKit.Btn(b, s.Soldier ? "<color=#ffd040>Role: Soldier</color>" : "Role: Commander", UIKit.ButtonSmall, enabled)) return false;
             s.Soldier = !s.Soldier;
             return true;
@@ -219,7 +219,7 @@ namespace RTS.Client
 
         // ================================================================== Field Manual
         const string FieldGuide =
-            "<b>Take control.</b> Select an armed unit and press C to drive it from behind: the mouse aims, the left button fires, the right button zooms, WASD moves. A tank takes the most damage from behind. Your army keeps following its orders. C or Esc brings you back.\n\n" +
+            "<b>Take control.</b> Select an armed unit and press C to drive it from behind: the mouse aims, the left button fires, the right button zooms, WASD moves. A tank takes the most damage from behind. Your army keeps following its orders. C or Esc brings you back. The rule Control: Full RTS turns this off for everyone in the battle.\n\n" +
             "<b>Promotions.</b> A unit that becomes a veteran can take one of two paths, each with its own strength. Pick on the card above the command bar, or let one choice count for the whole type.\n\n" +
             "<b>Abilities.</b> Some units and every hero have abilities: E, F, V and Y, or the buttons. Right-click a button to let the unit use it by itself.\n\n" +
             "<b>Deposits.</b> Volt (blue), Ember (red) and Veil (violet) deposits unlock a special unit and a support power for whoever holds them. Capture them with an engineer.\n\n" +
