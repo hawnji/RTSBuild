@@ -105,7 +105,9 @@ Shader "RTS/VertexLit"
                     c = lerp(c, float3(0.20, 0.155, 0.115) * (0.6 + rough.g * 0.8), rim * 0.6);
                     c = lerp(c, float3(0.004, 0.0035, 0.003), hole);
                     gloss *= 1 - soot * 0.9;
-                    ember = hole * smoothstep(0.6, 0.85, hurt) * smoothstep(0.45, 0.8, rough.b + 0.12 * sin(_Time.y * 5 + i.wpos.x * 3 + i.wpos.z * 4));
+                    // A few glowing spots deep in the holes, never on the ground slab.
+                    float4 coal = RtsNoise(buv * 5.3 + 0.19);
+                    ember = hole * smoothstep(0.6, 0.95, hurt) * step(0.12, i.opos.y) * smoothstep(0.62, 0.78, coal.b + 0.05 * sin(_Time.y * 5 + i.wpos.x * 3 + i.wpos.z * 4));
                 }
 
                 float3 L = normalize(_RTSLightDir.xyz + float3(0.0001, 0, 0));
@@ -114,7 +116,7 @@ Shader "RTS/VertexLit"
                 float3 lit = c * (RtsAmbient(n) + _RTSSunLin.rgb * lam * sun);
                 // Vertex alpha below 1 marks self-lit parts (lights, glowing panels) in imported models.
                 float glow = (1 - i.color.a) * 6 * _VertexGlow;
-                lit += c * (_Emission + glow) + float3(1.3, 0.33, 0.05) * ember;
+                lit += c * (_Emission + glow) + float3(0.55, 0.12, 0.018) * ember;
                 if (_Spec > 0 || _Rim > 0)
                 {
                     float3 V = RtsViewDir(i.wpos);

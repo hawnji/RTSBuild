@@ -279,6 +279,22 @@ namespace RTS.Client
                 return w.SpawnUnit(id, owner, cell.HasValue ? cell.Value.Center : at);
             }
             var shown = new System.Collections.Generic.HashSet<string>();
+            // One of each kind, also of those this map does not have.
+            foreach (var kind in new[] { "shelter_bunker", "shelter_tower", "shelter_block" })
+            {
+                if (w.Buildings.Exists(b => b.DefId == kind)) continue;
+                var d = Catalog.Building(kind); int nobody = w.Players.Find(p => p.IsNeutral).Id; bool placed = false;
+                for (int r = 12; r < 30 && !placed; r++)
+                    for (int k = 0; k < 24 && !placed; k++)
+                    {
+                        var at = Int2.Floor(BaseOf(s, 0) + Vec2.FromAngle(k * 0.2618f) * r);
+                        bool free = true;
+                        for (int x = -2; x < d.Width + 2 && free; x++)
+                            for (int y = -2; y < d.Height + 2 && free; y++)
+                                free = w.Map.PassableStatic(at.X + x, at.Y + y, MoveClass.Vehicle) && w.BuildingAtCell(at.X + x, at.Y + y) == null;
+                        if (free) { w.SpawnBuilding(kind, nobody, at); placed = true; }
+                    }
+            }
             foreach (var b in w.Buildings.ToArray())
             {
                 if (!b.DefId.StartsWith("shelter_") || !shown.Add(b.DefId)) continue;
@@ -296,7 +312,8 @@ namespace RTS.Client
                 b.Hp = b.MaxHp * 0.2f;
                 yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_battered");
                 w.Kill(b, 0);
-                yield return new WaitForSecondsRealtime(0.4f);
+                s.Controller.Selection.Clear(); s.Controller.Selection.AddRange(ids);
+                yield return new WaitForSecondsRealtime(5f);
                 yield return View(s, b.Center, 6f, "front_a_" + b.DefId + "_all_out");
             }
             s.Controller.Selection.Clear();
@@ -359,7 +376,7 @@ namespace RTS.Client
             yield return Shot("front_e_replay_list");
             var tape = GameRoot.I.LastRecording;
             if (tape == null) yield break;
-            GameRoot.I.Watch(tape);
+            GameRoot.I.Watch(Replay.Read(new MemoryStream(tape.Write())));       // as if it came from a file
             yield return null;
             while (GameRoot.I.Screen != UiScreen.InGame) yield return null;
             s = GameRoot.I.Session; s.Speed = 8f;

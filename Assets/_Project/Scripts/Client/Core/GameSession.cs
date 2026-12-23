@@ -62,6 +62,11 @@ namespace RTS.Client
             do ViewPlayer++; while (ViewPlayer < W.Players.Count && (W.Players[ViewPlayer].IsNeutral || W.Players[ViewPlayer].IsHorde));
             if (ViewPlayer >= W.Players.Count) ViewPlayer = -1;
             LookThrough(ViewPlayer);
+            if (ViewPlayer < 0) return;
+            // Go where this side can see something.
+            var home = W.Players[ViewPlayer].StartCell.Center;
+            foreach (var b in W.BuildingsOf(ViewPlayer)) { home = b.Center; break; }
+            FollowAction = false; Cam.LookAt(home);
         }
 
         public void LookThrough(int player)
@@ -333,6 +338,21 @@ namespace RTS.Client
             _ambientTimer += dt;
             if (_ambientTimer < 0.12f) return;
             _ambientTimer = 0;
+            for (int n = 1; n <= W.Bridges.Count; n++)
+            {
+                var st = W.Bridges.StateOf(n);
+                float left = st.Hp / BridgeSystem.MaxHp;
+                if (st.Broken || left > 0.75f) continue;
+                var deck = W.Bridges.CellsOf(n);
+                for (int i = 0; i < (left > 0.5f ? 1 : left > 0.25f ? 3 : 5); i++)
+                {
+                    var c = deck[(i * 37 + n * 11) % deck.Count];
+                    if (!Seen(c.Center)) continue;
+                    var at = new Vector3(c.X + 0.5f, W.Map.LevelAt(c.X, c.Y) * Conv.LevelHeight + 0.25f, c.Y + 0.5f);
+                    Fx.Fire(at, 0.2f);
+                    if (Random.value < 0.6f) Fx.Smoke(at + Vector3.up * 0.2f, 0.26f, new Color(0.1f, 0.095f, 0.09f, 0.6f));
+                }
+            }
             foreach (var kv in Views.Views)
             {
                 var v = kv.Value;
