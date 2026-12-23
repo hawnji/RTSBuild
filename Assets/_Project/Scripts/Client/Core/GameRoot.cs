@@ -415,9 +415,9 @@ namespace RTS.Client
         void Update()
         {
             InputState.BeginFrame();
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float dt = Mathf.Min(Clock.Delta, 0.1f);
             AudioManager.Update(dt);
-            UpdateNet(Mathf.Min(Time.unscaledDeltaTime, 1f));
+            UpdateNet(Mathf.Min(Clock.Delta, 1f));
             IconCache.Process(Screen == UiScreen.Loading ? 0 : 4);
 
             if (Screen == UiScreen.Loading)

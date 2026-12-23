@@ -94,8 +94,8 @@ namespace RTS.Client
         /// <summary>What can be built in every tab, and what cannot be built yet. Counted a few times a second.</summary>
         void ListItems(Player me)
         {
-            if (Time.unscaledTime < _listsAt) return;
-            _listsAt = Time.unscaledTime + 0.15f;
+            if (Clock.Now < _listsAt) return;
+            _listsAt = Clock.Now + 0.15f;
             for (int q = 0; q < 7; q++) { (_open[q] ??= new List<string>()).Clear(); (_closed[q] ??= new List<string>()).Clear(); }
             var f = Catalog.Faction(me.Faction);
             if (f == null) return;
@@ -205,7 +205,7 @@ namespace RTS.Client
             bool first = q.Count > 0 && q[0].DefId == id, ready = me.Ready[(int)_tab] == id;
             c.Is("active", first && !ready); c.Is("done", ready);
             c.Is("poor", !locked && count == 0 && !ready && (me.Credits < cost || NoRunway(me, ud)));
-            if (ready) { c.Progress(-1f, Color.clear); c.State.Set("Ready"); c.State.style.opacity = 0.7f + 0.3f * Mathf.Sin(Time.unscaledTime * 6f); }
+            if (ready) { c.Progress(-1f, Color.clear); c.State.Set("Ready"); c.State.style.opacity = 0.7f + 0.3f * Mathf.Sin(Clock.Now * 6f); }
             else if (first && active != null)
             {
                 float p = Mathf.Clamp01(active.Progress);

@@ -68,7 +68,7 @@ namespace RTS.Client
             Backdrop(0.72f);
             var r = Center(560, 240);
             GUI.Box(r, GUIContent.none, UIKit.Panel);
-            GUI.Label(new Rect(r.x + 20, r.y + 40, r.width - 40, 60), "<size=20>Connecting" + new string('.', 1 + (int)(Time.unscaledTime * 2) % 3) + "</size>", UIKit.CenterLabel);
+            GUI.Label(new Rect(r.x + 20, r.y + 40, r.width - 40, 60), "<size=20>Connecting" + new string('.', 1 + (int)(Clock.Now * 2) % 3) + "</size>", UIKit.CenterLabel);
             if (UIKit.Btn(new Rect(r.x + 180, r.yMax - 74, 200, 48), "Cancel", UIKit.ButtonBig)) _root.CloseNet();
         }
 

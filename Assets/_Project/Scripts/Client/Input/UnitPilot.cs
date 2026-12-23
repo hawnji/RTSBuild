@@ -43,6 +43,10 @@ namespace RTS.Client
         /// <summary>Set when an ability could not be used from here, for the HUD.</summary>
         public float DeniedUntil { get; private set; }
 
+        /// <summary>Plays the controls instead of the mouse and keyboard, for the trailer.</summary>
+        public struct Hand { public int Forward, Side; public bool Fire; public Vector2 Turn; }
+        public Hand? Script;
+
         static Keybinds Keys => ClientSettings.Current.Keys;
 
         // ------------------------------------------------------------------ getting in and out
@@ -86,6 +90,12 @@ namespace RTS.Client
             if (Unit == null) return;
             if (!input) { Send(0, 0, false); return; }
 
+            if (Script is Hand h)
+            {
+                _yaw += h.Turn.x * dt; _pitch += h.Turn.y * dt;
+                Send(h.Forward, h.Side, h.Fire);
+                return;
+            }
             var set = ClientSettings.Current;
             float turn = 0.11f * set.AimSpeed * Mathf.Lerp(1f, 0.45f, _zoom);
             var look = InputState.Look;
@@ -140,7 +150,7 @@ namespace RTS.Client
             bool ok = AbilitySystem.Ready(Unit, index) && (def.Target != AbilityTarget.Enemy || target != 0) && AbilitySystem.InRange(Unit, def, pos) &&
                       _w.Orders.UseAbility(new[] { Unit.Id }, _s.LocalPlayer, def.Id, pos, target);
             if (ok) return;
-            DeniedUntil = Time.unscaledTime + 0.8f;
+            DeniedUntil = Clock.Now + 0.8f;
             AudioManager.Play2D("denied", AudioBus.Ui, 0.6f);
         }
 
@@ -191,7 +201,7 @@ namespace RTS.Client
                     if (free >= reach * 0.8f) break;
                 }
             }
-            _lift = _placed ? Mathf.MoveTowards(_lift, lift, Time.unscaledDeltaTime * 90f) : lift;
+            _lift = _placed ? Mathf.MoveTowards(_lift, lift, Clock.Delta * 90f) : lift;
             var pos = pivot + Back(_lift) * Mathf.Max(0.25f, Reach(pivot, Back(_lift), reach, through));
             // It still looks at what is ahead of the unit, but keeps the unit in the picture unless the player looks up.
             if (_lift > 0.1f)

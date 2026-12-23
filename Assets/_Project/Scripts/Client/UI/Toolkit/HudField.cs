@@ -45,8 +45,8 @@ namespace RTS.Client
         /// <summary>Army and base totals, refreshed twice a second.</summary>
         void CountSides()
         {
-            if (Time.unscaledTime - _sidesAt < 0.5f) return;
-            _sidesAt = Time.unscaledTime;
+            if (Clock.Now - _sidesAt < 0.5f) return;
+            _sidesAt = Clock.Now;
             _sides.Clear();
             foreach (var u in W.Units)
             {
@@ -202,7 +202,7 @@ namespace RTS.Client
                 _targetName.Set(t.Name + (hit && pilot.BehindTarget() ? "   <color=#ffb43c>WEAK SPOT</color>" : ""));
                 _targetHp.Value = t.HpRatio; _targetHp.Color = Ui.Health(t.HpRatio);
             }
-            _denied.Show(Time.unscaledTime < pilot.DeniedUntil);
+            _denied.Show(Clock.Now < pilot.DeniedUntil);
 
             _pilotName.Set(u.Name + (u.Rank > 0 ? "  <size=16><color=#ffb43c>" + RankText(u) + "</color></size>" : ""));
             _pilotHits.Value = AttackInfo.Of(u.Def);

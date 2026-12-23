@@ -247,9 +247,9 @@ namespace RTS.Client
 
             // Pointing at a group opens its list, which stays open while the mouse is in it or on the way to it.
             var m = UiRoot.Mouse;
-            if (!split) foreach (var t in _tilePool.Items) if (t.Under(m)) { _rosterType = t.DefId; _rosterUntil = Time.unscaledTime + 0.3f; }
-            if (_rosterType != null && (_roster.Under(m) || _group.Under(m))) _rosterUntil = Time.unscaledTime + 0.3f;
-            if (split || Time.unscaledTime > _rosterUntil) _rosterType = null;
+            if (!split) foreach (var t in _tilePool.Items) if (t.Under(m)) { _rosterType = t.DefId; _rosterUntil = Clock.Now + 0.3f; }
+            if (_rosterType != null && (_roster.Under(m) || _group.Under(m))) _rosterUntil = Clock.Now + 0.3f;
+            if (split || Clock.Now > _rosterUntil) _rosterType = null;
         }
 
         static void Fill(Tile t, UnitDef d, Player me)

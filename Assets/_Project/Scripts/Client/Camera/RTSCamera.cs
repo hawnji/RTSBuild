@@ -27,7 +27,8 @@ namespace RTS.Client
 
         // View from behind a driven unit (UnitPilot): a normal perspective camera instead of the one from above.
         public bool Chasing { get; private set; }
-        const float ChaseFar = 80f;
+        /// <summary>How far the perspective camera sees, and how thick the air is. The trailer camera looks further.</summary>
+        public float ChaseFar = 80f, ChaseHaze = 1f / 40f;
         Vector3 _chasePos; Quaternion _chaseRot; float _chaseFov;
 
         public RTSCamera(Camera cam, MapData map)
@@ -132,7 +133,7 @@ namespace RTS.Client
             var shake = _shake > 0 ? (Vector3)(Random.insideUnitCircle * _shake * 0.25f) : Vector3.zero;
             Cam.orthographic = !Chasing;
             Cam.backgroundColor = Chasing ? SceneLighting.Horizon : new Color(0.04f, 0.04f, 0.05f);
-            SceneLighting.SetHaze(Chasing ? 1f / 40f : 0f);
+            SceneLighting.SetHaze(Chasing ? ChaseHaze : 0f);
             if (Chasing)
             {
                 Cam.fieldOfView = _chaseFov;

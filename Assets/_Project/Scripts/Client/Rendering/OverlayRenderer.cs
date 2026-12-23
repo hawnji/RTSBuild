@@ -18,6 +18,8 @@ namespace RTS.Client
         readonly MeshBuilder _ground = new MeshBuilder(), _top = new MeshBuilder();
         readonly Mesh _groundMesh, _topMesh;
         Unit _driven;
+        /// <summary>For pictures of nothing but the battlefield.</summary>
+        public bool Hidden;
         readonly List<(Vector3 pos, float t)> _markers = new List<(Vector3, float)>();
 
         public OverlayRenderer(World w, ViewManager views, PlayerController pc, Transform parent)
@@ -44,6 +46,7 @@ namespace RTS.Client
 
         public void Update(float dt, Camera cam, float time)
         {
+            if (Hidden) { _groundMesh.Clear(); _topMesh.Clear(); return; }
             var sel = new HashSet<int>(_pc.Selection);
             _driven = null;
             foreach (var u in _w.UnitsOf(_pc.Player)) if (u.Driven) _driven = u;

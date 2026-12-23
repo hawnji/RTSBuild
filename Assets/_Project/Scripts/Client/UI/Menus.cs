@@ -32,7 +32,7 @@ namespace RTS.Client
         public UiScreen ReturnFromOptions = UiScreen.MainMenu;
         public UiScreen ReturnFromLoad = UiScreen.MainMenu;
 
-        void Status(string s) { _status = s; _statusTime = Time.unscaledTime; }
+        void Status(string s) { _status = s; _statusTime = Clock.Now; }
 
         static Rect Center(float w, float h) => new Rect((UIKit.VW - w) * 0.5f, (UIKit.VH - h) * 0.5f, w, h);
 
@@ -40,7 +40,7 @@ namespace RTS.Client
 
         void DrawStatus()
         {
-            if (_status == null || Time.unscaledTime - _statusTime > 4f) return;
+            if (_status == null || Clock.Now - _statusTime > 4f) return;
             var r = new Rect(UIKit.VW * 0.5f - 300, UIKit.VH - 60, 600, 36);
             GUI.Box(r, GUIContent.none, UIKit.PanelDark);
             GUI.Label(r, _status, UIKit.CenterLabel);
@@ -112,7 +112,7 @@ namespace RTS.Client
 
         public void OpenBriefing(MissionDef m)
         {
-            _briefing = m; _briefingStart = Time.unscaledTime;
+            _briefing = m; _briefingStart = Clock.Now;
             _difficulty = (AIDifficulty)Mathf.Clamp(ClientSettings.Current.LastDifficulty, 0, 3);
             if (_briefingMap != null) UnityEngine.Object.Destroy(_briefingMap);
             _briefingMap = MapPreview(m.Map, 256);
@@ -160,7 +160,7 @@ namespace RTS.Client
             GUI.Label(new Rect(r.x + 24, r.y + 16, 900, 40), $"MISSION {m.Index}: {m.Title.ToUpper()}", UIKit.Header);
             GUI.Label(new Rect(r.x + 26, r.y + 56, 900, 24), $"<color=#a0a0a0>{m.Location}  -  {m.Date}</color>", UIKit.LabelSmall);
             // briefing text with teletype reveal
-            int chars = Mathf.Min(m.Briefing.Length, (int)((Time.unscaledTime - _briefingStart) * 90f));
+            int chars = Mathf.Min(m.Briefing.Length, (int)((Clock.Now - _briefingStart) * 90f));
             var ta = new Rect(r.x + 24, r.y + 96, 760, r.height - 190);
             GUI.Box(ta, GUIContent.none, UIKit.PanelDark);
             GUI.Label(new Rect(ta.x + 16, ta.y + 14, ta.width - 32, ta.height - 28), "<size=19>" + m.Briefing.Substring(0, chars) + (chars < m.Briefing.Length ? "_" : "") + "</size>", UIKit.Label);

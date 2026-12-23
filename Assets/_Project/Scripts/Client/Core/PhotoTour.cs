@@ -16,7 +16,7 @@ namespace RTS.Client
     public partial class PhotoTour : MonoBehaviour
     {
         /// <summary>True while a tour drives the camera, so a mouse at the window edge must not scroll it.</summary>
-        public static bool Running { get; private set; }
+        public static bool Running { get; internal set; }
 
         string _dir;
         bool _field, _harvest, _ui, _service, _frontline, _sides;

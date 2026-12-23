@@ -94,7 +94,7 @@ namespace RTS.Client
             bool own = me != null && !_s.Spectator;
             if (_money.Show(own))
             {
-                _credits = Mathf.MoveTowards(_credits, me.Credits, Mathf.Max(20f, Mathf.Abs(me.Credits - _credits) * 4f) * Time.unscaledDeltaTime);
+                _credits = Mathf.MoveTowards(_credits, me.Credits, Mathf.Max(20f, Mathf.Abs(me.Credits - _credits) * 4f) * Clock.Delta);
                 bool full = me.StorageCap > 0 && me.Credits >= me.StorageCap - 1;
                 _creditsText.Set(Mathf.FloorToInt(_credits).ToString("N0")); _creditsText.Is("full", full);
                 _storage.Set(full ? "<color=#ff8040>storage full</color>" : "of " + Mathf.FloorToInt(me.StorageCap).ToString("N0"));
@@ -109,7 +109,7 @@ namespace RTS.Client
             if (_speed.Show(_s.Mission == null && !_s.Demo && _s.Net == null && !_s.Spectator)) _speedText.Set(_s.Speed.ToString("0.##") + "x");
             _objectivesButton.Show(_s.Mission != null); _objectivesButton.On = _s.ShowObjectives;
             _menuButton.Show(!command);
-            if (_fps.Show(ClientSettings.Current.ShowFps) && Time.unscaledTime > _fpsAt) { _fpsAt = Time.unscaledTime + 0.25f; _fps.Set(Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)) + " fps"); }
+            if (_fps.Show(ClientSettings.Current.ShowFps) && Clock.Now > _fpsAt) { _fpsAt = Clock.Now + 0.25f; _fps.Set(Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)) + " fps"); }
         }
 
         // ------------------------------------------------------------------ left: commander, support powers, objectives
