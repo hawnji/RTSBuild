@@ -329,6 +329,9 @@ namespace RTS.Client
                 _tipTitle.Set(t.Title); _tipText.Set(t.Text ?? "");
                 if (_tipHitRow.Show(t.Attacks != Attacks.None)) { _tipHits.Value = t.Attacks; _tipHitText.Set(AttackInfo.Words(t.Attacks)); }
                 Place(_tip, m, 16);
+                // Beside the sidebar and above the selection, so that it never covers what the mouse is about to press.
+                if (_side.Contains(owner)) _tip.style.left = _side.worldBound.xMin - _tip.resolvedStyle.width - 8;
+                else if (_bottom.Contains(owner)) _tip.style.top = Mathf.Max(4, (_sel.Contains(owner) ? _sel : owner).worldBound.yMin - _tip.resolvedStyle.height - 8);
             }
         }
 

@@ -23,19 +23,23 @@ namespace RTS.Client
         static void PointAt(VisualElement e)
         {
             if (Ui.TipOwner != null) using (var ev = PointerLeaveEvent.GetPooled()) { ev.target = Ui.TipOwner; Ui.TipOwner.SendEvent(ev); }
-            if (e == null) { InputState.Pretend = null; return; }
+            if (e == null) { InputState.Pretend = new Vector2(UnityEngine.Screen.width, UnityEngine.Screen.height) * 0.5f; return; }
             InputState.Pretend = e.worldBound.center * UIKit.Scale;
             using (var ev = PointerEnterEvent.GetPooled()) { ev.target = e; e.SendEvent(ev); }
         }
 
         IEnumerator UiTour()
         {
+            bool seen = CampaignProgress.Current.IntroSeen;
+            CampaignProgress.Current.IntroSeen = true;      // not saved: the film would hide the campaign menu
+            PointAt(null);
             foreach (var screen in new[] { UiScreen.Campaign, UiScreen.Multiplayer, UiScreen.WarRun, UiScreen.Load, UiScreen.Replays, UiScreen.Options, UiScreen.Credits })
             {
                 GameRoot.I.Go(screen);
                 yield return new WaitForSecondsRealtime(0.6f);
                 yield return Shot("ui_menu_" + screen);
             }
+            CampaignProgress.Current.IntroSeen = seen;
             GameRoot.I.Go(UiScreen.Encyclopedia);
             for (int i = 0; i < 2; i++)
             {

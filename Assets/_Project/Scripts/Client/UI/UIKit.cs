@@ -16,8 +16,8 @@ namespace RTS.Client
         public static float VW => Screen.width / Scale;
         public static float VH => Screen.height / Scale;
         static bool _init;
-        public static GUIStyle Panel, PanelDark, Button, ButtonBig, ButtonSmall, Tab, TabOn, Label, LabelSmall, LabelBold, Title, Header, CenterLabel, RightLabel, Cameo, Tooltip, TextField, Toggle, Subtitle, ListItem, ListItemOn, Badge;
-        public static Texture2D White, PanelTex, PanelDarkTex, BtnTex, BtnHover, BtnActive, TabTex, TabOnTex, CameoTex, Gradient, SideFade;
+        public static GUIStyle Panel, PanelDark, Button, ButtonBig, ButtonSmall, Tab, TabOn, Label, LabelSmall, LabelBold, Title, Header, CenterLabel, RightLabel, Cameo, Tooltip, TextField, Toggle, Subtitle, ListItem, ListItemOn, ButtonOn, Badge;
+        public static Texture2D White, PanelTex, PanelDarkTex, BtnTex, BtnHover, BtnActive, PickedTex, TabTex, TabOnTex, CameoTex, Gradient, SideFade;
         public static Color Accent = new Color(1f, 0.706f, 0.235f);
         public static Color AccentAlliance = new Color(0.35f, 0.6f, 0.95f);
         public static Color AccentDominion = new Color(0.9f, 0.32f, 0.22f);
@@ -44,6 +44,20 @@ namespace RTS.Client
             return t;
         }
 
+        /// <summary>The track of a slider: a thin bar in the middle of a picture as high as the knob.</summary>
+        static Texture2D Groove()
+        {
+            var t = new Texture2D(12, 20, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 20; y++)
+                for (int x = 0; x < 12; x++)
+                {
+                    float d = new Vector2(Mathf.Max(0, Mathf.Abs(x - 5.5f) - 3f), y - 9.5f).magnitude;
+                    t.SetPixel(x, y, new Color(1, 1, 1, 0.16f * Mathf.Clamp01(3.5f - d)));
+                }
+            t.Apply();
+            return t;
+        }
+
         static GUIStyle Face(GUIStyle s, Font f) { s.font = f; s.fontStyle = FontStyle.Normal; return s; }
 
         public static void Init()
@@ -57,10 +71,11 @@ namespace RTS.Client
             BtnTex = Tex(new Color(0.15f, 0.175f, 0.2f, 0.96f), line, 7, new Color(0.19f, 0.22f, 0.25f, 0.96f));
             BtnHover = Tex(new Color(0.23f, 0.265f, 0.3f, 0.98f), new Color(1f, 0.71f, 0.24f, 0.75f), 7, new Color(0.28f, 0.315f, 0.35f, 0.98f));
             BtnActive = Tex(new Color(0.94f, 0.64f, 0.18f), new Color(1f, 0.8f, 0.45f), 7, new Color(1f, 0.73f, 0.3f));
+            PickedTex = Tex(new Color(0.27f, 0.2f, 0.08f, 0.96f), Accent, 7, new Color(0.34f, 0.25f, 0.1f, 0.96f));
             TabTex = Tex(new Color(1, 1, 1, 0.05f), clear, 7);
             TabOnTex = BtnActive;
             CameoTex = Tex(new Color(0.07f, 0.09f, 0.11f), line, 7, new Color(0.17f, 0.21f, 0.25f));
-            var track = Tex(new Color(1, 1, 1, 0.09f), clear, 3); var thumb = Tex(new Color(1, 1, 1, 0.32f), clear, 3); var knob = Tex(Accent, new Color(1f, 0.85f, 0.55f), 9);
+            var track = Tex(new Color(1, 1, 1, 0.09f), clear, 3); var groove = Groove(); var thumb = Tex(new Color(1, 1, 1, 0.32f), clear, 3); var knob = Tex(Accent, new Color(1f, 0.85f, 0.55f), 9);
             Gradient = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
             for (int i = 0; i < 64; i++) Gradient.SetPixel(0, i, new Color(0, 0, 0, i / 63f));
             Gradient.Apply();
@@ -100,13 +115,15 @@ namespace RTS.Client
             Toggle = new GUIStyle(Button) { fontSize = 17 };
             Subtitle = new GUIStyle(Label) { fontSize = 22, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             ListItem = Face(new GUIStyle(Button) { alignment = TextAnchor.MiddleLeft, fontSize = 18, padding = new RectOffset(14, 10, 3, 5), normal = { background = TabTex, textColor = text } }, medium);
-            ListItemOn = new GUIStyle(ListItem) { normal = { background = BtnActive, textColor = ink }, hover = { background = BtnActive, textColor = ink } };
+            // Dark, because these carry small grey and coloured text too.
+            ListItemOn = new GUIStyle(ListItem) { normal = { background = PickedTex, textColor = Color.white }, hover = { background = PickedTex, textColor = Color.white } };
+            ButtonOn = new GUIStyle(ButtonSmall) { normal = { background = PickedTex, textColor = Color.white }, hover = { background = PickedTex, textColor = Color.white } };
             Badge = Face(new GUIStyle(Label) { fontSize = 14, alignment = TextAnchor.UpperRight, normal = { textColor = Color.white } }, semi);
 
             // Sliders and scroll bars come from the skin.
             _skin = Object.Instantiate(GUI.skin);
             GUIStyle Bar(Texture2D t, int r, float w, float h) => new GUIStyle { normal = { background = t }, border = Edge(r), fixedWidth = w, fixedHeight = h };
-            _skin.horizontalSlider = new GUIStyle(Bar(track, 3, 0, 8)) { margin = new RectOffset(4, 4, 4, 4), padding = new RectOffset(0, 0, 0, 0) };
+            _skin.horizontalSlider = new GUIStyle { normal = { background = groove }, border = new RectOffset(4, 4, 0, 0), fixedHeight = 20, margin = new RectOffset(4, 4, 4, 4), padding = new RectOffset(0, 0, 0, 0) };
             _skin.horizontalSliderThumb = new GUIStyle(Bar(knob, 9, 20, 20)) { overflow = new RectOffset(0, 0, 0, 0), contentOffset = Vector2.zero, margin = new RectOffset(0, 0, 0, 0) };
             _skin.horizontalSliderThumb.padding = new RectOffset(10, 10, 0, 0);
             _skin.verticalScrollbar = new GUIStyle(Bar(track, 3, 9, 0)) { margin = new RectOffset(5, 3, 4, 4) };
@@ -211,7 +228,7 @@ namespace RTS.Client
     /// </summary>
     public static class IconCache
     {
-        const int Size = 128;
+        const int Size = 160;
         const int Layer = 31;
         static readonly Dictionary<string, Texture2D> _icons = new Dictionary<string, Texture2D>();
         static readonly Queue<string> _pending = new Queue<string>();
@@ -276,16 +293,30 @@ namespace RTS.Client
             float h = mp.Height * 0.5f;
             _cam.transform.rotation = Quaternion.Euler(32f, 45f, 0);
             _cam.transform.position = root.transform.position + Vector3.up * h - _cam.transform.forward * 20f;
-            _cam.orthographicSize = radius;
+            _cam.orthographicSize = radius * 1.4f;
             _cam.targetTexture = _rt;
-            var prevFog = Shader.GetGlobalVector("_RTSFogParams");
+            var prevFog = Shader.GetGlobalVector("_RTSFogParams"); var prev = RenderTexture.active;
             Shader.SetGlobalVector("_RTSFogParams", Vector4.zero);
-            _cam.Render();
-            Shader.SetGlobalVector("_RTSFogParams", prevFog);
-            var prev = RenderTexture.active;
             RenderTexture.active = _rt;
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "icon_" + id };
-            tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+            void Shoot() { _cam.Render(); RenderTexture.active = _rt; tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0); }
+            Shoot();
+            // The first picture shows how much room the model takes. The second one fills the frame with it.
+            var px = tex.GetPixels32(); int x0 = Size, x1 = -1, y0 = Size, y1 = -1;
+            for (int i = 0; i < px.Length; i++)
+            {
+                if (px[i].a < 40) continue;
+                int x = i % Size, y = i / Size;
+                x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y);
+            }
+            if (x1 > x0 && y1 > y0)
+            {
+                float unit = 2f * _cam.orthographicSize / Size;
+                _cam.transform.position += _cam.transform.right * (((x0 + x1 + 1) * 0.5f - Size * 0.5f) * unit) + _cam.transform.up * (((y0 + y1 + 1) * 0.5f - Size * 0.5f) * unit);
+                _cam.orthographicSize = Mathf.Max(x1 - x0 + 1, y1 - y0 + 1) * unit * 0.5f * 1.04f;
+                Shoot();
+            }
+            Shader.SetGlobalVector("_RTSFogParams", prevFog);
             tex.Apply();
             RenderTexture.active = prev;
             _cam.targetTexture = null;

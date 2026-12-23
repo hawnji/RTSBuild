@@ -10,14 +10,14 @@
 }
 
 .screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; color: var(--tx); font-size: 16px; -unity-font-definition: resource("UI/Fonts/BarlowCondensed-Medium"); }
-Label { margin: 0; padding: 0; white-space: normal; }
+Label { margin: 0; padding: 0; white-space: pre-wrap; }
 .bold { -unity-font-definition: resource("UI/Fonts/BarlowCondensed-Bold"); }
 .semi { -unity-font-definition: resource("UI/Fonts/BarlowCondensed-SemiBold"); }
 .row { flex-direction: row; align-items: center; }
 .grow { flex-grow: 1; }
 .dim { color: var(--dim); }
 .accent { color: var(--ac); }
-.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.one { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .icon { -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: #e9eef2; width: 22px; height: 22px; flex-shrink: 0; }
 .icon.accent { -unity-background-image-tint-color: #ffb43c; }
 .pic { -unity-background-scale-mode: scale-to-fit; }
@@ -96,16 +96,16 @@ Label { margin: 0; padding: 0; white-space: normal; }
 .tab.on .tab-dot { background-color: var(--ac-dark); }
 .head { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-top: 12px; margin-bottom: 8px; flex-shrink: 0; }
 .head-title { font-size: 23px; }
-.grid { flex-grow: 1; flex-shrink: 1; }
+.grid { margin-right: -6px; flex-grow: 1; flex-shrink: 1; }
 .grid-in { flex-direction: row; flex-wrap: wrap; }
 .empty { padding: 10px 4px; }
 
-.card { width: 108px; height: 110px; margin: 0 6px 8px 0; border-radius: 7px; border-width: 1px; border-color: var(--line); background-image: resource("UI/Icons/_card"); overflow: hidden; transition-property: border-color, scale; transition-duration: 0.12s; }
+.card { width: 105px; height: 110px; margin: 0 6px 8px 0; border-radius: 7px; border-width: 1px; border-color: var(--line); background-image: resource("UI/Icons/_card"); overflow: hidden; transition-property: border-color, scale; transition-duration: 0.12s; }
 .card:hover { border-color: rgba(255, 180, 60, 0.8); }
 .card.pressed { scale: 0.96 0.96; }
 .card.active { border-color: var(--ac); }
 .card.done { border-color: var(--good); }
-.card-pic { position: absolute; left: 8px; right: 8px; top: 12px; bottom: 26px; }
+.card-pic { position: absolute; left: 8px; right: 8px; top: 20px; bottom: 24px; }
 .card-name { position: absolute; left: 7px; right: 5px; bottom: 4px; font-size: 15px; }
 .card-cost { position: absolute; right: 6px; top: 3px; font-size: 15px; color: var(--ac); }
 .card.poor .card-cost { color: #ff7a62; }
@@ -113,7 +113,7 @@ Label { margin: 0; padding: 0; white-space: normal; }
 .card-state { position: absolute; left: 0; right: 0; top: 0; bottom: 18px; -unity-text-align: middle-center; font-size: 24px; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9); }
 .card.done .card-state { color: #a5f295; font-size: 22px; }
 .card-count { position: absolute; right: 5px; bottom: 5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background-color: var(--ac); color: var(--ac-dark); font-size: 15px; -unity-text-align: middle-center; }
-.card-lock { position: absolute; left: 42px; top: 30px; width: 24px; height: 24px; }
+.card-lock { position: absolute; left: 40px; top: 30px; width: 24px; height: 24px; }
 .card.locked .card-pic { opacity: 0.28; }
 .card.locked .card-name { color: var(--dim); }
 .card.locked .card-cost { color: var(--dim); }
@@ -121,7 +121,7 @@ Label { margin: 0; padding: 0; white-space: normal; }
 /* what a unit can shoot at: lit = yes, dark = no */
 .hits { flex-direction: row; }
 .card .hits { position: absolute; left: 5px; top: 5px; }
-.hit { width: 17px; height: 17px; margin-right: 3px; -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: rgba(233, 238, 242, 0.20); }
+.hit { width: 20px; height: 20px; margin-right: 3px; -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: rgba(233, 238, 242, 0.20); }
 .hit.can { -unity-background-image-tint-color: #ffffff; }
 
 .tools { flex-direction: row; margin-top: 8px; flex-shrink: 0; }
@@ -137,13 +137,13 @@ Label { margin: 0; padding: 0; white-space: normal; }
 .sel-scroll { max-width: 640px; max-height: 176px; }
 .tile { width: 84px; height: 84px; margin: 0 8px 6px 0; border-radius: 7px; border-width: 1px; border-color: var(--line); background-image: resource("UI/Icons/_card"); transition-property: border-color; transition-duration: 0.12s; }
 .tile:hover { border-color: var(--ac); }
-.tile .pic { position: absolute; left: 6px; right: 6px; top: 12px; bottom: 14px; }
+.tile .pic { position: absolute; left: 8px; right: 8px; top: 20px; bottom: 13px; }
 .tile .count { position: absolute; right: 6px; top: 1px; font-size: 18px; }
 .tile .hits { position: absolute; left: 5px; top: 5px; }
-.tile .hit { width: 15px; height: 15px; margin-right: 2px; }
+.tile .hit { width: 18px; height: 18px; margin-right: 2px; }
 .tile .meter { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 5px; }
 .tile.small { width: 64px; height: 68px; margin: 0 6px 6px 0; }
-.tile.small .hit { width: 13px; height: 13px; }
+.tile.small .hit { width: 16px; height: 16px; }
 .tile .rank { position: absolute; right: 5px; top: 4px; }
 .rank { flex-direction: column; }
 .chevron { width: 12px; height: 4px; margin-bottom: 2px; background-color: var(--ac); border-radius: 1px; }
@@ -173,13 +173,13 @@ Label { margin: 0; padding: 0; white-space: normal; }
 .promo { width: 620px; padding: 12px; margin-bottom: 8px; border-color: rgba(255, 180, 60, 0.6); }
 
 /* every unit of a group, shown above it */
-.roster { padding: 10px 12px; margin-bottom: 8px; }
+.roster { background-color: #12181f; padding: 10px 12px; margin-bottom: 8px; }
 .roster-title { font-size: 18px; margin-bottom: 6px; }
 .roster-list { max-height: 420px; }
 .roster-grid { flex-direction: row; flex-wrap: wrap; max-width: 760px; }
 .unit-row { flex-direction: row; align-items: center; width: 370px; height: 42px; padding: 0 8px; margin: 0 6px 5px 0; border-radius: 6px; background-color: var(--soft); border-width: 1px; border-color: rgba(255, 255, 255, 0); }
 .unit-row:hover { border-color: var(--ac); }
-.unit-row .pic { width: 38px; height: 38px; margin-right: 8px; }
+.unit-row .pic { width: 34px; height: 34px; margin-right: 8px; }
 .unit-row .meter { width: 92px; margin-right: 8px; }
 .unit-row .hp { width: 76px; }
 .unit-row .rank-name { width: 60px; color: var(--ac); }
@@ -193,7 +193,7 @@ Label { margin: 0; padding: 0; white-space: normal; }
 .player:hover { background-color: rgba(255, 255, 255, 0.14); }
 
 /* ---------------------------------------------------------------- over everything */
-.tip { position: absolute; width: 330px; padding: 10px 14px; background-color: rgba(12, 16, 21, 0.96); border-width: 1px; border-color: rgba(255, 180, 60, 0.45); border-radius: 8px; font-size: 16px; }
+.tip { position: absolute; width: 330px; padding: 10px 14px; background-color: #0e1319; border-width: 1px; border-color: rgba(255, 180, 60, 0.45); border-radius: 8px; font-size: 16px; }
 .tip-title { font-size: 19px; }
 .tip-hits { flex-direction: row; align-items: center; margin: 4px 0; }
 .cursor { position: absolute; padding: 2px 8px; border-radius: 5px; background-color: rgba(8, 11, 14, 0.72); flex-direction: row; align-items: center; }

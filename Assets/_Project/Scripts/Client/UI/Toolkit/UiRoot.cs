@@ -206,7 +206,7 @@ namespace RTS.Client
     {
         public Action Left, Right;
         public Label Label;
-        public new VisualElement Icon;
+        public VisualElement Icon;
         public bool Silent;
         public bool Off { get => ClassListContains("off"); set => this.Is("off", value); }
         public bool On { set => this.Is("on", value); }

@@ -297,7 +297,7 @@ namespace RTS.Client
             {
                 var cell = Cell();
                 if (help != null && cell.Contains(Event.current.mousePosition)) _ruleHelp = help;
-                bool hit = UIKit.Btn(cell, text, on ? UIKit.TabOn : UIKit.ButtonSmall, editable && usable);
+                bool hit = UIKit.Btn(cell, text, on ? UIKit.ButtonOn : UIKit.ButtonSmall, editable && usable);
                 changed |= hit; return hit;
             }
             bool stand = g.Mode == GameMode.LastStand;

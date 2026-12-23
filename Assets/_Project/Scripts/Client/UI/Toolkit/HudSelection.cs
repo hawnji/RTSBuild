@@ -286,7 +286,7 @@ namespace RTS.Client
         }
 
         static string Health(Entity e) => Mathf.CeilToInt(e.Hp) + " / " + Mathf.CeilToInt(e.MaxHp);
-        static string RankText(Entity e) => e.Rank >= 2 ? "Elite" : e.Rank == 1 ? "Veteran" : "Rookie";
+        static string RankText(Entity e) => e.Rank >= 2 ? "Elite" : e.Rank == 1 ? "Veteran" : "<color=#93a0ab>Rookie</color>";
 
         /// <summary>What a unit is busy with, in a few words.</summary>
         string Doing(Unit u)

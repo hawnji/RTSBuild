@@ -58,7 +58,7 @@ namespace RTS.Client
         {
             var l = Catalog.CommandersOf(s.Faction);
             if (b.Contains(Event.current.mousePosition)) _ruleHelp = s.Commander >= 0 && s.Commander < l.Count ? l[s.Commander].Title + ": " + l[s.Commander].Description : "Commanders bring a bonus, and upgrades to pick during the battle.";
-            if (!UIKit.Btn(b, (b.width < 150 ? "<size=10>Commander</size>\n<size=14>" + CommanderName(s) + "</size>" : "Commander: " + CommanderName(s)), UIKit.ButtonSmall, enabled && !s.Soldier)) return false;
+            if (!UIKit.Btn(b, (b.width < 150 ? "<size=12>Commander</size>\n<size=14>" + CommanderName(s) + "</size>" : "Commander: " + CommanderName(s)), UIKit.ButtonSmall, enabled && !s.Soldier)) return false;
             s.Commander = s.Commander + 1 >= l.Count ? -1 : s.Commander + 1;
             return true;
         }
@@ -167,7 +167,7 @@ namespace RTS.Client
                 var v = run.Carried.Units[i]; var def = Catalog.Unit(v.DefId);
                 var icon = IconCache.Get(v.DefId, color);
                 if (icon != null) GUI.DrawTexture(new Rect(b.x + 2, b.y + 2, 88, 88), icon, ScaleMode.ScaleAndCrop);
-                GUI.Label(new Rect(b.x + 2, b.yMax - 32, 88, 30), "<size=10><b>" + def.Name + "</b></size>", new GUIStyle(UIKit.LabelSmall) { wordWrap = true, alignment = TextAnchor.LowerCenter });
+                GUI.Label(new Rect(b.x + 2, b.yMax - 32, 88, 30), "<size=12><b>" + def.Name + "</b></size>", new GUIStyle(UIKit.LabelSmall) { wordWrap = true, alignment = TextAnchor.LowerCenter });
                 GUI.Label(new Rect(b.x, b.y + 2, 88, 18), v.Rank >= 2 ? "<color=#ffd040>Elite</color>" : "Veteran", UIKit.Badge);
             }
             string perks = "", powers = "";
