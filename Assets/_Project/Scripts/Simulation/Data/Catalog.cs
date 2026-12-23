@@ -102,9 +102,9 @@ namespace RTS.Sim
             Wp("rifle_id", "K-71 Battle Rifle", 13, 4.2f, 1.0f, P, "Bullet", GN, "rifle_heavy", suppression: 0.4f);
             Wp("hmg_ca", "Bulwark Repeater", 9, 5f, 0.25f, P, "HeavyBullet", GNA, "mg", clip: 24, reload: 2.2f, suppression: 0.8f);
             Wp("hmg_id", "Ironclad Chaingun", 10, 4.8f, 0.22f, P, "HeavyBullet", GNA, "mg_heavy", clip: 30, reload: 2.6f, suppression: 1.0f);
-            Wp("atrocket_ca", "Lancer Guided Rocket", 70, 5.6f, 2.6f, ProjectileKind.Missile, "AP", GNA, "rocket", speed: 14, splash: 0.4f);
+            Wp("atrocket_ca", "Lancer Guided Rocket", 56, 5.6f, 2.6f, ProjectileKind.Missile, "AP", GNA, "rocket", speed: 14, splash: 0.4f);
             Wp("atrocket_id", "Breacher RPG", 80, 5.0f, 3.0f, ProjectileKind.Missile, "AP", GN, "rocket", speed: 12, splash: 0.6f, inacc: 0.4f);
-            Wp("aamissile_inf_ca", "Skyguard Launcher", 55, 7f, 2.2f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 20);
+            Wp("aamissile_inf_ca", "Skyguard Launcher", 44, 7f, 2.2f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 20);
             Wp("flak_inf_id", "Skyburst Flak Rifle", 22, 6.2f, 0.7f, ProjectileKind.Bullet, "Flak", A, "flak", speed: 35, splash: 0.6f);
             Wp("flamer_ca", "Scorcher Projector", 22, 3.0f, 0.5f, ProjectileKind.Flame, "Flame", G, "flame", splash: 0.8f, speed: 10, ff: true);
             Wp("flamer_id", "Pyre Torch", 26, 3.2f, 0.55f, ProjectileKind.Flame, "Flame", G, "flame", splash: 1.0f, speed: 10, ff: true);
@@ -127,11 +127,11 @@ namespace RTS.Sim
             Wp("heavy_id_aa", "Behemoth Missile Pod", 45, 6.5f, 2.5f, ProjectileKind.Missile, "Missile", A, "missile_aa", speed: 18, burst: 2);
             Wp("td_ca", "Lancet Railgun", 210, 7f, 3.6f, ProjectileKind.Rail, "Rail", GN, "railgun");
             Wp("td_id", "Spike 125mm AP Gun", 170, 6.5f, 3.4f, ProjectileKind.Shell, "AP", GN, "cannon_heavy", speed: 55);
-            Wp("mlrs_ca", "Thunderhead Rockets", 45, 11f, 6.5f, ProjectileKind.Missile, "HE", G, "rocket_salvo", burst: 6, splash: 1.0f, speed: 12, inacc: 1.2f, minRange: 3, ff: true);
+            Wp("mlrs_ca", "Thunderhead Rockets", 36, 11f, 6.5f, ProjectileKind.Missile, "HE", G, "rocket_salvo", burst: 6, splash: 1.0f, speed: 12, inacc: 1.2f, minRange: 3, ff: true);
             Wp("mlrs_id", "Hailstorm Rockets", 40, 10.5f, 7f, ProjectileKind.Missile, "HE", G, "rocket_salvo", burst: 8, splash: 1.2f, speed: 11, inacc: 1.8f, minRange: 3, ff: true);
             Wp("arty_ca", "Arbiter 155mm Howitzer", 120, 13f, 4.2f, ProjectileKind.Ballistic, "HE", GN, "artillery", splash: 1.2f, speed: 11, inacc: 0.7f, minRange: 3.5f, ff: true);
             Wp("arty_id", "Anvil 203mm Gun", 150, 14f, 5.2f, ProjectileKind.Ballistic, "HE", GN, "artillery_heavy", splash: 1.6f, speed: 10, inacc: 1.1f, minRange: 4, ff: true);
-            Wp("aa_ca", "Sentinel SAM Rack", 60, 8.5f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", burst: 2, speed: 24);
+            Wp("aa_ca", "Sentinel SAM Rack", 48, 8.5f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", burst: 2, speed: 24);
             Wp("aa_id", "Thresher Quad Flak", 16, 7.5f, 0.25f, ProjectileKind.Bullet, "Flak", A, "flak", speed: 40, splash: 0.7f);
             Wp("apc_mg_ca", "Stallion Autocannon", 18, 5f, 0.6f, P, "HeavyBullet", GNA, "autocannon");
             Wp("apc_mg_id", "Bulldog MG", 10, 4.8f, 0.3f, P, "HeavyBullet", GN, "mg_heavy", suppression: 0.6f);
@@ -142,10 +142,10 @@ namespace RTS.Sim
             Wp("ifv_mg_ca", "Mule Carbine Port", 9, 4f, 0.5f, P, "Bullet", G, "rifle");
 
             // ---- Aircraft weapons
-            Wp("fighter_ca", "Falcon Air-to-Air Missiles", 80, 7f, 0.8f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 30).AmmoCost = 1;
-            Wp("fighter_ca_ground", "Falcon Strike Rockets", 55, 6f, 0.6f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 26).AmmoCost = 1;
+            Wp("fighter_ca", "Falcon Air-to-Air Missiles", 64, 7f, 0.8f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 30).AmmoCost = 1;
+            Wp("fighter_ca_ground", "Falcon Strike Rockets", 44, 6f, 0.6f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 26).AmmoCost = 1;
             Wp("fighter_id", "Vulture Cannon Pods", 24, 6f, 0.25f, ProjectileKind.Bullet, "Flak", GA, "autocannon", speed: 50).AmmoCost = 1;
-            Wp("heli_ca", "Hornet Hydra Rockets", 40, 6f, 0.7f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 22, burst: 2).AmmoCost = 1;
+            Wp("heli_ca", "Hornet Hydra Rockets", 32, 6f, 0.7f, ProjectileKind.Missile, "Missile", GN, "rocket", speed: 22, burst: 2).AmmoCost = 1;
             Wp("heli_ca_gun", "Hornet 20mm Nose Gun", 12, 5.5f, 0.2f, P, "HeavyBullet", A, "autocannon", clip: 30, reload: 2.4f);
             Wp("heli_id", "Harrow Chin Cannon", 22, 5.5f, 0.3f, ProjectileKind.Bullet, "HeavyBullet", GN, "autocannon", speed: 45).AmmoCost = 1;
             Wp("heli_id_gun", "Harrow Door Guns", 15, 5.2f, 0.25f, P, "HeavyBullet", A, "mg_heavy", clip: 24, reload: 2.6f);
@@ -162,14 +162,14 @@ namespace RTS.Sim
             Wp("torpedo_id", "Heavy Torpedo", 190, 6.5f, 3.8f, ProjectileKind.Torpedo, "Torpedo", N | TargetLayer.Structure, "torpedo", speed: 7, burst: 2);
             Wp("destroyer_gun_ca", "Vigilant 127mm", 55, 8f, 1.8f, ProjectileKind.Shell, "NavalShell", GN, "naval_gun", speed: 34);
             Wp("destroyer_asw_ca", "ASW Rocket", 90, 6f, 3.0f, ProjectileKind.Torpedo, "Torpedo", N, "torpedo", speed: 10);
-            Wp("destroyer_aa_ca", "Vigilant Point Defense", 30, 7f, 0.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 26);
+            Wp("destroyer_aa_ca", "Vigilant Point Defense", 24, 7f, 0.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 26);
             Wp("destroyer_gun_id", "Bastion 130mm", 65, 7.5f, 2.1f, ProjectileKind.Shell, "NavalShell", GN, "naval_gun", speed: 32);
             Wp("destroyer_asw_id", "Depth Charges", 110, 4f, 3.5f, ProjectileKind.Torpedo, "Torpedo", N, "depthcharge", speed: 6, splash: 1.0f);
             Wp("destroyer_aa_id", "Bastion Flak", 14, 6.5f, 0.3f, ProjectileKind.Bullet, "Flak", A, "flak", speed: 40, splash: 0.6f);
             Wp("battleship_ca", "Sovereign 16-inch Battery", 220, 18f, 6f, ProjectileKind.Ballistic, "NavalShell", GN, "naval_huge", splash: 1.6f, burst: 3, speed: 13, inacc: 1.4f, minRange: 5, ff: true);
             Wp("battleship_id", "Iron Monarch Triple 18-inch", 260, 19f, 7.5f, ProjectileKind.Ballistic, "NavalShell", GN, "naval_huge", splash: 2.0f, burst: 3, speed: 12, inacc: 1.8f, minRange: 5, ff: true);
-            Wp("cruiser_ca", "Tempest Cruise Missiles", 140, 16f, 5f, ProjectileKind.Missile, "Missile", GN, "cruise_missile", splash: 1.3f, burst: 2, speed: 14, minRange: 4);
-            Wp("cruiser_ca_aa", "Tempest SAM", 70, 9f, 1.4f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 28);
+            Wp("cruiser_ca", "Tempest Cruise Missiles", 112, 16f, 5f, ProjectileKind.Missile, "Missile", GN, "cruise_missile", splash: 1.3f, burst: 2, speed: 14, minRange: 4);
+            Wp("cruiser_ca_aa", "Tempest SAM", 56, 9f, 1.4f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 28);
             Wp("cruiser_id", "Scourge Rocket Battery", 70, 15f, 6f, ProjectileKind.Missile, "Missile", GN, "rocket_salvo", splash: 1.4f, burst: 5, speed: 12, inacc: 1.5f, minRange: 4, ff: true);
             Wp("cruiser_id_aa", "Scourge Flak Array", 18, 7.5f, 0.3f, ProjectileKind.Bullet, "Flak", A, "flak", speed: 40, splash: 0.7f);
 
@@ -180,7 +180,7 @@ namespace RTS.Sim
             Wp("incinerator_id", "Incinerator Jet", 38, 4.5f, 0.6f, ProjectileKind.Flame, "Flame", G, "flame", splash: 1.2f, speed: 12, ff: true).RequiresPower = true;
             Wp("railturret_ca", "Rail Turret", 160, 7f, 2.8f, ProjectileKind.Rail, "Rail", GN, "railgun").RequiresPower = true;
             Wp("cannon_turret_id", "Bulwark 130mm", 110, 6.5f, 2.4f, ProjectileKind.Shell, "AP", GN, "cannon_heavy", speed: 40).RequiresPower = true;
-            Wp("skyshield_ca", "Skyshield SAM", 85, 10f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", burst: 2, speed: 28).RequiresPower = true;
+            Wp("skyshield_ca", "Skyshield SAM", 68, 10f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", burst: 2, speed: 28).RequiresPower = true;
             Wp("flak_battery_id", "Flak Battery", 20, 9f, 0.25f, ProjectileKind.Bullet, "Flak", A, "flak", speed: 45, splash: 0.8f).RequiresPower = true;
             Wp("citadel_arty_ca", "Citadel 175mm", 160, 16f, 5f, ProjectileKind.Ballistic, "HE", GN, "artillery_heavy", splash: 1.3f, speed: 12, inacc: 0.6f, minRange: 4, ff: true).RequiresPower = true;
             Wp("mortar_pit_id", "Grand Mortar", 180, 15f, 5.8f, ProjectileKind.Ballistic, "HE", GN, "mortar_huge", splash: 1.8f, speed: 10, inacc: 1.0f, minRange: 4, ff: true).RequiresPower = true;
@@ -267,28 +267,28 @@ namespace RTS.Sim
         {
             var F = FactionId.Dominion;
             var I = UnitCategory.Infantry; var V = UnitCategory.Vehicle; var Ai = UnitCategory.Aircraft; var Nv = UnitCategory.Naval;
-            U("id_levy", "Levy Rifleman", F, I, Locomotor.Foot, 110, 4, 100, ArmorType.Infantry, 1.4f, 5.5f, R.Barracks, 1, "inf_rifle", "Cheap mass-produced line infantry.", "rifle_id").Hotkey = "R";
-            U("id_ironclad", "Ironclad Gunner", F, I, Locomotor.Foot, 300, 8, 240, ArmorType.HeavyInfantry, 1.0f, 5.5f, R.Barracks, 1, "inf_heavy", "Plate-armored gunner with a chaingun. Slow but tough.", "hmg_id").Hotkey = "B";
-            U("id_breacher", "Breacher", F, I, Locomotor.Foot, 265, 8, 110, ArmorType.Infantry, 1.3f, 6f, R.Barracks, 1, "inf_at", "RPG-armed anti-vehicle infantry.", "atrocket_id").Hotkey = "L";
-            U("id_skyburst", "Skyburst Trooper", F, I, Locomotor.Foot, 280, 8, 110, ArmorType.Infantry, 1.3f, 7f, R.Barracks, 2, "inf_aa", "Fires airburst flak rounds at aircraft.", "flak_inf_id").Req(R.Radar).Hotkey = "K";
+            U("id_levy", "Levy Rifleman", F, I, Locomotor.Foot, 110, 4, 110, ArmorType.Infantry, 1.4f, 5.5f, R.Barracks, 1, "inf_rifle", "Cheap mass-produced line infantry.", "rifle_id").Hotkey = "R";
+            U("id_ironclad", "Ironclad Gunner", F, I, Locomotor.Foot, 300, 8, 260, ArmorType.HeavyInfantry, 1.0f, 5.5f, R.Barracks, 1, "inf_heavy", "Plate-armored gunner with a chaingun. Slow but tough.", "hmg_id").Hotkey = "B";
+            U("id_breacher", "Breacher", F, I, Locomotor.Foot, 265, 8, 120, ArmorType.Infantry, 1.3f, 6f, R.Barracks, 1, "inf_at", "RPG-armed anti-vehicle infantry.", "atrocket_id").Hotkey = "L";
+            U("id_skyburst", "Skyburst Trooper", F, I, Locomotor.Foot, 280, 8, 120, ArmorType.Infantry, 1.3f, 7f, R.Barracks, 2, "inf_aa", "Fires airburst flak rounds at aircraft.", "flak_inf_id").Req(R.Radar).Hotkey = "K";
             U("id_sapper", "Combat Sapper", F, I, Locomotor.Foot, 450, 11, 90, ArmorType.Infantry, 1.3f, 5f, R.Barracks, 1, "inf_engineer", "Captures damaged enemy and neutral structures and repairs friendly structures. Works on damaged buildings nearby by itself. Can rebuild bridges.").Ab(UnitAbility.CaptureRepair).Hotkey = "E";
             U("id_surgeon", "Field Surgeon", F, I, Locomotor.Foot, 350, 9, 110, ArmorType.Infantry, 1.35f, 6f, R.Barracks, 1, "inf_medic", "Heals nearby friendly infantry.").Ab(UnitAbility.HealInfantry).HealRate = 10;
-            U("id_pyre", "Pyre Trooper", F, I, Locomotor.Foot, 325, 9, 150, ArmorType.HeavyInfantry, 1.15f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Flamethrower trooper in a heat suit.", "flamer_id");
-            U("id_hunter", "Hunter", F, I, Locomotor.Foot, 600, 13, 95, ArmorType.Infantry, 1.25f, 9.5f, R.AdvancedBarracks, 2, "inf_sniper", "Camouflaged sniper. Hidden while stationary.", "sniper_id").Ab(UnitAbility.Stealth).Hotkey = "M";
-            U("id_blackguard", "Black Guard Commando", F, I, Locomotor.Foot, 1400, 24, 280, ArmorType.HeavyInfantry, 1.6f, 7.5f, R.AdvancedBarracks, 3, "inf_elite", "Elite shock commando with a combat shotgun and demolition charges.", "elite_id", "c4")
+            U("id_pyre", "Pyre Trooper", F, I, Locomotor.Foot, 325, 9, 160, ArmorType.HeavyInfantry, 1.15f, 5f, R.AdvancedBarracks, 2, "inf_flame", "Flamethrower trooper in a heat suit.", "flamer_id");
+            U("id_hunter", "Hunter", F, I, Locomotor.Foot, 600, 13, 105, ArmorType.Infantry, 1.25f, 9.5f, R.AdvancedBarracks, 2, "inf_sniper", "Camouflaged sniper. Hidden while stationary.", "sniper_id").Ab(UnitAbility.Stealth).Hotkey = "M";
+            U("id_blackguard", "Black Guard Commando", F, I, Locomotor.Foot, 1400, 24, 300, ArmorType.HeavyInfantry, 1.6f, 7.5f, R.AdvancedBarracks, 3, "inf_elite", "Elite shock commando with a combat shotgun and demolition charges.", "elite_id", "c4")
                 .Ab(UnitAbility.Demolition).Tech("id_blackguard_program").Req(R.ResearchLab).Prio(2f);
-            U("id_arc", "Arc Trooper", F, I, Locomotor.Foot, 500, 12, 150, ArmorType.HeavyInfantry, 1.2f, 6f, R.AdvancedBarracks, 2, "inf_specialist", "Electrical arc rifle damages and briefly disables vehicles.", "arc_rifle").Ab(UnitAbility.EmpShot);
-            U("id_jackal", "Jackal Armored Car", F, V, Locomotor.Wheeled, 415, 7, 260, ArmorType.Light, 3.8f, 8f, R.Factory, 1, "scout", "Rugged armored car with a heavy machine gun.", "scout_mg_id").Hotkey = "W";
-            U("id_ravager", "Ravager MBT", F, V, Locomotor.Tracked, 850, 13, 580, ArmorType.Medium, 2.2f, 6.5f, R.Factory, 1, "tank_mbt", "Rugged mass-produced main battle tank with a heavy cannon.", "mbt_id").Hotkey = "T";
-            U("id_behemoth", "Behemoth Heavy Tank", F, V, Locomotor.Tracked, 1800, 24, 1220, ArmorType.Heavy, 1.6f, 6.5f, R.AdvancedFactory, 3, "tank_heavy", "Colossal twin-cannon tank with an anti-air missile pod. Crushes infantry.", "heavy_id", "heavy_id_aa").Hotkey = "H";
-            U("id_spike", "Spike Tank Destroyer", F, V, Locomotor.Tracked, 1100, 16, 500, ArmorType.Medium, 2.2f, 7f, R.AdvancedFactory, 3, "td", "Low-profile casemate destroyer with a high-velocity gun.", "td_id").Hotkey = "D";
-            U("id_hailstorm", "Hailstorm Rocket Truck", F, V, Locomotor.Wheeled, 975, 14, 240, ArmorType.Light, 2.5f, 6.5f, R.Factory, 2, "mlrs", "Saturation rocket artillery.", "mlrs_id").Req(R.Radar).Hotkey = "Y";
-            U("id_anvil", "Anvil Self-Propelled Gun", F, V, Locomotor.Tracked, 1200, 18, 340, ArmorType.Light, 1.7f, 6.5f, R.Factory, 2, "howitzer", "Heavy 203mm self-propelled gun with extreme range.", "arty_id").Req(R.Radar).Hotkey = "U";
-            U("id_thresher", "Thresher Flak Track", F, V, Locomotor.Tracked, 700, 11, 380, ArmorType.Light, 2.4f, 8f, R.Factory, 2, "aa_track", "Quad-barrel flak cannon vehicle.", "aa_id").Req(R.Radar).Hotkey = "A";
-            U("id_bulldog", "Bulldog APC", F, V, Locomotor.Tracked, 650, 10, 500, ArmorType.Medium, 2.8f, 6.5f, R.Factory, 1, "apc", "Tracked troop carrier. Carries 6 infantry.", "apc_mg_id").Ab(UnitAbility.Transport).TransportCapacity = 6;
-            U("id_hellbrand", "Hellbrand Flame Tank", F, V, Locomotor.Tracked, 975, 15, 620, ArmorType.Medium, 2.1f, 6f, R.AdvancedFactory, 2, "flame_tank", "Twin flamethrower tank that sets the ground ablaze.", "flametank_id");
+            U("id_arc", "Arc Trooper", F, I, Locomotor.Foot, 500, 12, 160, ArmorType.HeavyInfantry, 1.2f, 6f, R.AdvancedBarracks, 2, "inf_specialist", "Electrical arc rifle damages and briefly disables vehicles.", "arc_rifle").Ab(UnitAbility.EmpShot);
+            U("id_jackal", "Jackal Armored Car", F, V, Locomotor.Wheeled, 415, 7, 280, ArmorType.Light, 3.8f, 8f, R.Factory, 1, "scout", "Rugged armored car with a heavy machine gun.", "scout_mg_id").Hotkey = "W";
+            U("id_ravager", "Ravager MBT", F, V, Locomotor.Tracked, 850, 13, 625, ArmorType.Medium, 2.2f, 6.5f, R.Factory, 1, "tank_mbt", "Rugged mass-produced main battle tank with a heavy cannon.", "mbt_id").Hotkey = "T";
+            U("id_behemoth", "Behemoth Heavy Tank", F, V, Locomotor.Tracked, 1800, 24, 1320, ArmorType.Heavy, 1.6f, 6.5f, R.AdvancedFactory, 3, "tank_heavy", "Colossal twin-cannon tank with an anti-air missile pod. Crushes infantry.", "heavy_id", "heavy_id_aa").Hotkey = "H";
+            U("id_spike", "Spike Tank Destroyer", F, V, Locomotor.Tracked, 1100, 16, 540, ArmorType.Medium, 2.2f, 7f, R.AdvancedFactory, 3, "td", "Low-profile casemate destroyer with a high-velocity gun.", "td_id").Hotkey = "D";
+            U("id_hailstorm", "Hailstorm Rocket Truck", F, V, Locomotor.Wheeled, 975, 14, 260, ArmorType.Light, 2.5f, 6.5f, R.Factory, 2, "mlrs", "Saturation rocket artillery.", "mlrs_id").Req(R.Radar).Hotkey = "Y";
+            U("id_anvil", "Anvil Self-Propelled Gun", F, V, Locomotor.Tracked, 1200, 18, 365, ArmorType.Light, 1.7f, 6.5f, R.Factory, 2, "howitzer", "Heavy 203mm self-propelled gun with extreme range.", "arty_id").Req(R.Radar).Hotkey = "U";
+            U("id_thresher", "Thresher Flak Track", F, V, Locomotor.Tracked, 700, 11, 410, ArmorType.Light, 2.4f, 8f, R.Factory, 2, "aa_track", "Quad-barrel flak cannon vehicle.", "aa_id").Req(R.Radar).Hotkey = "A";
+            U("id_bulldog", "Bulldog APC", F, V, Locomotor.Tracked, 650, 10, 540, ArmorType.Medium, 2.8f, 6.5f, R.Factory, 1, "apc", "Tracked troop carrier. Carries 6 infantry.", "apc_mg_id").Ab(UnitAbility.Transport).TransportCapacity = 6;
+            U("id_hellbrand", "Hellbrand Flame Tank", F, V, Locomotor.Tracked, 975, 15, 670, ArmorType.Medium, 2.1f, 6f, R.AdvancedFactory, 2, "flame_tank", "Twin flamethrower tank that sets the ground ablaze.", "flametank_id");
             U("id_mole", "Mole Sapper Carrier", F, V, Locomotor.Tracked, 550, 9, 450, ArmorType.Medium, 2.6f, 6f, R.Factory, 1, "eng_carrier", "Armored carrier for 4 sappers or surgeons.").Ab(UnitAbility.Transport).TransportCapacity = 4;
-            U("id_earthbreaker", "Earthbreaker Siege Crawler", F, V, Locomotor.Tracked, 2000, 30, 1100, ArmorType.Heavy, 1.1f, 7f, R.AdvancedFactory, 4, "siege", "Enormous siege mortar that pulverizes bases.", "siege_id").Req(R.ResearchLab);
+            U("id_earthbreaker", "Earthbreaker Siege Crawler", F, V, Locomotor.Tracked, 2000, 30, 1190, ArmorType.Heavy, 1.1f, 7f, R.AdvancedFactory, 4, "siege", "Enormous siege mortar that pulverizes bases.", "siege_id").Req(R.ResearchLab);
             U("id_foundry", "Foundry Crawler", F, V, Locomotor.Tracked, 2800, 38, 1200, ArmorType.Heavy, 1.2f, 6f, R.Factory, 2, "mcv", "Deploys into a Command Bunker.").Ab(UnitAbility.DeployToHQ).Req(R.RepairDepot).DeploysInto = "id_hq";
             U("id_hauler", "Ore Hauler", F, V, Locomotor.Tracked, 1225, 16, 900, ArmorType.Heavy, 1.6f, 5f, R.Factory, 1, "harvester", "Heavily armored ore hauler.").Ab(UnitAbility.Harvester).Req(R.Refinery);
             Units["id_hauler"].HarvestCapacity = 800; Units["id_hauler"].HarvestRate = 60;
@@ -299,11 +299,11 @@ namespace RTS.Sim
             U("id_raven", "Raven Recon Plane", F, Ai, Locomotor.Air, 700, 9, 240, ArmorType.Aircraft, 10f, 15f, R.Hangar, 2, "recon_air", "Unarmed reconnaissance aircraft. Detects cloaked units.").Ab(UnitAbility.Recon, UnitAbility.Detector).Req(R.Radar);
             U("id_ox", "Ox Heavy Transport", F, Ai, Locomotor.Helicopter, 1000, 14, 600, ArmorType.Aircraft, 5f, 7f, R.Hangar, 2, "transport_air", "Twin-rotor heavy transport carrying 8 infantry.").Ab(UnitAbility.Transport).TransportCapacity = 8;
             U("id_gorgon", "Gorgon Assault Gunship", F, Ai, Locomotor.Helicopter, 2400, 30, 1000, ArmorType.Aircraft, 3.6f, 9f, R.AdvancedHangar, 4, "adv_heli", "Flying fortress gunship with rocket barrages and a flak turret.", "gorgon_rockets", "gorgon_aa").Tech("id_gorgon_program").Req(R.ResearchLab).Ammo = 24;
-            U("id_pike", "Pike Patrol Boat", F, Nv, Locomotor.Naval, 560, 9, 420, ArmorType.Naval, 4.0f, 8f, R.Shipyard, 1, "patrol", "Patrol boat with twin heavy machine guns.", "patrol_id");
-            U("id_hydra", "Hydra Attack Sub", F, Nv, Locomotor.Submarine, 1000, 15, 700, ArmorType.Naval, 2.6f, 6.5f, R.Shipyard, 2, "sub", "Heavy torpedo submarine.", "torpedo_id").Ab(UnitAbility.Submerge, UnitAbility.Stealth);
-            U("id_bastion", "Bastion Destroyer", F, Nv, Locomotor.Naval, 1300, 19, 1100, ArmorType.Naval, 2.8f, 8f, R.Shipyard, 2, "destroyer", "Gun destroyer with depth charges, sonar and flak.", "destroyer_gun_id", "destroyer_asw_id", "destroyer_aa_id").Ab(UnitAbility.Detector).Req(R.Radar);
-            U("id_monarch", "Iron Monarch Battleship", F, Nv, Locomotor.Naval, 3200, 44, 2800, ArmorType.Naval, 1.5f, 8f, R.AdvancedShipyard, 4, "battleship", "Armored behemoth with triple 18-inch turrets.", "battleship_id").Req(R.TechCenter);
-            U("id_scourge", "Scourge Missile Cruiser", F, Nv, Locomotor.Naval, 2000, 28, 1500, ArmorType.Naval, 2.2f, 9f, R.AdvancedShipyard, 3, "cruiser", "Rocket battery cruiser for shore bombardment.", "cruiser_id", "cruiser_id_aa");
+            U("id_pike", "Pike Patrol Boat", F, Nv, Locomotor.Naval, 560, 9, 455, ArmorType.Naval, 4.0f, 8f, R.Shipyard, 1, "patrol", "Patrol boat with twin heavy machine guns.", "patrol_id");
+            U("id_hydra", "Hydra Attack Sub", F, Nv, Locomotor.Submarine, 1000, 15, 755, ArmorType.Naval, 2.6f, 6.5f, R.Shipyard, 2, "sub", "Heavy torpedo submarine.", "torpedo_id").Ab(UnitAbility.Submerge, UnitAbility.Stealth);
+            U("id_bastion", "Bastion Destroyer", F, Nv, Locomotor.Naval, 1300, 19, 1190, ArmorType.Naval, 2.8f, 8f, R.Shipyard, 2, "destroyer", "Gun destroyer with depth charges, sonar and flak.", "destroyer_gun_id", "destroyer_asw_id", "destroyer_aa_id").Ab(UnitAbility.Detector).Req(R.Radar);
+            U("id_monarch", "Iron Monarch Battleship", F, Nv, Locomotor.Naval, 3200, 44, 3025, ArmorType.Naval, 1.5f, 8f, R.AdvancedShipyard, 4, "battleship", "Armored behemoth with triple 18-inch turrets.", "battleship_id").Req(R.TechCenter);
+            U("id_scourge", "Scourge Missile Cruiser", F, Nv, Locomotor.Naval, 2000, 28, 1620, ArmorType.Naval, 2.2f, 9f, R.AdvancedShipyard, 3, "cruiser", "Rocket battery cruiser for shore bombardment.", "cruiser_id", "cruiser_id_aa");
             U("id_barge", "Hauler Barge", F, Nv, Locomotor.Naval, 800, 11, 900, ArmorType.Naval, 2.6f, 6f, R.Shipyard, 1, "lst", "Armored landing barge for 8 infantry or vehicles.").Ab(UnitAbility.Transport).TransportCapacity = 8;
             Units["id_barge"].TransportVehicles = true;
             U("id_tender", "Repair Barge", F, Nv, Locomotor.Naval, 800, 11, 800, ArmorType.Naval, 2.6f, 7f, R.Shipyard, 2, "tender", "Floating workshop that repairs nearby vessels.").Ab(UnitAbility.RepairNaval).HealRate = 18;

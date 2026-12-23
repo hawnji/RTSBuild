@@ -923,7 +923,7 @@ def shelter_bunker(P, info):
     bag_wall(-0.36, 0.30, 0.36, 0.30, z=0.57, rows=2)
     cyl(0.055, 0.12, (0.28, -0.12, 0.65), P.metal_dk, seg=10, name="vent_pipe")
     cyl(0.085, 0.03, (0.28, -0.12, 0.715), P.metal, seg=10, name="vent_cap")
-    rubble_heap(0.74, 0.62, 0.16, 9, old, 1)
+    rubble_heap(0.74, 0.62, 0.16, 9, old, 1, z=0.06)
     flag(P, info, -0.42, -0.30, 0.56, 0.42)
     info.height = 1.0
 

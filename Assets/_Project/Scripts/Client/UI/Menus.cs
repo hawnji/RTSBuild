@@ -609,7 +609,7 @@ namespace RTS.Client
             else if (_encTab >= 6)
             {
                 GUI.Label(new Rect(da.x + 16, da.y + 14, da.width - 32, da.height - 28),
-                    _encTab == 7 ? FieldGuide :
+                    _encTab == 7 ? "<size=14>" + FieldGuide + "</size>" :
                     "<b>Economy.</b> Deploy your mobile HQ to found a base. Refineries come with a harvester; harvesters gather ore (gold) and aurite crystals (blue, double value). Credits above your storage cap are lost: build silos.\n\n" +
                     "<b>Power.</b> Most structures consume power. If consumption exceeds production, production slows, radar goes offline and powered defenses stop firing.\n\n" +
                     "<b>Building.</b> Choose a structure on the sidebar; when it is READY click it again and place it near your existing buildings. Press Tab to rotate walls and gates. Right-click an item to put it on hold, again to cancel (full refund of money spent).\n\n" +

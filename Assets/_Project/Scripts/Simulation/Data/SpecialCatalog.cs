@@ -96,13 +96,13 @@ namespace RTS.Sim
 
             // ---- Heroes
             Wp("hero_ca", "Aegis Twin Railgun", 78, 7f, 1.9f, ProjectileKind.Shell, "AP", GN, "railgun", speed: 60, burst: 2);
-            Wp("hero_ca_aa", "Aegis Interceptors", 35, 7f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 22, burst: 2);
+            Wp("hero_ca_aa", "Aegis Interceptors", 28, 7f, 1.6f, ProjectileKind.Missile, "AAMissile", A, "missile_aa", speed: 22, burst: 2);
             Wp("hero_id", "Tyrant 180mm Cannon", 220, 6.6f, 2.4f, ProjectileKind.Shell, "AP", GN, "cannon_huge", speed: 36, splash: 0.7f);
             Wp("hero_id_mg", "Tyrant Chainguns", 11, 5f, 0.25f, ProjectileKind.Hitscan, "HeavyBullet", GNA, "mg_heavy", suppression: 0.8f);
             var h = U("ca_hero", "Major Ilse Varga", CA, V, Locomotor.Tracked, 2200, 32, 1900, ArmorType.Heavy, 2.6f, 9f, R.Factory, 2, "tank_heavy",
                 "Hero. Commands the Aegis prototype tank. Only one can be in the field.", "hero_ca", "hero_ca_aa").Ab(UnitAbility.Hero).Req(R.Radar).Prio(1.5f).Act("overcharge", "aegis", "precision");
             h.CanCrush = true;
-            h = U("id_hero", "Warlord Korvin Drask", ID, V, Locomotor.Tracked, 2200, 32, 2400, ArmorType.Heavy, 2.2f, 8f, R.Factory, 2, "tank_heavy",
+            h = U("id_hero", "Warlord Korvin Drask", ID, V, Locomotor.Tracked, 2200, 32, 2590, ArmorType.Heavy, 2.2f, 8f, R.Factory, 2, "tank_heavy",
                 "Hero. Rides the Tyrant assault tank. Only one can be in the field.", "hero_id", "hero_id_mg").Ab(UnitAbility.Hero).Req(R.Radar).Prio(1.5f).Act("onslaught", "warcry", "scorched");
             h.CanCrush = true;
 
@@ -111,7 +111,7 @@ namespace RTS.Sim
             Wp("volt_tank", "Chain Lightning Coil", 85, 5.2f, 2.2f, ProjectileKind.Beam, "Arc", GN, "arc").Chain = 3;
             U("ca_voltdrone", "Volt Drone", CA, Ai, Locomotor.Helicopter, 1100, 16, 380, ArmorType.Aircraft, 5f, 8f, R.Hangar, 2, "heli_attack",
                 "Hovering drone whose pulses stall vehicles, with a gun against other aircraft. Needs a Volt deposit.", "volt_drone", "heli_ca_gun").Act("emp_burst").Deposit = DepositKind.Volt;
-            U("id_volttank", "Voltaic Tank", ID, V, Locomotor.Tracked, 1250, 18, 640, ArmorType.Medium, 2.2f, 7f, R.Factory, 2, "aa_track",
+            U("id_volttank", "Voltaic Tank", ID, V, Locomotor.Tracked, 1250, 18, 690, ArmorType.Medium, 2.2f, 7f, R.Factory, 2, "aa_track",
                 "Lightning jumps from the target to enemies close to it. Needs a Volt deposit.", "volt_tank").Act("overload").Deposit = DepositKind.Volt;
             // ---- Ember aurite
             Wp("ember_howitzer", "Thermite Shells", 95, 12f, 4.4f, ProjectileKind.Ballistic, "Flame", G, "artillery", splash: 1.5f, speed: 11, inacc: 0.7f, minRange: 3.5f, ff: true).BurnsGround = true;
@@ -125,7 +125,7 @@ namespace RTS.Sim
             // ---- Veil aurite
             U("ca_veilcarrier", "Veil Projector", CA, V, Locomotor.Wheeled, 1100, 16, 380, ArmorType.Light, 3f, 7f, R.Factory, 2, "repair_truck",
                 "Hides a whole tank group for a short time. Needs a Veil deposit.").Act("veil_field").Deposit = DepositKind.Veil;
-            U("id_burrower", "Burrower", ID, V, Locomotor.Tracked, 1100, 16, 560, ArmorType.Medium, 2.4f, 7f, R.Factory, 2, "eng_carrier",
+            U("id_burrower", "Burrower", ID, V, Locomotor.Tracked, 1100, 16, 605, ArmorType.Medium, 2.4f, 7f, R.Factory, 2, "eng_carrier",
                 "Digs a tunnel that takes the troops around it to another place. Needs a Veil deposit.").Act("tunnel").Deposit = DepositKind.Veil;
             Units["ca_voltdrone"].CruiseHeight = 3.5f; Units["id_firebomber"].CruiseHeight = 6f;
             foreach (var id in new[] { "id_volttank", "id_burrower" }) Units[id].CanCrush = true;

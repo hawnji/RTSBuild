@@ -188,7 +188,7 @@ namespace RTS.Sim
             var npy = new Vec2(u.Pos.X, u.Pos.Y + step.Y);
             if (Math.Abs(step.Y) > 1e-4f && CanStand(npy, mc, team)) { u.Pos = npy; return true; }
             // If the unit is currently inside an obstacle (structure placed on top), let it walk out.
-            if (!CanStand(u.Pos, mc, team)) { u.Pos = np; return true; }
+            if (!CanStand(u.Pos, mc, team)) { u.Pos = np; ClampToMap(u); return true; }
             return false;
         }
 

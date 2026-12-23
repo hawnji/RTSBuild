@@ -76,8 +76,8 @@ Every match reached a decisive result, and the higher difficulty won 10 of 11 di
 
 Separate samples:
 
-* **Faction balance** (`balance`: 32 matches at equal Normal or Hard difficulty, 4 maps, sides swapped):
-  Alliance 17, Dominion 13, 2 without a result.
+* **Faction balance** (`balance` with six seeds: 192 matches at equal Normal or Hard difficulty, 4 maps, sides swapped):
+  Alliance 97, Dominion 87, 8 without a result. Judge changes on 96 or more: single batches of 32 swing a lot by chance.
 * **Start-position bias** (`slots`: 16 mirror-faction matches): slot 0 won 9, slot 1 won 7.
 
 These are AI-vs-AI results, not human playtesting.
